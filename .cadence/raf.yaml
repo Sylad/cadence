@@ -8234,12 +8234,13 @@ lots:
       - { date: 2026-12-31, text: "Absorbé par la Salle v3 (L1347, L1349 ; D-149) : à clore avec elle, ne pas coder à part" }
   - id: L1244
     title: "#94 (pro) : la porte rapide (run.fastGate) ne rejoue plus la moitié de la suite parce qu'un lot touche un fichier commun que beaucoup de tests citent (README.md, RELEASE_NOTES.md, CHANGELOG, fiche.yaml : 102 fichiers de test pour 11 fichiers changés, L309 du pro) — un fichier non-code cité par plus de N tests (ou listé dans docs.sync) ne sélectionne plus par citation ; le run dit combien de tests chaque fichier a ajoutés. Test sur le cas mesuré."
-    status: todo
+    status: doing
     estimate: 0.3
     created: 2026-12-18
     notes:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : DÉFAUTS 1 et 2 à corriger ; DÉFAUT 3 (docs écrit en chaîne, trouvé dans aucune configuration) hors du lot" }
       - { date: 2026-12-30, text: "issue #94 (ticket du compte pro que ce lot sert)" }
+    started: 2027-01-01
   - id: L1245
     title: "Demande du pro (18-12 10:56, L284 passe 7 : plus d'une heure avant le premier code pour passer une ligne de 3 à 2 lignes) : circuit court pour une retouche visuelle bornée — cadence run --retouche : mode léger forcé, fiche et règles scellées en lecture seule (un amendement = question au lead), captures avant/après à 2 largeurs au lieu du banc à 4, porte rapide ; refusé si le diff dépasse un plafond de fichiers ou de lignes déclaré. Mesure : durée jusqu'au premier commit."
     status: todo
@@ -8427,13 +8428,14 @@ lots:
     finished: 2026-12-19
   - id: L1265
     title: "#98 (pro) : run.fastGate — un fichier de test supprimé qu'aucun fichier suivi n'importe ni ne cite ne fait plus jouer la suite complète (1 027 s mesurées chez le pro pour une feuille) ; un fichier supprimé encore importé ou cité choisit ses lecteurs, et la suite complète ne reste que si la dépendance ne peut pas se lire. Test sur le cas mesuré, rebase compris."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-19
     notes:
       - { date: 2026-12-30, text: "Décision du lead (30-12 06 h) : accepté. Un fichier chargé par glob ou par chemin calculé n'est vu qu'à la porte de livraison, qui joue la suite complète (source : filet prévu par L838)." }
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : réduit au cas mesuré du ticket #98 : seul un fichier de TEST supprimé que rien n'importe ni ne cite évite la suite complète ; toute autre suppression la joue, comme sur main ; le choix des lecteurs sort du lot" }
       - { date: 2026-12-30, text: "issue #98 (ticket du compte pro que ce lot sert)" }
+    started: 2027-01-01
   - id: L1266
     title: "#99 (pro) : cadence run — un commit de .cadence/connaissances.md seul, ou avec le plan, sur la branche de base ne fait plus rejouer la porte (3 portes, environ 17 min chez le pro) : dePlan le compte comme un commit de plan, comme .cadence/raf.yaml. Un commit qui touche aussi un autre fichier la rejoue toujours."
     status: done

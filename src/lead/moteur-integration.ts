@@ -8,6 +8,7 @@
 // et la correction passe en tête du moteur (moteur-corrections.ts) — jusqu'au 3e non conforme du jour du lot : alors SUITE au lead.
 // L1136 : un lot qui cite le banc sans preuve de banc à la tête (banc-preuve.ts) reste reporté, tests ciblés verts, mais ni raf review ni raf done :
 // « SUITE … au lead : banc dû — … », le lead joue le banc, le note, puis note la revue et clôt.
+// L1133 : les défauts hors de la fiche du lot, que la revue a mis à part, deviennent des sous-lots au plan avec la revue notée (moteur-sous-lots.ts).
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -27,6 +28,7 @@ import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { reporterCommits } from './moteur-conflits.js';
 import { revueRefaite } from './moteur-revues.js';
+import { commandesSousLots, creerSousLots, ditSousLots } from './moteur-sous-lots.js';
 import { raisonDuMur, type Mur } from './moteur-quota.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
@@ -388,12 +390,23 @@ function noterRevue(r: Report, verdict: string): string {
   const modifie = planModifie(r);
   if (modifie) return `revue non notée au plan (${modifie})`;
   const g = gardePlan(r);
+  const sous = sousLots(r);
+  if ('refus' in sous) return `revue non notée au plan (${g.remettre(sous.refus)})`;
   const rv = r.cli('raf', ['review', r.lot.split('/')[0]!, verdict], r.depot, r.env);
   if (rv.code !== 0) return `revue non notée au plan (${g.remettre(`raf review refusé : ${derniere(rv.sortie)}`)})`;
   const commande = commandeDuPlan(rv.sortie);
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return `revue non notée au plan (${g.remettre(`commit du plan refusé : ${refus}`)})`;
-  return commande ? `revue notée au plan, commitée ${court(tryGit(r.depot, ['rev-parse', 'HEAD'])!)}` : 'revue notée au plan sans commit';
+  return `${commande ? `revue notée au plan, commitée ${court(tryGit(r.depot, ['rev-parse', 'HEAD'])!)}` : 'revue notée au plan sans commit'}${sous.dit}`;
+}
+
+/** L1133 : les sous-lots de la revue créés au plan, ou le refus de raf (l'appelant remet le plan d'avant). */
+function sousLots(r: Report): { dit: string } | { refus: string } {
+  try {
+    return { dit: ditSousLots(creerSousLots(r)) };
+  } catch (e) {
+    return { refus: `sous-lot hors fiche : ${(e as Error).message}` };
+  }
 }
 
 /**
@@ -491,10 +504,13 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const banc = bancALaTete(r);
   if (banc) {
     const id = lot.split('/')[0]!;
-    return { sha: tete, banc: `${court(tete)}, ${t.dit}, plan non touché ; ${banc} ; puis raf review ${id} "${verdict}" et raf done ${id}` };
+    const ajouts = commandesSousLots(r).map((c) => `puis ${c} ; `).join('');
+    return { sha: tete, banc: `${court(tete)}, ${t.dit}, plan non touché ; ${banc} ; ${ajouts}puis raf review ${id} "${verdict}" et raf done ${id}` };
   }
   // le contenu exact du plan avant raf, remis tel quel au moindre échec
   const { remettre } = gardePlan(r);
+  const sous = sousLots(r);
+  if ('refus' in sous) return remettre(sous.refus);
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
   if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
   const done = cli('raf', ['done', lot], depot, env);
@@ -505,7 +521,7 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
-  return { sha: fin, dit: `${court(tete)}, ${t.dit}, ${r.clos ?? 'plan à done'} ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+  return { sha: fin, dit: `${court(tete)}, ${t.dit}, ${r.clos ?? 'plan à done'} ${commande ? `commité ${court(fin)}` : 'sans commit'}${sous.dit}` };
 }
 
 /**

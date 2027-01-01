@@ -43,7 +43,7 @@ Until 3.0.0 a **wave** (`cadence orchestrate`) chained several lots and their st
 | **spec** | For a lot that creates a screen (`screen: page`) or pins down a behaviour (`spec: true`): a mockup and a **sheet** (fields, states, numbered rules), reviewed before any code; [acceptance tests](acceptation.md) are written from it by another session, committed red | a session the lead asks for, reviewed by the `ux-reviewer` (mockup) or `code-reviewer` (sheet) |
 | **code** | Test first, then the code, commits citing the lot, in the run's own worktree | a fresh session of `cadence run` |
 | **gate** | The project's build and tests; a red goes back to the same session for a correction | the program |
-| **review** | Reads the diff against the lot (and the sheet, rule by rule); findings: blocking, major, minor | the `code-reviewer` agent, launched by the lead, who records `raf review` |
+| **review** | Reads the diff against the lot (and the sheet, rule by rule); findings: blocking, major, minor; a case the sheet does not write becomes a [lot of its own](echanges-ia.md) | the `code-reviewer` agent, launched by the lead, who records `raf review` |
 | **correction** | If the review is not compliant: a new run on the findings, then a new review | a fresh session of `cadence run` |
 | **UX** | For a visible lot: the screen is opened in a real browser, in each state, captured at the widths of `ux.widths` (default 390, 1440, 1920 px) | the `ux-reviewer` agent reports; the verdict is **the human's**, or the lead's with `lead.ux: lead` |
 | **done** | The lead re-checks the work, records `raf done`, delivers it | the lead |

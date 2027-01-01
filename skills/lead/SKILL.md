@@ -281,6 +281,8 @@ A `retour → geste :` or `rappel :` line that the cadence plugin's hook adds to
    the absolute path of the project and the lot id, **not** the author's report: it reads the diff
    itself from the commits that cite the lot, runs the checks, and returns real defects only,
    ranked, with what it could not verify and a one-line verdict.
+   When the lot has a ready sheet (`fiche.pret.json` next to its `fiche.yaml`), name that sheet in the brief (L1133): a finding on a case
+   it does not write comes back as a `raf add --under <lot>` line, to play, and does not make the lot non-compliant.
    Add a line `Report file: <absolute path>` in a temporary folder outside the repository (one file per
    lot and pass): the agent writes its full report there and answers you in 5 lines (verdict, blocking
    findings, follow-ups, the path). Read the file only when you need it: to act on a blocking finding,

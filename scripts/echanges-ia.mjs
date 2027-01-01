@@ -13,6 +13,8 @@ import { conforme, nonConforme } from './revue-cle.mjs';
 export const SCHEMA_BRIEF = 'cadence.brief/1';
 export const SCHEMA_RAPPORT = 'cadence.rapport/1';
 export const SCHEMA_REVUE = 'cadence.revue/1';
+/** L1133 : les défauts hors fiche d'une revue, écrits par le programme après elle, lus par l'intégration du moteur. */
+const SCHEMA_SOUS_LOTS = 'cadence.sous-lots/1';
 const MARQUEUR = '=== FINI ===';
 
 const CHAMPS_BRIEF = ['but', 'criteres', 'fichiers', 'hors_perimetre', 'pieces'];
@@ -148,20 +150,45 @@ export function pourquoiPasMajeur(d) {
 
 const VERDICTS = ['conforme', 'non conforme', 'indécis'];
 
-/** Une revue JSON lue : défauts (forme), majeurs gardés, déclassés, ids repris de la revue précédente ; `ecarts` non vide : la revue n'est pas lisible. */
-export function lireRevueJson(j, precedents = []) {
+/**
+ * L1133 : ce que vaut un majeur prouvé marqué `hors_fiche: true` (un cas que ni la fiche du lot ni ses critères n'écrivent) : `sous-lot`, ou pourquoi il
+ * reste bloquant ; null quand le champ n'est pas le booléen vrai. Sans fiche au commit relu, rien ne dit ce qui est dehors ; l'id d'un majeur de la
+ * revue précédente est un point déjà demandé à la correction.
+ */
+function sortDuHorsFiche(d, precedents, fiches) {
+  if (d.hors_fiche !== true) return null;
+  if (!fiches.length) return 'le lot n\'a pas de fiche prête au commit relu';
+  return precedents.includes(d.id) ? 'id d\'un majeur de la revue précédente' : 'sous-lot';
+}
+
+/** Les défauts annoncés majeurs, triés : gardés (`majeurs`), déclassés en mineur, hors fiche (`sousLots`) ; `bloquants` : les `hors_fiche` non crus. */
+function trierMajeurs(annonces, precedents, fiches) {
+  const majeurs = [], declasses = [], sousLots = [], bloquants = [];
+  for (const d of annonces) {
+    const pourquoi = pourquoiPasMajeur(d), sort = pourquoi ? null : sortDuHorsFiche(d, precedents, fiches);
+    if (pourquoi) declasses.push({ id: d.id, pourquoi });
+    else (sort === 'sous-lot' ? sousLots : majeurs).push(d);
+    if (sort && sort !== 'sous-lot') bloquants.push({ id: d.id, pourquoi: sort });
+  }
+  return { majeurs, declasses, sousLots, bloquants };
+}
+
+/**
+ * Une revue JSON lue : défauts (forme), majeurs gardés, déclassés, ids repris de la revue précédente ; `ecarts` non vide : la revue n'est pas lisible.
+ * L1133 : `sousLots`, les majeurs hors de la fiche (`fiches` : celles du lot), qui ne rendent pas le lot non conforme ; `bloquants` : les `hors_fiche`
+ * non crus, restés majeurs, et pourquoi.
+ */
+export function lireRevueJson(j, precedents = [], fiches = []) {
   if (!VERDICTS.includes(j.verdict)) return { ecarts: [`verdict ${JSON.stringify(j.verdict)} : ${VERDICTS.join(' | ')}`] };
   if (!Array.isArray(j.defauts)) return { ecarts: ['defauts : une liste (vide quand il n\'y en a pas)'] };
-  const ecarts = [], ids = new Set(), majeurs = [], declasses = [];
+  const ecarts = [], ids = new Set(), annonces = [];
   for (const d of j.defauts) {
     if (!objet(d) || !texte(d.id) || !['majeur', 'mineur'].includes(d.classe)) { ecarts.push(`défaut sans id ou sans classe majeur|mineur : ${JSON.stringify(d).slice(0, 80)}`); continue; }
     if (ids.has(d.id)) { ecarts.push(`défaut ${d.id} donné deux fois`); continue; }
     ids.add(d.id);
-    const pourquoi = d.classe === 'majeur' ? pourquoiPasMajeur(d) : null;
-    if (pourquoi) declasses.push({ id: d.id, pourquoi });
-    else if (d.classe === 'majeur') majeurs.push(d);
+    annonces.push(...(d.classe === 'majeur' ? [d] : []));
   }
-  return { ecarts, majeurs, declasses, repris: [...ids].filter((id) => precedents.includes(id)) };
+  return { ecarts, ...trierMajeurs(annonces, precedents, fiches), repris: [...ids].filter((id) => precedents.includes(id)) };
 }
 
 /** Le suivi des défauts majeurs de la revue précédente (`attendus`) : corrigés (avec preuve), non corrigés, non vérifiés (absents, sans preuve, en double). */
@@ -176,12 +203,31 @@ export function lireSuivi(suivi, attendus) {
   return r;
 }
 
-/** Les défauts majeurs d'une revue écrite (texte du fichier ou sortie de la session), tels quels, déclassés retirés ; [] sans bloc lisible. */
+/**
+ * Les défauts majeurs d'une revue écrite (texte du fichier ou sortie de la session), tels quels, déclassés retirés ; [] sans bloc lisible. L1133 : ceux
+ * que le programme a mis en sous-lot n'en sont pas (ni la correction ni la passe suivante ne les reprend).
+ */
 export function defautsMajeurs(t) {
   const b = dernierBloc(t, SCHEMA_REVUE);
   if (!b?.json) return [];
-  const r = lireRevueJson(b.json);
-  return r.majeurs ?? [];
+  const dehors = sousLotsDeRevue(t).map((d) => d.id);
+  return (lireRevueJson(b.json).majeurs ?? []).filter((d) => !dehors.includes(d.id));
+}
+
+/**
+ * L1133 : les défauts hors fiche d'une revue écrite, à mettre en sous-lots : ceux du bloc cadence.sous-lots/1, que seul le programme écrit (un
+ * `hors_fiche` de la session n'y est que si le lot a une fiche).
+ */
+export function sousLotsDeRevue(t) {
+  const d = dernierBloc(t, SCHEMA_SOUS_LOTS)?.json?.defauts;
+  return Array.isArray(d) ? d.filter((x) => objet(x) && texte(x.id)) : [];
+}
+
+/** Le bloc des sous-lots, à écrire après `sortie`. Vide, il est écrit seulement pour qu'un bloc du même schéma cité par la session ne fasse pas foi. */
+export function blocSousLots(defauts, sortie = '') {
+  if (!defauts.length && !dernierBloc(sortie, SCHEMA_SOUS_LOTS)) return '';
+  return `> défauts hors de la fiche du lot, à mettre en sous-lots (raf add --under) : ${defauts.map((d) => d.id).join(', ') || 'aucun'}\n`
+    + `\`\`\`json\n${JSON.stringify({ schema: SCHEMA_SOUS_LOTS, defauts }, null, 2)}\n\`\`\`\n`;
 }
 
 /** Le verdict que le JSON impose, et pourquoi. */
@@ -191,7 +237,9 @@ function verdictJson(j, r, s) {
   if (s.nonCorriges.length) return `non conforme (revue JSON : ${s.nonCorriges.join(', ')} de la revue précédente non corrigé)`;
   if (s.nonVerifies.length) return `indécis (revue JSON : ${s.nonVerifies.join(', ')} de la revue précédente non vérifié)`;
   if (j.verdict === 'indécis') return 'indécis (revue JSON)';
-  return r.declasses.length ? `conforme (revue JSON : ${r.declasses.map((d) => d.id).join(', ')} déclassé en mineur)` : 'conforme (revue JSON)';
+  const notes = [...(r.sousLots.length ? [`${r.sousLots.map((d) => d.id).join(', ')} hors fiche, en sous-lot`] : []),
+    ...(r.declasses.length ? [`${r.declasses.map((d) => d.id).join(', ')} déclassé en mineur`] : [])];
+  return notes.length ? `conforme (revue JSON : ${notes.join(' ; ')})` : 'conforme (revue JSON)';
 }
 
 const genre = (v) => (nonConforme(v) ? 'n' : conforme(v) ? 'c' : 'i');
@@ -201,6 +249,8 @@ const derniereLigneVerdict = (t) => t.split('\n').map((x) => x.replace(/\*/g, ''
 function resumeRevue(j, r, s, attendus) {
   return [`${j.defauts.length} défaut(s)`, `majeurs : ${r.majeurs.map((d) => d.id).join(', ') || 'aucun'}`,
     ...(r.declasses.length ? [`déclassés en mineur : ${r.declasses.map((d) => `${d.id} (${d.pourquoi})`).join(' ; ')}`] : []),
+    ...(r.sousLots.length ? [`hors fiche, en sous-lot : ${r.sousLots.map((d) => d.id).join(', ')}`] : []),
+    ...(r.bloquants.length ? [`hors_fiche sans effet : ${r.bloquants.map((d) => `${d.id} (${d.pourquoi})`).join(' ; ')}`] : []),
     ...(attendus.length ? [`suivi de ${attendus.join(', ')} : corrigés ${s.corriges.join(', ') || 'aucun'}${s.nonCorriges.length ? `, non corrigés ${s.nonCorriges.join(', ')}` : ''}`
       + `${s.nonVerifies.length ? `, non vérifiés ${s.nonVerifies.join(', ')}` : ''}`] : []),
     ...(r.repris.length ? [`ids repris de la revue précédente pour un défaut neuf : ${r.repris.join(', ')}`] : []),
@@ -211,20 +261,22 @@ function resumeRevue(j, r, s, attendus) {
  * Ce qu'ajouter à la sortie de la session de revue (`sortie`) : une ligne citée qui résume la revue JSON, puis une ligne VERDICT quand le verdict que
  * le JSON impose n'est pas du genre de la dernière ligne VERDICT de la sortie (conforme, non conforme, indécis). `precedente` : le texte de la revue
  * non conforme que cette passe reprend ; ses défauts majeurs doivent chacun avoir un `suivi`, sinon la revue ne peut pas être conforme.
+ * L1133 : `fiches`, les fiches du lot au commit relu ; un majeur hors d'elles va au bloc cadence.sous-lots/1, pas au verdict.
  * Sans bloc lisible : rien quand la revue précédente n'avait pas de majeur JSON, sinon un verdict indécis (aucun id n'est vérifié).
  */
-export function revueNormalisee(sortie, precedente = '') {
+export function revueNormalisee(sortie, precedente = '', fiches = []) {
   const avant = defautsMajeurs(precedente), attendus = avant.map((d) => d.id), b = dernierBloc(sortie, SCHEMA_REVUE);
-  const r = b?.json ? lireRevueJson(b.json, attendus) : null;
+  const r = b?.json ? lireRevueJson(b.json, attendus, fiches) : null;
   if (!b || b.illisible || r.majeurs === undefined) {
     const pourquoi = !b ? `sans bloc ${SCHEMA_REVUE}` : b.illisible ?? `${SCHEMA_REVUE} illisible : ${r.ecarts.join(' ; ')}`;
-    return attendus.length ? `\n> revue ${pourquoi}\n${blocOuverts(avant, [], 'indécis')}VERDICT: indécis (revue JSON absente : ${attendus.join(', ')} de la revue précédente non vérifié)\n`
-      : b ? `\n> revue ${pourquoi} : verdict de la ligne VERDICT\n` : '';
+    const vide = blocSousLots([], sortie);
+    return attendus.length ? `\n> revue ${pourquoi}\n${blocOuverts(avant, [], 'indécis')}${vide}VERDICT: indécis (revue JSON absente : ${attendus.join(', ')} de la revue précédente non vérifié)\n`
+      : b ? `\n> revue ${pourquoi} : verdict de la ligne VERDICT\n${vide}` : vide && `\n${vide}`;
   }
   const s = lireSuivi(b.json.suivi, attendus), v = verdictJson(b.json, r, s);
   const ouverts = avant.filter((d) => s.nonCorriges.includes(d.id) || s.nonVerifies.includes(d.id));
   const ligne = genre(v) === genre(derniereLigneVerdict(sortie)) && derniereLigneVerdict(sortie) ? '' : `VERDICT: ${v}\n`;
-  return `\n> revue JSON (${SCHEMA_REVUE}) : ${resumeRevue(b.json, r, s, attendus)}\n${blocOuverts(ouverts, b.json.defauts, genreMot(v))}${ligne}`;
+  return `\n> revue JSON (${SCHEMA_REVUE}) : ${resumeRevue(b.json, r, s, attendus)}\n${blocOuverts(ouverts, b.json.defauts, genreMot(v))}${blocSousLots(r.sousLots, sortie)}${ligne}`;
 }
 
 const genreMot = (v) => ({ n: 'non conforme', c: 'conforme', i: 'indécis' })[genre(v)];
@@ -252,14 +304,24 @@ function blocOuverts(ouverts, defauts, verdict) {
     + `avec les défauts de cette passe, pour la correction et la revue suivantes\n\`\`\`json\n${JSON.stringify(j, null, 2)}\n\`\`\`\n`;
 }
 
-/** La consigne JSON de la session de revue ; `attendus` : les ids majeurs de la revue précédente à vérifier un par un. */
-export function consigneRevue(attendus = []) {
+/**
+ * L1133 : la borne de la revue d'un lot qui a une fiche. La revue la lit, puis sépare ce que la fiche ou les critères du lot écrivent (bloquant) d'un cas
+ * neuf qu'ils n'écrivent pas (sous-lot). Une régression, une perte de données et une faille restent bloquantes : aucune fiche n'a à les interdire.
+ */
+const consigneFiches = (fiches) => `Fiche du lot : ${fiches.map((f) => `\`${f}\``).join(', ')}. Lis-la en entier avant de juger (règles, gestes, données et états de données, `
+  + 'hors-périmètre) : avec ce que le plan dit du lot (titre, notes, critères), elle borne la revue. Un défaut majeur sur un cas que ni la fiche ni le plan n\'écrivent (cas de bord neuf) '
+  + 'porte en plus "hors_fiche": true : il part en sous-lot et ne rend pas le lot non conforme ; son "scenario" se suffit à lui-même, il sera le titre du sous-lot. '
+  + 'Ne sont jamais hors fiche : une règle ou un état écrits et non tenus, un comportement existant que le lot casse, une perte de données, une faille de sécurité.';
+
+/** La consigne JSON de la session de revue ; `attendus` : les ids majeurs de la revue précédente à vérifier un par un ; `fiches` : celles du lot (L1133). */
+export function consigneRevue(attendus = [], fiches = []) {
   return [
     `Rends aussi ta revue en JSON (${SCHEMA_REVUE}), un bloc \`\`\`json\`\`\` juste avant la ligne VERDICT : {"schema": "${SCHEMA_REVUE}", "verdict": "conforme | non conforme | indécis", `
     + '"defauts": [{"id": "D1", "ou": "fichier:ligne", "introduit_par_le_lot": true, "usage_normal": true, "scenario": "…", "preuve": "<commande rejouable>", '
     + '"sortie": "<sa sortie>", "classe": "majeur | mineur"}]}.',
     'Un défaut est majeur seulement si les trois : introduit par le lot, en usage normal, prouvé par une commande rejouable et sa sortie. '
     + 'Sinon il est mineur : le programme déclasse un « majeur » qui ne les a pas, et un majeur rend la revue non conforme.',
+    ...(fiches.length ? [consigneFiches(fiches)] : []),
     ...(attendus.length ? [`La revue précédente a ces défauts majeurs : ${attendus.join(', ')}. Vérifie chacun par son id : "suivi": [{"id": "${attendus[0]}", `
       + '"corrige": true, "preuve": "<commande rejouable>", "sortie": "<sa sortie>"}], un objet par id. Un id sans suivi, ou corrigé sans preuve, rend la revue '
       + 'indécise ; un défaut neuf prend un id que la revue précédente n\'a pas.'] : []),

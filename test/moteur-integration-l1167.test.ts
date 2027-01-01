@@ -8,6 +8,7 @@ import { passage } from '../src/lead/moteur.js';
 import { ecrireEtat, lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
 import { fichierRevue, revueRefaite, verrouDe, type LancerRevue } from '../src/lead/moteur-revues.js';
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
+import { blocSousLots } from '../scripts/echanges-ia.mjs';
 import { releaseLock, takeLock } from '../src/porte/lock.js';
 import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
 import { sharedStateDir } from '../src/session/state.js';
@@ -369,6 +370,85 @@ describe('L1136 — lot qui cite le banc, intégré par le moteur', () => {
     citeLeBanc(depot);
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme', 'L1/t1');
     expect(passe(p).find((x) => x.startsWith('INTÉGRÉ'))).toMatch(/^INTÉGRÉ alpha:L1\/t1 : /);
+  });
+});
+
+// L1133 : un défaut hors de la fiche du lot devient un sous-lot au plan. Le cas est celui de la première passe de L1126 (salle des machines), dit par le
+// titre de L1133 au plan (.cadence/raf.yaml) : « chaque revue trouvait des cas nouveaux que la maquette validée ne décrivait pas » (panne, minuit, horloge).
+describe('L1133 — défauts hors fiche mis en sous-lots par le moteur', () => {
+  const cas = (id: string, scenario: string, o: Record<string, unknown> = {}) => ({ id, ou: 'src/salle/salle.ts:12', classe: 'majeur' as const, hors_fiche: true,
+    introduit_par_le_lot: true, usage_normal: true, scenario, preuve: 'node bin/cadence.js salle', sortie: "l'heure reste à 23 h 59", ...o });
+  /** Le bloc des sous-lots ajouté au fichier de la revue rendue, comme moteur-revues.ts l'écrit. */
+  const horsFiche = (depot: string, defauts: ReturnType<typeof cas>[], lot = 'L1'): void => appendFileSync(fichierRevue(depot, lot), `\n${blocSousLots(defauts)}`);
+  const sousLots = (depot: string) => Plan.load(join(depot, '.cadence/raf.yaml')).lots().filter((l) => l.parent === 'L1');
+  const MINUIT = "minuit passe pendant que la page est ouverte : l'heure ne change plus";
+  const TITRE = `Hors fiche de L1 (src/salle/salle.ts:12) : ${MINUIT}`;
+
+  it('conforme : sous-lot ajouté avec sa preuve, lot à done, un seul commit du plan, « INTÉGRÉ » le nomme', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT), cas('D2', `${MINUIT} (fuseau UTC)`)]);
+    const l = passe(p), crees = sousLots(depot);
+    expect(crees.map((x) => [x.title, x.status])).toEqual([[TITRE, 'todo'], [`${TITRE} (fuseau UTC)`, 'todo']]);
+    expect(crees[0]!.notes.map((n) => n.text).join()).toContain("preuve : node bin/cadence.js salle ; sortie : l'heure reste à 23 h 59");
+    expect(l.find((x) => x.startsWith('INTÉGRÉ')), l.join('\n')).toMatch(new RegExp(`, hors fiche en sous-lot : ${crees[0]!.id}, ${crees[1]!.id}$`));
+    expect(statut(depot)).toBe('done');
+    expect(g(depot, 'log', '--format=%s', '-3')).toMatch(/^plan: L1 terminé\nfeat\(L1\): x\ninit$/);
+    expect(g(depot, 'status', '--porcelain', '--untracked-files=no')).toBe('');
+  });
+
+  it('non conforme : les sous-lots sont créés avec la revue notée ; la passe suivante qui rend le même cas n\'en crée pas un second', async () => {
+    const { p, depot } = await parent();
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    revueRendue(depot, sha, 'non conforme');
+    horsFiche(depot, [cas('D2', MINUIT)]);
+    passe(p);
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+    expect(statut(depot)).not.toBe('done');
+    revueRendue(depot, sha, 'conforme');
+    horsFiche(depot, [cas('D7', MINUIT.replace(' : ', ' :\n  '))]);
+    passe(p);
+    expect(statut(depot)).toBe('done');
+    expect(sousLots(depot)).toHaveLength(1);
+  });
+
+  it('raf refuse le sous-lot (plan.requirePlanned, lot sans fenêtre) : sa vraie cause est dite, le plan et main restent ceux d\'avant', async () => {
+    const { p, depot } = await parent();
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    appendFileSync(join(depot, 'cadence.yaml'), 'plan:\n  requirePlanned: true\n');
+    g(depot, 'commit', '-qam', 'chore: fenêtres exigées');
+    const avant = g(depot, 'rev-parse', 'HEAD'), plan = readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8');
+    revueRendue(depot, sha, 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const suite = passe(p).find((x) => x.startsWith('SUITE'));
+    expect(suite).toContain('sous-lot hors fiche : raf add refusé : ');
+    expect(suite).toContain('plan.requirePlanned : une fenêtre prévue est exigée');
+    expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toBe(plan);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+  });
+
+  it('banc dû : le plan n\'est pas touché, la ligne donne la commande du sous-lot, qui se joue telle quelle', async () => {
+    const { p, depot } = await parent();
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setTitle('L1', 'alpha un, vérifié sur le banc', '2026-12-12');
+    plan.save();
+    g(depot, 'commit', '-qam', 'plan: L1 titre');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const ligne = passe(p).find((x) => x.startsWith('SUITE'))!;
+    expect(sousLots(depot)).toEqual([]);
+    const commande = /puis (raf add .*?) ; puis raf review/.exec(ligne)![1]!;
+    const raf = `raf() { ${process.execPath} ${join(testPackage(), 'bin', 'raf.js')} "$@"; }`;
+    execFileSync('bash', ['-c', `${raf}\n${commande}`], { cwd: depot, env: env(), stdio: 'ignore' });
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+  });
+
+  it('revue d\'une sous-tâche (L1/t1) : le sous-lot va sous le lot', async () => {
+    const { p, depot } = await parent('on', { tache: true });
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme', 'L1/t1');
+    horsFiche(depot, [cas('D1', MINUIT)], 'L1/t1');
+    passe(p);
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
   });
 });
 

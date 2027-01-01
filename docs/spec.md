@@ -68,6 +68,9 @@ error output, nothing on the standard one, and exits 1. The derivation is built 
 
 ## Ready spec: `cadence spec pret` (L1327)
 
+The ready sheet also bounds the review of the code (L1133): a defect on a case it does not write becomes a lot under this one, and does not
+make the lot non-compliant ([echanges-ia](echanges-ia.md)).
+
 A screen spec is ready when another session can code it without asking a question. `cadence spec pret <fiche.yaml>` says so, in this order, and stops at the first step that fails:
 
 1. `cadence spec check`, the invariants above; the mockup (`ecran.maquette`) must exist.

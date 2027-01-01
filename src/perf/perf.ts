@@ -13,11 +13,12 @@ import { findProjects } from '../lead/lead.js';
 import type { Lot } from '../plan/plan.js';
 import { FAIL_CLASSES, readDeliveries, readFailedEntries, type FailClass, type FailedDelivery } from '../session/state.js';
 import { ecarteCounts, ecarteLines, instableCounts, type EcarteCounts, type InstableCounts } from './perf-constats.js';
+import { passesLines, passesVisibles, type PassesVisibles } from './perf-passes.js';
 import { addTokensByKind, isRunJournal, reviewTokens, runTokensPartial } from './perf-runs.js';
 import { costOf, withoutPriceOf, type CostBlock } from './perf-cout.js';
 
 /** Le lot d'un plan tel que `cadence perf` le lit. */
-type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
+type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux' | 'review' | 'priorReviews'>>;
 /** Les plans lisibles du dossier : nom du projet (chemin relatif au dossier, séparateurs « / ») → ses lots. */
 type Plans = Map<string, PlanLot[]>;
 /** Une valeur par fenêtre : la courante et la précédente. */
@@ -215,6 +216,8 @@ export interface PerfResult {
   instables: { current: InstableCounts | null; previous: InstableCounts | null };
   /** Part des constats de revue écartés au lieu d'être comptés : majeur « inchangé » mis en suite, mineur déjà noté repris (même reformulé). */
   ecartes: { current: EcarteCounts | null; previous: EcarteCounts | null };
+  /** L1133 : passes de revue des lots visibles terminés, lues au plan (et non aux journaux : mesurées aussi depuis cadence run et le moteur). */
+  passesVisibles: ByWindow<PassesVisibles>;
   tokens: TokensBlock;
   /**
    * Médiane de la durée de mur d'un lot rendu, en minutes (début de sa première étape → fin de sa dernière), par classe d'estimate comme `tokens.byEstimate` :
@@ -657,7 +660,7 @@ export function computePerf(input: PerfInput): PerfResult {
     qaBlocking: mk(both(windows, blockingOf), both(windows, deliveredCount), 'up', twinEscaped, escapedNote),
   };
   const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck,
-    ...measuredBlocks(windows, measuredOnly(all, rendered)), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
+    ...measuredBlocks(windows, measuredOnly(all, rendered)), passesVisibles: both(windows, (w) => passesVisibles(plans, (l) => doneInWindow(l, w))), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
   const bottleneck = bottleneckOf(causes.current);
   for (const [key, ind] of indicatorLines(result))
     if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
@@ -926,7 +929,7 @@ export function renderPerf(r: PerfResult): string[] {
   const h = r.interventions.handedOut.count;
   out.push(`  lots rendus au lead puis terminés à la main : ${h.current ?? 'n/d'} (précédente ${h.previous ?? 'n/d'})`);
   section('Contrôle préalable', ['part de « oui » du précheck']);
-  out.push(...precheckLines(r.precheck), ...measuredLines(r, pct));
+  out.push(...precheckLines(r.precheck), ...measuredLines(r, pct), ...passesLines(r.passesVisibles.current, r.passesVisibles.previous));
   out.push('', 'Tokens, délais et durées (médianes par lot ou par étape)');
   for (const l of lines.slice(LEGACY_LINES)) out.push(row(l));
   for (const wr of r.warnings.filter((x) => x.startsWith('⚠ goulot'))) out.push('', wr);

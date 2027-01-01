@@ -1,5 +1,6 @@
 export interface PorteRapide { command: string; dir: string; full: string[]; citeMax?: number }
 export const CITE_MAX: number;
+export function argShell(s: string): string;
 /** L1244 : ce qu'un fichier touché a ajouté à la sélection ; `sans` : pourquoi ses `citants` (les tests qui citent son nom) ne sont pas joués. */
 export interface Ajout { fichier: string; bornes: number; cite: number; sans?: string; citants?: number; sur?: number; repris?: string }
 export function detail(touches: number, ajouts?: Ajout[]): string;

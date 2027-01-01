@@ -40,7 +40,8 @@ What a run does not do stays with the lead, each step in a run or an agent of it
   `ux-reviewer` (mockup mode), the sheet by the `code-reviewer`; then the **acceptance tests**, written from the sheet by
   a session other than the one that codes, committed red ([acceptation](acceptation.md)).
 - the **code review** by the `code-reviewer` agent, advised on Opus, or Sonnet for a small lot (`review.smallLines`,
-  L976), recorded with `raf review`; a non-compliant review gets a new run on its findings, which passes to Fable for the
+  L976), recorded with `raf review`; a defect on a case the ready sheet does not write becomes a lot under this one
+  ([echanges-ia](echanges-ia.md), L1133); a non-compliant review gets a new run on its findings, which passes to Fable for the
   third correction pass or after two non-compliant reviews (L726, under the cost ceiling of L971); code reviews (`raf review`) and
   UX reviews (`raf ux`) both count, and a run started again on a new non-compliant UX review is a correction pass too (L874).
   The reviews counted are those the plan keeps (the verdict and those it replaced since the last compliant one,

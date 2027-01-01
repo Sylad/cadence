@@ -268,6 +268,17 @@ Each pass removes the ended freeze of every project (tag on the remote, 6 h with
 whether the file exists. The engine marks its integration before reading the freeze, the release freezes before reading the mark: whatever the
 order, one of them steps back.
 
+## Defects outside the sheet: sub-lots (L1133)
+
+A review puts aside the major defects on a case that the lot's ready sheet does not write ([echanges-ia](echanges-ia.md#a-defect-outside-the-lots-sheet-hors_fiche-l1133)).
+When the engine notes that review, compliant or not, it first adds one lot per such defect: `raf add --under <lot>` (the parent lot for a
+sub-task), titled `Hors fiche de L12 (src/x.ts:42) : <scenario>`, then a `raf note` with the review, the proof and its output. A lot under
+another does not hold `raf done`, unlike a sub-task. All of it goes in the same plan commit as the review, and the line ends with
+`, hors fiche en sous-lot : L40, L41`. A lot with the same title already under the parent is not added twice.
+A refusal of `raf` (`plan.requirePlanned` with a parent lot that has no window) leaves the plan as it was: `SUITE alpha:L12 au lead : sous-lot hors fiche : raf add
+refusé : …` for a compliant review, `revue non notée au plan (…)` in the correction line for a non-compliant one. When the bench is due, the
+plan is not touched: the line gives the `raf add` commands to play. The second opinion's defects are filed the same way, under ids prefixed `avis2-`.
+
 ## A non-compliant review: the correction goes first (salon, L1104)
 
 In the same pass, a review handed back `non conforme` **less than 12 hours ago** is handled once, in the lot's main repository: the
@@ -330,7 +341,7 @@ A lot whose title, goal, cases or notes say it is « vérifié sur le banc » (q
 at its integrated head: the latest note `banc <sha> : …` of the lot must name its last work commit (the gate of `raf done`, [raf](raf.md)). The
 carry-over makes new commits, so after the targeted tests and eval cases the commits stay on the branch, the plan is not touched (neither `raf review`
 nor `raf done`), and the lead gets `SUITE alpha:L12 au lead : banc dû — 1 commit(s) reporté(s) sur main 1a2b3c4d5, …, plan non touché ; L12 cite le banc
-… puis raf note L12 "banc <sha> : <ce que le banc a montré>" ; puis raf review L12 "conforme : revue auto …" et raf done L12`. Nothing is retried.
+… puis raf note L12 "banc <sha> : <ce que le banc a montré>" ; puis raf add --under L12 -- '…' ; puis raf review L12 "conforme : revue auto …" et raf done L12` (the `raf add` only for a defect [outside the sheet](#defects-outside-the-sheet-sub-lots-l1133)). Nothing is retried.
 A sub-task is integrated as before: `raf done` of its parent lot holds the gate. Vécu 10-12 (pro account): 4 review corrections out of 8 for a bench
 not played or a missing `-banc` test.
 

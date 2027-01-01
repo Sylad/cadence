@@ -23,7 +23,8 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
    Makefile, `pyproject.toml`…).
 2. **Read the lot**: its title, notes and sub-tasks in the plan (`.cadence/raf.yaml`, or the file
    named by `plan:` in `cadence.yaml`; never read `.cadence/archive/`, the closed lots moved out of the plan: `raf show <id>` finds an archived lot). That is the goal the commits are measured against. When the brief gives a "Goal of the lot", that goal of the lot given in the brief takes precedence over the title in the plan (a title can be stale; the goal was given on purpose): measure the commits against it, not against the title. When the
-   lot has only a title, also read the bodies of its commits and any spec the lot cites.
+   lot has only a title, also read the bodies of its commits and any spec the lot cites. When the brief names the lot's sheet
+   (`fiche.yaml`), read it whole before judging: with the plan's text of the lot, it bounds the review (L1133, step 7).
 3. **Get the commits from the tool**: `raf commits <id>` prints exactly the set the gate counts —
    `<sha> <subject>` per line, oldest first, the commits that only touch the plan left out. Only
    when `raf` is not available, fall back to
@@ -105,6 +106,10 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
    convention broken, a README or usage documentation that does not follow the change, a sheet rule without test, a modified acceptance test or a rule coded outside the sheet), *minor* (costs maintenance: duplication, dead code). Untested code that is
    practically unreachable, and a rule that holds as written while an edge defeats its purpose, are
    *minor* — unless they can lose or corrupt data.
+   **Outside the sheet (L1133)**: only when the brief names the lot's sheet and it is the review of the code. A finding on a case that
+   neither the sheet nor the lot's text in the plan writes (a new edge case) does not make the lot non-compliant: it becomes a lot of its
+   own under this one. Never outside the sheet: a written rule or data state not held, an existing behaviour the lot breaks, lost data, a
+   security hole. No sheet named: every blocking or major finding counts.
 
 ## Output
 
@@ -123,7 +128,8 @@ A short report:
   that will be made wrong later because of it. No finding without all four.
 - **Not verified**: what you could not run or see (no test environment, a deployed effect, an
   external service, uncommitted changes in the working tree), stated plainly.
-- **Proposed sub-tasks**: one `raf add --parent <lot> "…"` line per finding worth doing; on a
+- **Proposed sub-tasks**: one `raf add --parent <lot> "…"` line per finding worth doing, or `raf add --under <lot> "…"` for a
+  finding outside the sheet (a sub-task holds `raf done` of the lot, a lot under it does not); on a
   read-only plan (`cadence.yaml` maps the fields of a file kept by another tool), plain lines for
   the project's own tool instead.
 - **Lived pitfall** (L1016, optional): at most one line that the next sessions on this project should know,
@@ -145,7 +151,9 @@ verdict line: `{"schema": "cadence.revue/1", "verdict": "conforme" | "non confor
 and its output. Otherwise it is `mineur`; the program downgrades a `majeur` without them. The command must replay alone: it creates its own
 temporary directory, since yours is removed. When the brief lists the major defects of the
 previous review, add `"suivi": [{"id": "D1", "corrige": true, "preuve": "…", "sortie": "…"}]`, one entry per listed id, and give new
-defects ids the previous review did not use. Write the block outside any quote (`>`): a quoted block is not read.
+defects ids the previous review did not use. When the brief names the lot's sheet, a `majeur` outside it (step 7) also carries
+`"hors_fiche": true`: the program files it as a lot under this one instead of counting it in the verdict. Its `scenario` must be
+understood alone: it becomes the title of that lot. Write the block outside any quote (`>`): a quoted block is not read.
 
 ## Short reply
 

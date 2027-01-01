@@ -17,7 +17,8 @@ import { processStart } from '../proc.js';
 import { PASSE_MAX } from '../review/second-reviewer.js';
 import { depotPrincipal } from '../../scripts/runs-du-lot.mjs';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
-import { consigneRevue, defautsMajeurs, revueNormalisee } from '../../scripts/echanges-ia.mjs'; // L1195 : revue en JSON (cadence.revue/1)
+import { blocSousLots, consigneRevue, defautsMajeurs, revueNormalisee, sousLotsDeRevue, type Defaut } from '../../scripts/echanges-ia.mjs'; // L1195 : revue en JSON (cadence.revue/1)
+import { specsDuLot } from '../../scripts/garde-spec.mjs';
 import { cleLot, ecrireEtat, journaliser, recuperationEnAttente, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une revue jetable relit : le dépôt principal du lot, le lot, la tête de la branche du run, le fichier de revue à écrire. */
@@ -224,17 +225,18 @@ type Precedente = { sha: string; base: string; fichier: string };
  * La consigne de la session. À partir de la 2e passe, le périmètre est fermé (D-92) : les points de la revue précédente non conforme (copiée dans
  * le worktree) et `git diff <base> HEAD`, rien d'autre ; `base` : le sha relu alors, ou le départ de la correction (`baseDuPerimetre`). L1195 : la
  * revue rendue aussi en JSON ; `attendus`, les défauts majeurs JSON de la revue précédente, chacun à vérifier par son id.
+ * L1133 : `fiches`, les fiches du lot au commit relu, à lire : un cas qu'elles n'écrivent pas part en sous-lot.
  */
-const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: Precedente, attendus: string[] = []): string => [
+const consigne = (t: TravailRevue, dir: string, passe: number, o: { precedente?: Precedente; attendus: string[]; fiches: string[] }): string => [
   `Revue du lot ${t.lot} du dépôt ${dir}, passe ${passe} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
-  ...(precedente ? [
-    `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${precedente.sha}, est dans ${precedente.fichier} : lis-la en entier.`,
-    ...(precedente.base === precedente.sha ? [] : [`Ce commit n'est pas un ancêtre de HEAD : son code a été reporté sur la branche du dépôt (ou le lot refait), la correction en part au commit ${precedente.base}.`]),
-    `Relis seulement \`git diff ${precedente.base} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
+  ...(o.precedente ? [
+    `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${o.precedente.sha}, est dans ${o.precedente.fichier} : lis-la en entier.`,
+    ...(o.precedente.base === o.precedente.sha ? [] : [`Ce commit n'est pas un ancêtre de HEAD : son code a été reporté sur la branche du dépôt (ou le lot refait), la correction en part au commit ${o.precedente.base}.`]),
+    `Relis seulement \`git diff ${o.precedente.base} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
   ] : ['Lis toi-même les commits du lot et ce que le plan en attend.']),
   'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien dans ce worktree.',
   'Une reproduction se joue dans un dossier temporaire neuf hors du worktree, retiré ensuite (L1130).',
-  consigneRevue(attendus),
+  consigneRevue(o.attendus, o.fiches),
   'Termine par une ligne seule : « VERDICT: conforme », « VERDICT: non conforme » ou « VERDICT: indécis ».',
 ].join('\n');
 
@@ -287,6 +289,18 @@ export async function revoir(travail: TravailRevue, env: NodeJS.ProcessEnv, now:
   }
 }
 
+/**
+ * L1133 : les fiches du lot dans le worktree de la revue, donc au commit relu : celles que `cadence spec pret` a déclarées prêtes, comme au brief du run.
+ * Un plan ou un dossier illisible ne donne pas de fiche : rien ne part alors en sous-lot, tout majeur bloque.
+ */
+function fichesDe(dir: string, lot: string): string[] {
+  try {
+    return specsDuLot(dir, lot).map((s) => s.fiche);
+  } catch {
+    return [];
+  }
+}
+
 async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number, precedente: RevueEcrite | undefined, relire: Relire): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-revue-'));
   try {
@@ -295,7 +309,8 @@ async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number
     if (deps) appendFileSync(t.fichier, `> ${deps}\n\n`);
     const prec = precedente ? { sha: precedente.sha, base: baseDuPerimetre(t.depot, t.sha, precedente.sha), fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
     if (prec) writeFileSync(prec.fichier, precedente!.texte);
-    const texte = consigne(t, dir, passe, prec, defautsMajeurs(precedente?.texte).map((d) => d.id));
+    const fiches = fichesDe(dir, t.lot);
+    const texte = consigne(t, dir, passe, { precedente: prec, attendus: defautsMajeurs(precedente?.texte).map((d) => d.id), fiches });
     const brief = join(dir, '.cadence-revue-brief.md');
     writeFileSync(brief, texte);
     const outils = ['--allowedTools', 'Read,Grep,Glob,Bash', '--disallowedTools', 'Edit,Write,NotebookEdit'];
@@ -304,8 +319,8 @@ async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number
     // « conforme » que le second avis peut encore contredire
     // L1195 : le JSON de la revue décide du verdict (un majeur prouvé : non conforme ; un défaut majeur de la passe d'avant sans suivi : indécis)
     const sortie = r.stdout ?? '';
-    const premier = avecVerdict(sortie && `${sortie}${revueNormalisee(sortie, precedente?.texte)}`, `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
-    return ecrire(t.fichier, passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire }, premier));
+    const premier = avecVerdict(sortie && `${sortie}${revueNormalisee(sortie, precedente?.texte, fiches)}`, `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
+    return ecrire(t.fichier, passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire, precedente: precedente?.texte, fiches }, premier));
   } finally {
     if (tryGit(t.depot, ['worktree', 'remove', '--force', dir]) === null) rmSync(dir, { recursive: true, force: true });
   }
@@ -324,16 +339,32 @@ function ecrire(fichier: string, texte: string): string {
 }
 
 /**
+ * L1133 : le second avis relit la même consigne, donc peut rendre des défauts hors fiche. Son JSON, lu comme celui de la revue, n'adoucit que ce cas : son
+ * verdict devient conforme quand il ne reste que des hors fiche ; sinon sa ligne VERDICT compte, comme avant. Ses ids sont préfixés (`avis2-D1`) :
+ * un `D1` de la revue est un autre défaut.
+ */
+function secondLu(texte: string, a: { precedente?: string; fiches: string[] }): { verdict: string; sousLots: Defaut[] } {
+  const lu = `${texte}\n${revueNormalisee(texte, a.precedente, a.fiches)}`;
+  const sousLots = sousLotsDeRevue(lu).map((d) => ({ ...d, id: `avis2-${d.id}` }));
+  return { verdict: sousLots.length && conforme(verdictDe(lu)) ? verdictDe(lu) : verdictDe(texte), sousLots };
+}
+
+/** Ce que le second avis reçoit : où et comment il est joué, puis de quoi lire son JSON (la revue précédente, les fiches du lot). */
+interface SecondAvis { dir: string; brief: string; env: NodeJS.ProcessEnv; passe: number; relire: Relire; precedente?: string; fiches: string[] }
+
+/**
  * Le premier rapport `premier` suivi du second avis (`cadence relecture --passe <passe>`, sur la même consigne) : le texte à écrire au fichier ; ses
  * règles (passe, lot de doc, plafond) décident s'il est appelé. Appelé et non conforme contre une revue conforme, il l'emporte.
  */
-function secondAvis(t: TravailRevue, a: { dir: string; brief: string; env: NodeJS.ProcessEnv; passe: number; relire: Relire }, premier: string): string {
+function secondAvis(t: TravailRevue, a: SecondAvis, premier: string): string {
   const { dir, brief, env, passe, relire } = a;
   const rapport = join(dir, '.cadence-revue-second.md');
   relire(['relecture', t.lot, '--brief', brief, '--rapport', rapport, '--passe', String(passe)], dir, env);
   const texte = existsSync(rapport) ? readFileSync(rapport, 'utf8').trim() : '';
   if (!texte) return premier;
+  const second = secondLu(texte, a);
+  const sousLots = second.sousLots.length ? `\n${blocSousLots([...sousLotsDeRevue(premier), ...second.sousLots])}` : '';
   // cité en « > » : ses lignes VERDICT ne passent pas pour la dernière du fichier (un second avis conforme n'efface pas un non conforme)
-  const cite = `${premier}\n## Second avis (cadence relecture)\n\n${texte.split('\n').map((l) => `> ${l}`).join('\n')}\n`;
-  return /^conforme/.test(verdictDe(premier)) && /^non conforme/.test(verdictDe(texte)) ? `${cite}\nVERDICT: non conforme (second avis)\n` : cite;
+  const cite = `${premier}\n## Second avis (cadence relecture)\n\n${texte.split('\n').map((l) => `> ${l}`).join('\n')}\n${sousLots}`;
+  return /^conforme/.test(verdictDe(premier)) && /^non conforme/.test(second.verdict) ? `${cite}\nVERDICT: non conforme (second avis)\n` : cite;
 }

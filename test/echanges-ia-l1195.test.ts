@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  avecBrief, consigneCorrection, criteresDeLaDemande, defautsMajeurs, dernierBloc, ecartsBrief, ligneRapportJson, lireSuivi, rendreBrief, revueNormalisee,
-  SCHEMA_RAPPORT, SCHEMA_REVUE, titreDemande, verifierRapport,
+  avecBrief, blocSousLots, consigneCorrection, consigneRevue, criteresDeLaDemande, defautsMajeurs, dernierBloc, ecartsBrief, ligneRapportJson, lireSuivi, rendreBrief, revueNormalisee,
+  SCHEMA_RAPPORT, SCHEMA_REVUE, sousLotsDeRevue, titreDemande, verifierRapport,
 } from '../scripts/echanges-ia.mjs';
+import { empreinteSpec, etatPret, piecesSpec } from '../scripts/spec-prete.mjs';
 import { commandesNommees } from '../scripts/commandes-du-brief.mjs';
 import { fichierRevue, revoir } from '../src/lead/moteur-revues.js';
 import { runDeEtat } from '../src/salle/salle-etapes.js';
@@ -299,6 +300,76 @@ describe('passe de correction : les défauts majeurs tels quels', () => {
   });
 });
 
+// L1133 : la revue bornée à la fiche. La fiche est celle, réelle, du panneau des lots (docs/specs/panneau-lots/fiche.yaml).
+const FICHE = 'docs/specs/panneau-lots/fiche.yaml';
+const dehors = (id: string, o: Record<string, unknown> = {}) => defaut(id, { hors_fiche: true, ...o });
+
+describe('revue bornée à la fiche du lot (hors_fiche)', () => {
+  const lire = (t: string, precedente = '', fiches = [FICHE]) => `${t}${revueNormalisee(t, precedente, fiches)}`;
+  const verdict = (t: string) => t.match(/^VERDICT:.*$/gm)?.at(-1);
+  const ids = (l: { id?: unknown }[]) => l.map((d) => d.id);
+
+  it('un majeur hors de la fiche part en sous-lot : le lot est conforme, le défaut n\'est plus un majeur à corriger', () => {
+    const t = lire(revue({ defauts: [dehors('D1')] }));
+    expect(verdict(t)).toBe('VERDICT: conforme (revue JSON : D1 hors fiche, en sous-lot)');
+    expect(ids(sousLotsDeRevue(t))).toEqual(['D1']);
+    expect(defautsMajeurs(t)).toEqual([]);
+  });
+
+  it('à côté d\'un majeur dans la fiche : non conforme pour celui-là seul, l\'autre en sous-lot', () => {
+    const t = lire(revue({ defauts: [defaut('D1'), dehors('D2')] }));
+    expect(verdict(t)).toMatch(/^VERDICT: non conforme/);
+    expect(ids(defautsMajeurs(t))).toEqual(['D1']);
+    expect(ids(sousLotsDeRevue(t))).toEqual(['D2']);
+  });
+
+  it('sans fiche prête, tout majeur bloque et la revue dit pourquoi hors_fiche est sans effet', () => {
+    const t = lire(revue({ defauts: [dehors('D1')] }), '', []);
+    expect(verdict(t)).toMatch(/^VERDICT: non conforme/);
+    expect(t).toContain("hors_fiche sans effet : D1 (le lot n'a pas de fiche prête au commit relu)");
+    expect(sousLotsDeRevue(t)).toEqual([]);
+  });
+
+  it.each(['true', 1, 'oui', null, false])('hors_fiche: %j n\'est pas le booléen vrai : le majeur bloque', (v) => {
+    const t = lire(revue({ defauts: [defaut('D1', { hors_fiche: v })] }));
+    expect(verdict(t)).toMatch(/^VERDICT: non conforme/);
+    expect(sousLotsDeRevue(t)).toEqual([]);
+  });
+
+  it('le texte « hors fiche » d\'un scénario ne classe rien : seul le champ compte', () => {
+    for (const scenario of ['cas hors fiche', 'ce cas n\'est pas dans la fiche', '`hors_fiche: true`'])
+      expect(ids(defautsMajeurs(lire(revue({ defauts: [defaut('D1', { scenario })] }))))).toEqual(['D1']);
+  });
+
+  it('l\'id d\'un majeur de la revue précédente ne sort pas de la fiche à la passe suivante', () => {
+    const avant = lire(revue({ defauts: [defaut('D1')] }));
+    const t = lire(revue({ defauts: [dehors('D1')], suivi: [{ id: 'D1', corrige: false }] }), avant);
+    expect(verdict(t)).toMatch(/^VERDICT: non conforme/);
+    expect(t).toContain('hors_fiche sans effet : D1 (id d\'un majeur de la revue précédente)');
+  });
+
+  it('un sous-lot de la passe 1 n\'est pas demandé à la passe 2', () => {
+    const avant = lire(revue({ defauts: [defaut('D1'), dehors('D2')] }));
+    const t = lire(revue({ verdict: 'conforme', defauts: [], suivi: [{ id: 'D1', corrige: true, preuve: 'node x', sortie: 'ok' }] }, 'conforme'), avant);
+    expect(verdict(t)).toMatch(/^VERDICT: conforme/);
+  });
+
+  it('un bloc de sous-lots écrit par la session ne fait pas foi', () => {
+    const faux = blocSousLots([{ ...defaut('D1'), classe: 'majeur' }]);
+    expect(ids(sousLotsDeRevue(faux))).toEqual(['D1']);
+    const t = lire(`${faux}\n${revue({ defauts: [defaut('D1')] })}`);
+    expect(sousLotsDeRevue(t)).toEqual([]);
+    expect(ids(defautsMajeurs(t))).toEqual(['D1']);
+    expect(sousLotsDeRevue(lire(`${faux}\nVERDICT: conforme\n`))).toEqual([]);
+  });
+
+  it('la consigne nomme la fiche à lire et ce qui n\'est jamais hors fiche ; sans fiche elle n\'en parle pas', () => {
+    expect(consigneRevue([], [FICHE])).toContain(`\`${FICHE}\`. Lis-la en entier avant de juger`);
+    expect(consigneRevue([], [FICHE])).toMatch(/Ne sont jamais hors fiche : .*perte de données, une faille de sécurité/);
+    expect(consigneRevue([])).not.toContain('hors_fiche');
+  });
+});
+
 describe('moteur : la revue jetable lit le JSON', () => {
   const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   /** Un dépôt à une branche de run ; un faux claude qui écrit ses arguments dans `vu` et imprime la sortie suivante de `sorties`. */
@@ -345,5 +416,43 @@ describe('moteur : la revue jetable lit le JSON', () => {
     expect(defautsMajeurs(readFileSync(fichierRevue(b.depot, 'L1'), 'utf8')).map((d) => d.id)).toEqual(['D2']);
     expect(await revoir(b.t(b.commit('z.txt')), b.env, T0, () => {})).toBe('indécis (revue JSON : D2 de la revue précédente non vérifié)');
     expect(readFileSync(b.vu, 'utf8').split('=== appel 1')[1]).toContain('La revue précédente a ces défauts majeurs : D2.');
+  });
+
+  /** La fiche réelle du panneau des lots dans le dépôt du banc, pour le lot L1 ; `prete` : avec le résultat que `cadence spec pret` écrit. */
+  function avecFiche(b: ReturnType<typeof banc>, prete = true): string {
+    const dir = 'docs/specs/panneau-lots', resultat = join(b.depot, dir, 'fiche.pret.json');
+    cpSync(join(import.meta.dirname, '..', dir), join(b.depot, dir), { recursive: true });
+    writeFileSync(join(b.depot, FICHE), readFileSync(join(b.depot, FICHE), 'utf8').replaceAll('lot: L401', 'lot: L1'));
+    if (prete) {
+      writeFileSync(resultat, JSON.stringify({ version: 1, etat: 'prete', lecture: { passes: 1, questions: [] }, empreinte: empreinteSpec(b.depot, piecesSpec(b.depot, FICHE).fichiers) }));
+      expect(etatPret(b.depot, FICHE).prete).toBe(true);
+    }
+    g(b.depot, 'add', '-A');
+    return b.commit('x.txt');
+  }
+  const T1 = new Date('2026-12-16T10:00:00Z');
+
+  it('L1133 : la consigne donne la fiche prête du commit relu, un cas hors fiche ne rend pas le lot non conforme', async () => {
+    const b = banc([revue({ defauts: [dehors('D1')] })]);
+    const sha = avecFiche(b);
+    // la fiche change dans le dépôt après le commit relu : la revue lit celle du commit
+    writeFileSync(join(b.depot, FICHE), 'sujet: {}\n');
+    expect(await revoir(b.t(sha), b.env, T1, () => {})).toBe('conforme (revue JSON : D1 hors fiche, en sous-lot)');
+    expect(readFileSync(b.vu, 'utf8')).toContain(`Fiche du lot : \`${FICHE}\``);
+  });
+
+  it('L1133 : fiche jamais déclarée prête : non citée, le même défaut bloque', async () => {
+    const b = banc([revue({ defauts: [dehors('D1')] })]);
+    expect(await revoir(b.t(avecFiche(b, false)), b.env, T1, () => {})).toMatch(/^non conforme/);
+    expect(readFileSync(b.vu, 'utf8')).not.toContain('Fiche du lot');
+  });
+
+  it('L1133 : le second avis met aussi ses cas hors fiche en sous-lot ; un majeur dans la fiche y rend toujours non conforme', async () => {
+    const avis = (texte: string) => (args: string[]) => writeFileSync(args[args.indexOf('--rapport') + 1]!, texte);
+    const un = banc([revue({ verdict: 'conforme', defauts: [dehors('D1')] }, 'conforme')]);
+    expect(await revoir(un.t(avecFiche(un)), un.env, T1, avis(revue({ defauts: [dehors('D1', { ou: 'src/b.ts:9' })] })))).toMatch(/^conforme/);
+    expect(sousLotsDeRevue(readFileSync(fichierRevue(un.depot, 'L1'), 'utf8')).map((d) => [d.id, d.ou])).toEqual([['D1', 'src/a.ts:3'], ['avis2-D1', 'src/b.ts:9']]);
+    const deux = banc([revue({ verdict: 'conforme', defauts: [] }, 'conforme')]);
+    expect(await revoir(deux.t(avecFiche(deux)), deux.env, T1, avis(revue({ defauts: [defaut('D1'), dehors('D2')] })))).toBe('non conforme (second avis)');
   });
 });

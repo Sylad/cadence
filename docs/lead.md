@@ -37,7 +37,8 @@ sessions (precheck, spec, mockup, accept, implement, review, UX); they were remo
    `conflit`, `refus-integration`, `sans-commit`, `sans-porte`, `echec`) keeps its worktree and state file: the lead reads
    them and relays, it never redoes the lot itself.
 4. **Review.** The lead has the lot's commits reviewed by the `code-reviewer` agent (Opus, or Sonnet for a small lot:
-   `revue conseillée` of the end of the run and of `lead tour`, L976) and records `raf review`. A non-compliant review
+   `revue conseillée` of the end of the run and of `lead tour`, L976) and records `raf review`. A defect on a case that the lot's
+   ready sheet does not write becomes a lot under it, not a non-compliance ([echanges-ia](echanges-ia.md), L1133). A non-compliant review
    gets a new `cadence run "<the fixes>" --lot <lot>`; from the third correction pass, or after two non-compliant reviews,
    the run passes to Fable by itself (L726, under the cost ceiling of L971). Minor findings become notes; one becomes a lot
    of its own only if it describes an observable bug.

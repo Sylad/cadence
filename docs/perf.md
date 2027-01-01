@@ -47,7 +47,7 @@ current window, with at least 10 classified passes) is flagged by a `⚠` even w
 - **Review findings set aside by L622 and L646** (L638). Under the section « Revues : constats écartés », for the current window: `constats de revue écartés par L622 et L646 : n sur m (p % ; précédente q %)`, then one line per wave `<wave> : n sur m (p %)`. A minor that repeats one the previous review had noted (L646) is kept as `ecarte-deja-note`: it is read in `constatsRevue` and counted in `n` with `ecarte-inchange` (L649: a reworded repeat is recognised by file and line, or file and `classe`). Each review step of a lot now keeps `constatsRevue` in its state: for every finding of the report its `texte`, `gravite`, `rang` (the rank L622 read the mark with: a narrowed lot counts the mark from rank 2) and `decision` (`compte`, `ecarte-inchange` = a major marked `inchange: true` set aside by L622, or `ecarte-hors-regle` = an out-of-rule probe expectation, L625). The rate counts `ecarte-inchange` and `ecarte-deja-note` over all kept findings of the rendered lots; steps written before L638 keep nothing and are not counted, and nothing is printed without a kept finding. In `--json`: `ecartes` (`{ current, previous }`, each `{ constats, ecartes, taux, vagues: [{ wave, constats, ecartes, taux }] }`, `taux` null without finding). A high rate does not say which rule played: read `decision` in the findings of the steps, `ecarte-inchange` for L622 (a mark that sets aside more than a reviewer would), `ecarte-deja-note` for L646 (minors repeated, which is the intended effect of L649).
 - **`--since date`** is an ISO date that ignores everything before that day in both windows (a wave created before that day is not read, even if its lots end after it); a window starting before it is *truncated* (its per-day rates divide by the days covered, no `⚠`).
   It is **not** the instant of `cadence corrections --since` (waves created strictly after).
-- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings, escaladeRuns, compactagesRuns }`; every indicator carries
+- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, passesVisibles, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings, escaladeRuns, compactagesRuns }`; every indicator carries
   `{ current, previous, change, warn, twin, lots, note }` (`twin`: the path of its quality twin, e.g. `throughput.escaped`). Same values as the text.
 
 ## Lots made by `cadence run` (L795)
@@ -66,8 +66,8 @@ A folder is refused only when it has neither wave journal nor run state.
 - **A lot made both ways is counted once.** When the lot also has a wave journal, its runs are added to the latest one (their steps,
   their passes, the implement session) and that journal keeps its status when it was finished: a lot handed back by the wave and then
   finished by a run stays a handed-back lot, as `lots rendus terminés à la main` expects.
-- **Correction passes** (`médiane de passes`, `au moins 2 passes`, `part conforme du premier coup`). The plan keeps only the **last**
-  review and UX verdict of a lot (a non-compliant r1 is overwritten by r2), so the passes are those **the runs know**: one per red gate
+- **Correction passes** (`médiane de passes`, `au moins 2 passes`, `part conforme du premier coup`). These passes are those **the runs know**, not the reviews of the plan
+  (counted apart, [below](#review-passes-per-visible-lot-l1133)): one per red gate
   handed back to the session (`corrections` of the state) and one per run launched as a correction after a non-compliant review
   (`correction_revue`). A lot right the first time has neither. Reading the git history of the plan was rejected: one `git log` per
   project per call for a figure the runs already hold. Not counted: a correction made by hand, outside any run. Run passes have no
@@ -210,6 +210,24 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   has a recurrence; nothing otherwise.
 
 `--json` gives `compactions` (per run that played a session: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`, `alreadyCounted`, and for a measured `porte rouge` `parts` as `{ gate, fix, replay }` and `noGreen`), `totalMinutes` and `lostMinutes`.
+
+## Review passes per visible lot (L1133)
+
+`Revues : passes par lot visible` gives, per window, the median number of review passes of the visible lots finished in it. The target is 2
+at most. A `⚠` is printed when the median of the current window exceeds it, and each lot above it is listed:
+
+```
+Revues : passes par lot visible
+⚠ passes de revue par lot visible : médiane 3 sur 1 lot(s) (précédente n/d ; cible 2 au plus)
+  au-delà de la cible : cadence:L1011, 3 passes
+```
+
+- A pass is a decided verdict (`conforme` or `non conforme`) of the plan: `review` and the earlier ones in `prior_reviews` (L1140). An undecided
+  review is not counted.
+- The review of a sub-task is recorded on its parent lot, so it counts there: a lot reviewed in four sub-tasks has at least four passes.
+- A lot without a review in the plan is left out. The section is absent when neither window has a reviewed visible lot.
+- Lots reviewed before L1140 kept only their last verdict: their passes are undercounted (L1126 had 6, the plan holds 1).
+- In JSON: `passesVisibles.current` and `.previous`, each `{ lots, mediane, cible, auDela: [{ project, lot, passes }] }`.
 
 ## Red gate time (L1386)
 

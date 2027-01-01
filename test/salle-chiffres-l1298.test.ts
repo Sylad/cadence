@@ -122,9 +122,9 @@ describe('L1298 : les bords', () => {
     expect(c.parJour.slice(-2)).toEqual([{ jour: '2026-12-29', n: 1 }, { jour: '2026-12-30', n: 1 }]);
     expect(c.parProjet.projets).toEqual([{ projet: 'a', n: 2 }]);
   });
-  it('record : les 14 jours avant aujourd’hui, le 14e compris, le 15e exclu ; à égalité le plus récent', () => {
-    expect(chiffres(l(...integres('2026-12-16', 5), ...integres('2026-12-20', 2))).integres.record).toEqual({ n: 5, jour: '2026-12-16' });
-    expect(chiffres(l(...integres('2026-12-15', 5), ...integres('2026-12-20', 2), ...integres('2026-12-21', 2))).integres.record).toEqual({ n: 2, jour: '2026-12-21' });
+  it('record : les 29 jours avant aujourd’hui (L1382 : ceux du graphique), le 29e compris, le 30e exclu ; à égalité le plus récent', () => {
+    expect(chiffres(l(...integres('2026-12-01', 5), ...integres('2026-12-20', 2))).integres.record).toEqual({ n: 5, jour: '2026-12-01' });
+    expect(chiffres(l(...integres('2026-11-30', 5), ...integres('2026-12-20', 2), ...integres('2026-12-21', 2))).integres.record).toEqual({ n: 2, jour: '2026-12-21' });
   });
   it('par projet : 14 jours au plus, le même premier jour que `parJour`', () => {
     const c = chiffres(l(...integres('2026-12-16', 5), ...integres('2026-12-17', 1)));
@@ -306,9 +306,10 @@ describe('L1298 : les zones rouges', () => {
 
 describe('L1298 : le vrai journal du 11-12 (test/fixtures/salle-11-12/moteur.log), compté à la main', () => {
   const c = chiffres(readFileSync(new URL('./fixtures/salle-11-12/moteur.log', import.meta.url), 'utf8'), { maintenant: new Date('2026-12-11T09:11:30') });
-  it('10 lancés, 8 relus dont 2 conformes, 2 lots intégrés, 0 du premier coup sur 2', () => {
+  // L1382 : la première REVUE du jour de chaque lot : admin-7, a-propos-2, L1083, L1061 et L23, toutes non conformes (avant : les 2 lots intégrés)
+  it('10 lancés, 8 relus dont 2 conformes, 2 lots intégrés, 0 du premier coup sur 5', () => {
     expect(c.etapes).toEqual({ lances: 10, relus: 8, conformes: 2, integres: 2, misEnLigne: 0, renvois: 6 });
-    expect(c.premierCoup).toMatchObject({ n: 0, sur: 2, pourcent: 0, rouge: false });
+    expect(c.premierCoup).toMatchObject({ n: 0, sur: 5, pourcent: 0, rouge: true });
   });
   it('délai : admin-7 07:31 → 09:04 (93), a-propos-2 07:32 → 08:53 (81), médiane 87', () => {
     expect(c.delai).toMatchObject({ minutes: 87, lots: 2 });
@@ -452,8 +453,8 @@ describe('L1298 : les lignes entières et le serveur', () => {
     expect(lireEntieres([{ fichier: f }], T).lectures[0]!.evs).toHaveLength(2);
     expect(lireSources([{ fichier: f }], T)).toHaveLength(1);
   });
-  it('un journal de plus de 1 Mio est dit lu à partir du milieu ; 1 Mio pile est entier', () => {
-    const ligne = '2026-12-30 09:00 NOTE a:L1 : x\n', plein = ligne + '#'.repeat(1024 * 1024 - Buffer.byteLength(ligne) - 1) + '\n';
+  it('un journal de plus de 8 Mio est dit lu à partir du milieu ; 8 Mio pile est entier', () => {
+    const ligne = '2026-12-30 09:00 NOTE a:L1 : x\n', plein = ligne + '#'.repeat(8 * 1024 * 1024 - Buffer.byteLength(ligne) - 1) + '\n';
     expect(lireEntieres([{ fichier: surDisque(plein) }], T).lectures[0]!.tronque).toBe(false);
     expect(lireEntieres([{ fichier: surDisque(`#${plein}`) }], T).lectures[0]!.tronque).toBe(true);
   });

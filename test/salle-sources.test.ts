@@ -55,3 +55,38 @@ describe('lireEntieres', () => {
     expect(lireEntieres([{ fichier: absent, nom: 'pré-lecture' }, { fichier: absent }], T).pannes.map((e) => [e.source, e.panne])).toEqual([['pré-lecture', true], ['moteur', true]]);
   });
 });
+
+describe('L1382 : un journal qui grandit', () => {
+  const ligne = (n: number) => `2027-03-02 10:0${n} FINI tour alpha:L${n} : n${n}\n`, d = tempDir(), fichier = join(d, 'moteur.log');
+  let t = new Date('2027-03-02T11:00:00').getTime();
+  /** Le journal écrit, une minute plus tard. */
+  const ecrire = (texte: string) => { writeFileSync(fichier, texte); t += 60_000; utimesSync(fichier, new Date(t), new Date(t)); };
+  const suivre = () => { const lues: SourcesLues = new Map(); return () => lireEntieres([{ fichier }], T, new Map(), lues).lectures[0]!.evs; };
+  const dit = (evs: { texte: string }[]) => evs.map((e) => e.texte);
+  it('seules ses lignes neuves sont lues : celles d’avant sont les mêmes objets ; une ligne inachevée attend sa fin', () => {
+    const lire = suivre();
+    ecrire(ligne(1) + ligne(2));
+    const a = lire();
+    ecrire(ligne(1) + ligne(2) + ligne(3).slice(0, 30));
+    expect(lire()).toBe(a);
+    ecrire(ligne(1) + ligne(2) + ligne(3) + ligne(3));
+    const b = lire();
+    expect([dit(b), b[0] === a[0]]).toEqual([['n1', 'n2', 'n3', 'n3'], true]);
+  });
+  it('réécrit sur place avec la même fin, même plus long, ou raccourci : relu en entier', () => {
+    const lire = suivre();
+    ecrire(ligne(1) + ligne(2));
+    lire();
+    ecrire(ligne(4) + ligne(2) + ligne(3));
+    expect(dit(lire())).toEqual(['n4', 'n2', 'n3']);
+    ecrire(ligne(5));
+    expect(dit(lire())).toEqual(['n5']);
+  });
+  it('une ligne ajoutée d’heure seule prend son jour dans le journal entier, comme à une première lecture', () => {
+    const lire = suivre();
+    ecrire('# 2027-03-01\n' + ligne(1));
+    lire();
+    ecrire('# 2027-03-01\n' + ligne(1) + '11:30\tfini\ttour\talpha:L8\tseule\n');
+    expect(lire().map((e) => [e.heure, e.texte])).toEqual(suivre()().map((e) => [e.heure, e.texte]));
+  });
+});

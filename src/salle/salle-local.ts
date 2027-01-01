@@ -1,14 +1,15 @@
 // L1126 : les runs de cette machine, lus comme `cadence run --liste` les lit : les états ../.cadence-run/<dépôt>-<id>.json des dossiers donnés
 // (le dossier courant et le dossier parent de ses projets). Le signe de vie d'un run est la dernière écriture de son état, de son verrou, de son
 // journal --fond ou de la transcription de sa session Claude Code : une session qui travaille écrit, une session muette ne bouge plus.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, type Stats } from 'node:fs';
 import { join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { claudeConfigDir } from '../session-claude/launch.js';
 import { projetDuRun, runDeEtat, type EtatBrut } from './salle-etapes.js';
 import { estPrincipale } from './salle-projets.js';
 import { ARRETE_MS } from './salle-lots.js';
-import type { RunSalle } from './salle-types.js';
+import { passeDeEtat, passesRecentes } from './salle-passes.js';
+import type { PasseRun, RunSalle } from './salle-types.js';
 import { lotsJoues } from '../../scripts/fournee-run.mjs';
 
 /**
@@ -43,28 +44,46 @@ export function verrouVivant(verrou: string): boolean {
   return !!v && Number.isInteger(v.pid) && holderAlive(v.pid as number, typeof v.start === 'string' ? v.start : undefined);
 }
 
+/**
+ * Ce que le serveur garde d'une lecture à l'autre : la dernière lecture entière de chaque fichier d'état, avec l'empreinte du fichier, et les dernières
+ * passes rendues. Un état lu pendant qu'il s'écrit (JSON tronqué) rend ainsi le run de la lecture d'avant au lieu de le faire disparaître puis revenir.
+ */
+export interface MemoireLocale { etats: Map<string, { cle: string | null; e: EtatLu; passe?: PasseRun | null }>; passes?: PasseRun[] }
+export const memoireLocale = (): MemoireLocale => ({ etats: new Map() });
+
 interface LectureLocale {
   dossiers: string[];
   machine: string;
   maintenant: Date;
   bloqueApresMin: number;
   env: NodeJS.ProcessEnv;
-  /**
-   * La dernière lecture entière de chaque fichier d'état, gardée d'une lecture à l'autre par le serveur : un état lu pendant qu'il s'écrit
-   * (JSON tronqué) rend le run de la lecture d'avant au lieu de le faire disparaître puis revenir. Elle ne sert qu'à ce repli : un fichier
-   * lisible est toujours relu.
-   */
-  memoire?: Map<string, unknown>;
+  memoire?: MemoireLocale;
 }
 
 type EtatLu = EtatBrut & { fichier?: string; journal?: string; session?: string; worktree?: string };
 
-/** L'état d'un fichier, ou celui de sa dernière lecture entière ; null : pas un état. */
-function etatDuFichier(f: string, memoire: LectureLocale['memoire']): EtatLu | null {
+/** Une écriture dans la même milliseconde que la précédente, de même taille, garde la même empreinte : un fichier tout juste écrit est relu. */
+const REPOS_MS = 2_000;
+/** L'empreinte d'un fichier au repos ; `ctime` change même quand on remet sa date de modification. null : à relire. */
+function empreinte(s: Stats | undefined): string | null {
+  return s && Date.now() - s.ctimeMs >= REPOS_MS ? `${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}` : null;
+}
+
+/** L1382 (P6) : l'état d'un fichier, sans relire celui qui n'a pas changé ; illisible, celui de sa dernière lecture entière ; null : pas un état. */
+function etatDuFichier(f: string, { etats }: MemoireLocale): EtatLu | null {
+  const avant = etats.get(f), cle = empreinte(statSync(f, { throwIfNoEntry: false })); // prise avant de lire : écrit entre les deux, il sera relu
+  if (cle && avant?.cle === cle) return avant.e;
   const lu = lireJson(f);
-  if (estEtat(lu)) memoire?.set(f, lu);
-  const e = estEtat(lu) ? lu : memoire?.get(f);
-  return estEtat(e) ? e : null;
+  if (!estEtat(lu)) return avant?.e ?? null;
+  etats.set(f, { cle, e: lu });
+  return lu;
+}
+
+/** Le run passé d'un fichier d'état lu, calculé une fois par lecture. */
+function passeDuFichier(f: string, { etats }: MemoireLocale): PasseRun[] {
+  const lu = etats.get(f)!;
+  if (lu.passe === undefined) lu.passe = passeDeEtat(lu.e);
+  return lu.passe ? [lu.passe] : [];
 }
 
 /** L1297 : un run arrêté en route puis clos (--clore) sans intégration. */
@@ -110,21 +129,35 @@ const etatsDu = (d: string): string[] => {
   }
 };
 
-/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois (sa première copie encore dans la vue). Lève si un dossier d'états est illisible. */
-export function runsLocaux(o: LectureLocale): RunSalle[] {
-  const etats: { f: string; e: EtatLu }[] = [], presents = new Set<string>();
+/** Les runs passés des fichiers d'état lus, chacun une fois ; le même tableau qu'à la lecture d'avant quand rien n'a changé. */
+function passesDesFichiers(fichiers: readonly string[], memoire: MemoireLocale, maintenant: Date): PasseRun[] {
+  const passes = new Map<string, PasseRun>();
+  for (const p of fichiers.flatMap((f) => passeDuFichier(f, memoire))) if (!passes.has(p.id)) passes.set(p.id, p);
+  memoire.passes = passesRecentes([...passes.values()], maintenant, memoire.passes);
+  return memoire.passes;
+}
+
+/**
+ * Les runs de cette machine, du plus récent au plus ancien, et ses passes (P6) ; un même run vu par deux dossiers n'est compté qu'une fois (sa première
+ * copie encore dans la vue). Lève si un dossier d'états est illisible.
+ */
+export function lireLocale(o: LectureLocale): { runs: RunSalle[]; passes: PasseRun[] } {
+  const etats: { f: string; e: EtatLu }[] = [], presents = new Set<string>(), memoire = o.memoire ?? memoireLocale();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
     for (const f of etatsDu(d)) {
       presents.add(f);
-      const e = etatDuFichier(f, o.memoire);
+      const e = etatDuFichier(f, memoire);
       if (e) etats.push({ f, e });
     }
   }
-  for (const f of o.memoire?.keys() ?? []) if (!presents.has(f)) o.memoire!.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
+  for (const f of memoire.etats.keys()) if (!presents.has(f)) memoire.etats.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
   const tous = etats.map((x) => x.e), runs = new Map<string, RunSalle>();
   for (const { f, e } of etats) {
     const r = runs.has(e.id) ? null : runDuFichier(f, e, o, tous);
     if (r) runs.set(e.id, r);
   }
-  return [...runs.values()].sort((a, b) => b.debut.localeCompare(a.debut));
+  const passes = passesDesFichiers(etats.map((x) => x.f), memoire, o.maintenant);
+  return { runs: [...runs.values()].sort((a, b) => b.debut.localeCompare(a.debut)), passes };
 }
+
+export const runsLocaux = (o: LectureLocale): RunSalle[] => lireLocale(o).runs;

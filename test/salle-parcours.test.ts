@@ -18,8 +18,9 @@ const clair = (s: string) => s.replace(/\u00a0/g, ' ');
 
 describe('le jeu figé', () => {
   it('la vue composée par le vrai serveur est celle du fichier ; 9 cartes, 6 entrées à regarder, comptées à la main', async () => {
-    const v = await composerJeu();
+    const { vue: v, histoires } = await composerJeu(Object.keys(HISTOIRES));
     await expect(`${JSON.stringify(v, null, 1)}\n`).toMatchFileSnapshot(join(DOSSIER_JEU, 'vue.json'));
+    await expect(`${JSON.stringify(histoires, null, 1)}\n`).toMatchFileSnapshot(join(DOSSIER_JEU, 'histoires.json'));
     const cartes = v.lots!.filter((l) => l.colonne !== 'integres');
     expect(cartes.map((l) => [l.lot, l.colonne, l.signe ?? '', clair(l.note ?? '')]).sort()).toEqual([
       ['B31', 'code', 'entrop', 'en trop'], ['B32', 'correction', '', '1 refus'], ['B34', 'relecture', '', 'par sonnet'], ['B35', 'entree', 'ratee', 'ratée'],
@@ -103,6 +104,38 @@ describe('de bout en bout', () => {
     const v = await r.lire();
     expect(JSON.stringify(v).split(entiere)).toHaveLength(2);
     expect(v.regarder![0]!.texte).toContain(entiere);
+  });
+});
+
+describe('L1382 : l’histoire d’un lot, servie', () => {
+  const PASSE = { id: 'p1', projet: 'alpha', lot: 'L1', lots: ['L1', 'L2'], debut: '2026-12-30T15:00:00.000Z', fin: '2026-12-30T15:40:00.000Z', etat: 'integre', cout: 1.5,
+    passages: [{ nom: 'Session', debut: '2026-12-30T15:00:00.000Z', fin: '2026-12-30T15:30:00.000Z' }, { nom: 'Porte', debut: '2026-12-30T15:30:00.000Z', fin: '2026-12-30T15:40:00.000Z' }] };
+  const JOURNAL = '2026-12-30 16:00 LANCÉ tour alpha:L1\n2026-12-30 16:40 INTÉGRÉ alpha:L1 : clos\n';
+  const demander = async (r: ReturnType<typeof salle>) => {
+    const url = await r.s.ecouter(0);
+    await r.lire();
+    return async (q: string) => { const x = await fetch(`${url}histoire${q}`); return { code: x.status, corps: await x.json() as Record<string, unknown> }; };
+  };
+  it('200 : le lot, et celui que porte sa fournée sous son propre nom ; 404 : un lot dont rien n’est lu, ou aucun lot', async () => {
+    const r = salle(JOURNAL, () => ({ passes: [PASSE] })), d = await demander(r);
+    const attendu = { projet: 'alpha', titre: '', lots: ['L1', 'L2'], total: { duree: 40, cout: 1.5, auMoins: false },
+      passages: [{ etape: 'code', debut: PASSE.debut, fin: '2026-12-30T15:30:00.000Z', cout: 1.5 }, { etape: 'tests', debut: '2026-12-30T15:30:00.000Z', fin: PASSE.fin }] };
+    expect([await d('?lot=alpha%3AL1'), await d('?lot=alpha%3AL2')]).toEqual([{ code: 200, corps: { cle: 'alpha:L1', lot: 'L1', ...attendu } }, { code: 200, corps: { cle: 'alpha:L2', lot: 'L2', ...attendu } }]);
+    expect([await d('?lot=alpha%3AL9'), await d(''), await d('?lot=__proto__')]).toEqual(Array(3).fill({ code: 404, corps: { erreur: 'lot inconnu' } }));
+  });
+  it('503 et la raison, quand rien n’est lu et qu’une machine ne répond plus ; ce qu’elle a déjà rendu reste servi, et hors de la vue', async () => {
+    let coupee = false;
+    const r = salle(JOURNAL, () => { if (coupee) throw new Error('ssh : délai dépassé'); return { passes: [PASSE] }; }), d = await demander(r);
+    coupee = true;
+    const v = await r.lire();
+    expect(v.machines[0]!.erreur).toContain('ssh : délai dépassé');
+    expect(await d('?lot=alpha%3AL9')).toEqual({ code: 503, corps: { erreur: v.machines[0]!.erreur } });
+    expect((await d('?lot=alpha%3AL1')).corps.total).toEqual({ duree: 40, cout: 1.5, auMoins: false });
+    expect([JSON.stringify(v).includes('passes'), v.chiffres!.integres.n, v.chiffres!.couts]).toEqual([false, 2, { code: { total: 1.5, lots: 2, sans: 0 } }]);
+  });
+  it('une machine d’une version plus ancienne, sans passes : le coût est inconnu, pas nul', async () => {
+    const r = salle(JOURNAL), v = await r.lire();
+    expect([v.chiffres!.couts, v.chiffres!.integres.n]).toEqual([{ code: { total: 0, lots: 0, sans: 1 } }, 1]);
   });
 });
 

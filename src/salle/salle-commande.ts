@@ -8,7 +8,7 @@ import type { Io } from '../cli/context.js';
 import { trouverSalle, type ConfigSalle } from './salle-config.js';
 import { lignesBrutes } from './salle-evenements.js';
 import { tracesDuJour } from './salle-jour.js';
-import { runsLocaux } from './salle-local.js';
+import { lireLocale } from './salle-local.js';
 import { fichierOuvertures, rapportOuvertures } from './salle-ouvertures.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
 import { lecteurDesPlaces, placesDesReleves, placesDuMoteur } from './salle-places.js';
@@ -19,7 +19,7 @@ import type { EtatMachine } from './salle-types.js';
 const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat | cadence salle --ouvertures';
 
 /**
- * Les runs de cette machine (la vérité de la salle qui la lit : ce que lit `cadence run --liste`) et les lignes de ses sources des dernières
+ * Les runs de cette machine (la vérité de la salle qui la lit : ce que lit `cadence run --liste`), ses runs passés (P6) et les lignes de ses sources des dernières
  * 24 h, toutes (pas 200 au plus : la salle qui les lit en tire son fil et ses compteurs du jour, rien d'autre — L1126/t8).
  * L1347 (L1158) : aucun des dossiers lus n'a d'états de run — la salle lit cette machine au mauvais endroit, ou rien n'y a jamais tourné. Lève : elle
  * affichait « aucun run » d'une machine dont les runs tournaient ailleurs.
@@ -28,10 +28,10 @@ export function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env:
   if (dossiers.length && !dossiers.some((d) => existsSync(join(d, '.cadence-run')))) {
     throw new Error(`aucun dossier d'états (.cadence-run) dans ${dossiers.join(' ni ')} : aucun run n'y a été lancé, ou la machine est lue dans un autre dossier`);
   }
-  const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
+  const { runs, passes } = lireLocale({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
   const lignes = lireSources(config.sources, maintenant);
   return { lu: maintenant.toISOString(), runs, evenements: lignesBrutes(lignes),
-    sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))] };
+    sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))], passes };
 }
 
 /** Attend Ctrl-C (ou SIGTERM), puis ferme le serveur. */

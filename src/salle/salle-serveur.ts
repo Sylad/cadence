@@ -14,16 +14,17 @@ import {
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
 import { suiviDuJour, type EntreesJour } from './salle-jour.js';
-import { runsLocaux } from './salle-local.js';
+import { lireLocale, memoireLocale, type MemoireLocale } from './salle-local.js';
 import { ARRETE_MS } from './salle-lots.js';
 import { suiviDesLignesDuJour } from './salle-memo.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
 import { suiviDuParcours, type EntreesParcours } from './salle-parcours.js';
+import { fourneesDe } from './salle-runs.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { placesDe, suiviDesPlaces, type PlacesDuMoteur } from './salle-places.js';
 import { heurePanne, lireEntieres, lireMachineDistante, sansFutur, type Pannes, type SourcesLues } from './salle-sources.js';
 import { lecteurDePlans, runsTranches, type LotsDuPlan } from './salle-tranche.js';
-import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
+import type { EtatMachine, Evenement, HistoireLot, MachineSalle, PasseRun, RunSalle, VueSalle } from './salle-types.js';
 
 const DOSSIER_PAGE = join(PACKAGE_ROOT, 'templates', 'salle');
 const TYPES: Record<string, string> = {
@@ -64,8 +65,8 @@ interface EntreesSalle {
   ouvertures?: { fichier: string; signaler: (message: string) => void };
 }
 
-/** L1347 : les lignes d'une machine relue, dans le tableau d'avant quand rien n'y a changé : ce qui en est tiré reste gardé. */
-const memesLignes = (avant: Evenement[] | undefined, lues: Evenement[]): Evenement[] => (avant && JSON.stringify(avant) === JSON.stringify(lues) ? avant : lues);
+/** L1347 : les lignes (ou les runs passés) d'une machine relue, dans le tableau d'avant quand rien n'y a changé : ce qui en est tiré reste gardé. */
+const memesLignes = <T>(avant: T[] | undefined, lues: T[]): T[] => (avant && JSON.stringify(avant) === JSON.stringify(lues) ? avant : lues);
 
 /** Ce qu'une machine de la salle reprend de sa config. */
 const enTete = (m: MachineConfig) => ({ nom: m.nom, libelle: m.libelle, lire: m.lire, ...(m.creneaux ? { creneaux: m.creneaux } : {}) });
@@ -82,9 +83,9 @@ function enPanne(tete: ReturnType<typeof enTete>, avant: MachineSalle | undefine
  * Une lecture de machine locale, rendue comme une machine de la salle. L1126/t9 (revue de t8, second avis) : un dossier d'états illisible n'est pas
  * « aucun run, lu à l'instant » — la machine est non lue, comme une machine distante dont la lecture échoue (`avant` : sa dernière lecture reste).
  */
-function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memoire: Map<string, unknown>, avant: MachineSalle | undefined): MachineSalle {
+function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memoire: MemoireLocale, avant: MachineSalle | undefined): MachineSalle {
   try {
-    const runs = runsLocaux({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env, memoire });
+    const { runs } = lireLocale({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env, memoire });
     return { ...enTete(m), lire: 'local', lu: maintenant.toISOString(), runs };
   } catch (x) {
     return enPanne(enTete(m), avant, (x as Error).message, maintenant);
@@ -219,8 +220,20 @@ export function hoteLocal(host: string | undefined, port: number | undefined): b
   return !!m && Number(m[2] ?? 80) === port;
 }
 
-/** Une requête : la vue (/vue), le flux des vues (/flux, gardé dans `clients`), un fichier de la page, ou 404. */
-function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clients: Set<ServerResponse>, ouverte: () => void): void {
+/** L1382 (P15) : ce que la salle sait d'un lot ; `panne` : pourquoi elle n'en lit rien, quand une machine ou une source ne se lit pas. */
+type Histoire = (cle: string) => { histoire: HistoireLot | null; panne?: string };
+
+/** `GET /histoire?lot=<clé>` : 200 et l'histoire ; 404 : rien de lu sur ce lot ; 503 : rien de lu, mais une machine ou une source manque, et laquelle. */
+function repondreHistoire(req: IncomingMessage, res: ServerResponse, histoire: Histoire): void {
+  let cle = '', lue: ReturnType<Histoire>;
+  try { cle = new URL(req.url ?? '', 'http://127.0.0.1').searchParams.get('lot') ?? ''; lue = histoire(cle); } catch (x) { lue = { histoire: null, panne: (x as Error).message }; }
+  const [code, corps] = lue.histoire ? [200, lue.histoire] : cle && lue.panne ? [503, { erreur: lue.panne }] : [404, { erreur: 'lot inconnu' }];
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(corps));
+}
+
+/** Une requête : la vue (/vue), le flux des vues (/flux, gardé dans `clients`), l'histoire d'un lot, un fichier de la page, ou 404. */
+function repondre(req: IncomingMessage, res: ServerResponse, { vue, clients, ouverte, histoire }: { vue: VueSalle; clients: Set<ServerResponse>; ouverte: () => void; histoire: Histoire }): void {
   if (!hoteLocal(req.headers.host, req.socket.localPort)) {
     res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('hôte refusé : la salle ne répond qu’à 127.0.0.1 et localhost');
@@ -228,6 +241,7 @@ function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clie
   }
   const chemin = cheminDe(req.url);
   if (chemin === 'vue') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(vue)); return; }
+  if (chemin === 'histoire') { repondreHistoire(req, res, histoire); return; }
   if (chemin === 'flux') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     res.write(`data: ${JSON.stringify(vue)}\n\n`);
@@ -296,16 +310,40 @@ function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer:
   const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, ...o }), chiffres = suiviDesChiffres();
   const complement = suiviDuComplement({ commande: e.config.complement?.commande, lire: e.lireComplement, env: e.env, ...o }), parcours = suiviDuParcours();
   const machines = e.config.machines.map((m) => m.nom);
+  /** Les mêmes fournées d'une fois à l'autre : le même tableau, les chiffres ne sont pas recomptés. */
+  let fournees: ReturnType<typeof fourneesDe> = [];
+  const suivreFournees = (v: VueSalle, passes: NonNullable<EntreesParcours['passes']>, c: EntreesChiffres) => {
+    const auProjet = (p: PasseRun) => ({ ...p, projet: projetConnu(p.projet, c.connus, c.worktrees, p.lot) });
+    const lues = fourneesDe([...v.machines.flatMap((m) => m.runs), ...[...passes.values()].flatMap((l) => l.filter((p) => p.lots).map(auProjet))]);
+    if (JSON.stringify(lues) !== JSON.stringify(fournees)) fournees = lues;
+    return fournees;
+  };
   return {
     avec: (v: VueSalle, c: EntreesChiffres, p: Omit<EntreesParcours, 'maintenant' | 'noms'>): VueSalle => {
       const { maintenant } = c, noms = { connus: c.connus, worktrees: c.worktrees, machines };
-      const chiffree = jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils, machines }) }, maintenant);
+      const calculs = chiffres({ ...c, seuils: e.config.seuils, machines, fournees: suivreFournees(v, p.passes ?? new Map(), c) });
+      const chiffree = jour.avec({ ...v, ...calculs }, maintenant);
       return parcours(complement.avec(chiffree, maintenant), { ...p, noms, maintenant });
     },
-    relireJour: jour.attendre, relireComplement: complement.attendre,
+    histoire: parcours.histoire, relireJour: jour.attendre, relireComplement: complement.attendre,
     arreter: () => { jour.arreter(); complement.arreter(); },
   };
 }
+
+/** L1382 (P6) : les runs passés de chaque machine qui les rend ; un même contenu garde son tableau, une machine muette garde les siens. */
+function suiviDesPasses(machines: EntreesSalle['config']['machines'], memoire: MemoireLocale) {
+  const distantes = new Map<string, PasseRun[]>();
+  return {
+    garder: (nom: string, lues: PasseRun[] | undefined): void => { if (lues) distantes.set(nom, memesLignes(distantes.get(nom), lues)); else distantes.delete(nom); },
+    toutes: () => new Map(machines.flatMap((m): [string, PasseRun[]][] => {
+      const p = m.lire === 'local' ? memoire.passes : distantes.get(m.nom);
+      return p ? [[m.nom, p]] : [];
+    })),
+  };
+}
+
+/** Une machine ou une source qui ne se lit pas : ce qu'elle sait d'un lot manque, et pourquoi. */
+const panneDe = (v: VueSalle): string | undefined => v.machines.find((m) => m.erreur)?.erreur ?? v.evenements.find((x) => x.panne)?.texte;
 
 /** Les noms de projet, lus dans leurs dossiers. */
 const nomsDe = (dossiers: readonly string[]): string[] => dossiers.map((d) => basename(d));
@@ -319,19 +357,17 @@ export function serveurSalle(e: EntreesSalle) {
   const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30, lirePlan = e.lirePlan ?? lecteurDePlans();
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>(), sourcesDistantes = new Map<string, string[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
-  const memoire = new Map<string, unknown>(), lireLignes = suiviDesSources(e.config.sources);
+  const memoire = memoireLocale(), lireLignes = suiviDesSources(e.config.sources), passes = suiviDesPasses(e.config.machines, memoire);
   /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
   /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>(), suiviPlaces = suiviDesPlaces(e.lirePlaces);
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
   const ajouts = ajoutsDeLaVue(e, { maintenant, recomposer: () => void recomposer(), estFerme: () => ferme, traces: () => e.tracesDuJour?.(projets, lirePlan) });
-  const entrees = () => ({ config: e.config, projets, commits, livraisons, lirePlan, erreur: e.erreur,
-    worktrees: worktreesDesProjets(projets), places: suiviPlaces.places() });
+  const entrees = () => ({ config: e.config, projets, commits, livraisons, lirePlan, erreur: e.erreur, worktrees: worktreesDesProjets(projets), places: suiviPlaces.places() });
   let vue = composerVue(e.config.machines.map(() => undefined), [], { ...entrees(), maintenant: maintenant() });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
-  const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null }, minuteries: NodeJS.Timeout[] = [];
-  const envoyer = (message: string) => { for (const c of clients) c.write(message); };
+  const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null }, minuteries: NodeJS.Timeout[] = [], envoyer = (message: string) => { for (const c of clients) c.write(message); };
   function recomposer(): VueSalle {
     if (ferme) return vue;
     const t = maintenant();
@@ -341,7 +377,7 @@ export function serveurSalle(e: EntreesSalle) {
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     const composee = composerVue(vues, sources, { ...o, maintenant: t, integrations: integrationsRecentes(lignes, t), sourcesDistantes: declarees });
     vue = ajouts.avec(composee, { lectures, illisibles, maintenant: t, ...noms },
-      { lignes, projets, lirePlan, avecSources: e.config.sources.length + declarees.length > 0 });
+      { lignes, projets, lirePlan, passes: passes.toutes(), avecSources: e.config.sources.length + declarees.length > 0 });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; envoyer(`data: ${JSON.stringify(vue)}\n\n`); }
     return vue;
@@ -358,6 +394,7 @@ export function serveurSalle(e: EntreesSalle) {
         retenus.set(m.nom, lu);
         evsDistants.set(m.nom, memesLignes(evsDistants.get(m.nom), (lu.evenements ?? []).map(ligneBrute))); // une machine d'avant le correctif exporte encore « … (source) »
         sourcesDistantes.set(m.nom, lu.sources ?? []);
+        passes.garder(m.nom, lu.passes);
         suivi.set(m.nom, suivreLu(suivi.get(m.nom), lu.lu, maintenant().getTime()));
         machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
       }
@@ -378,7 +415,8 @@ export function serveurSalle(e: EntreesSalle) {
     if (lus && !ferme) { projets = lus; livraisons = journalDeLivraisons(projets); recomposer(); }
   });
 
-  const ouverte = noteurOuvertures(e.ouvertures, maintenant), server: Server = createServer((req, res) => repondre(req, res, vue, clients, ouverte));
+  const ouverte = noteurOuvertures(e.ouvertures, maintenant), histoire: Histoire = (cle) => ({ histoire: ajouts.histoire(cle), panne: panneDe(vue) });
+  const server: Server = createServer((req, res) => repondre(req, res, { vue, clients, ouverte, histoire }));
 
   return {
     ecouter: (port: number): Promise<string> => new Promise((ok, ko) => {

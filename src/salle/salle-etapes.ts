@@ -143,7 +143,7 @@ function debuts(e: EtatBrut): Map<string, string> {
 }
 
 /** L1347 (P4) : les passages du run, dans l'ordre noté ; « fin » finit le dernier sans en être un. Rien quand l'état n'en note aucun. */
-function passagesDe(e: EtatBrut): { passages?: PassageRun[] } {
+export function passagesDe(e: EtatBrut): { passages?: PassageRun[] } {
   const notees = e.etapes ?? [];
   const finDe = (i: number) => (notees[i + 1] ? { fin: notees[i + 1]!.depuis } : {});
   const passages = notees.flatMap((x, i) => (x.nom === 'fin' ? [] : [{ nom: NOMS[x.nom] ?? x.nom, debut: x.depuis, ...finDe(i) }]));
@@ -161,7 +161,7 @@ function etapeCourante(e: EtatBrut): string {
 }
 
 /** La fin du run : l'étape « fin » notée, sinon le dernier tronçon de travail. */
-function finDuRun(e: EtatBrut): string | undefined {
+export function finDuRun(e: EtatBrut): string | undefined {
   return e.etapes?.filter((x) => x.nom === 'fin').at(-1)?.depuis ?? e.travail?.at(-1)?.fin;
 }
 

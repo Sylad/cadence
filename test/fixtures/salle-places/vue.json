@@ -886,8 +886,8 @@
    }
   },
   "premierCoup": {
-   "n": 1,
-   "sur": 2,
+   "n": 2,
+   "sur": 4,
    "pourcent": 50,
    "rouge": false,
    "borne": {
@@ -996,7 +996,224 @@
     "heure": "2026-12-30T08:20:00.000Z",
     "sha": "3928a9ef5"
    }
-  ]
+  ],
+  "livraisons": {
+   "n": 1,
+   "hier": 0,
+   "liste": [
+    {
+     "projet": "alpha",
+     "heure": "2026-12-30T08:20:00.000Z",
+     "sha": "3928a9ef5"
+    }
+   ]
+  },
+  "couts": {
+   "code": {
+    "total": 0,
+    "lots": 0,
+    "sans": 5
+   },
+   "correction": {
+    "total": 0,
+    "lots": 0,
+    "sans": 1
+   }
+  }
+ },
+ "performance": {
+  "jours": [
+   {
+    "jour": "2026-12-01",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-02",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-03",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-04",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-05",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-06",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-07",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-08",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-09",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-10",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-11",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-12",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-13",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-14",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-15",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-16",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-17",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-18",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-19",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-20",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-21",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-22",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-23",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-24",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-25",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-26",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-27",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-28",
+    "integres": null,
+    "premierCoup": null,
+    "duree": null
+   },
+   {
+    "jour": "2026-12-29",
+    "integres": 1,
+    "premierCoup": {
+     "n": 1,
+     "sur": 1
+    },
+    "duree": 63
+   },
+   {
+    "jour": "2026-12-30",
+    "integres": 2,
+    "premierCoup": {
+     "n": 2,
+     "sur": 4
+    },
+    "duree": 79
+   }
+  ],
+  "record": {
+   "n": 1,
+   "jour": "2026-12-29"
+  }
  },
  "complement": {
   "donnees": {
@@ -1261,6 +1478,105 @@
   }
  ],
  "moyennes": null,
+ "temps": {
+  "fenetre": 14,
+  "groupes": []
+ },
+ "journee": [
+  {
+   "machine": "nord",
+   "barres": [
+    {
+     "libelle": "L190",
+     "debut": "2026-12-30T07:05:00.000Z",
+     "fin": "2026-12-30T07:50:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "B35",
+     "debut": "2026-12-30T12:05:00.000Z",
+     "fin": "2026-12-30T12:58:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "B32",
+     "debut": "2026-12-30T13:40:00.000Z",
+     "fin": "2026-12-30T14:30:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "L202",
+     "debut": "2026-12-30T15:10:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    },
+    {
+     "libelle": "B34",
+     "debut": "2026-12-30T16:05:00.000Z",
+     "fin": "2026-12-30T16:38:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "L201",
+     "debut": "2026-12-30T16:20:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    },
+    {
+     "libelle": "B32",
+     "debut": "2026-12-30T16:35:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    },
+    {
+     "libelle": "B31",
+     "debut": "2026-12-30T16:50:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    }
+   ]
+  },
+  {
+   "machine": "sud",
+   "barres": [
+    {
+     "libelle": "B21",
+     "debut": "2026-12-30T08:30:00.000Z",
+     "fin": "2026-12-30T09:15:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "B21",
+     "debut": "2026-12-30T09:25:00.000Z",
+     "fin": "2026-12-30T09:58:00.000Z",
+     "genre": "fini"
+    },
+    {
+     "libelle": "L203",
+     "debut": "2026-12-30T14:15:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    },
+    {
+     "libelle": "L210 + 2",
+     "debut": "2026-12-30T16:00:00.000Z",
+     "fin": null,
+     "genre": "cours"
+    }
+   ]
+  },
+  {
+   "machine": "est",
+   "barres": [
+    {
+     "libelle": "L204",
+     "debut": "2026-12-30T11:30:00.000Z",
+     "fin": "2026-12-30T11:58:00.000Z",
+     "genre": "cours"
+    }
+   ]
+  }
+ ],
  "afaire": {
   "n": 13,
   "lots": [

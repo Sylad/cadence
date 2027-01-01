@@ -19,6 +19,16 @@ export interface EtapeRun {
 /** L1347 (P4) : un séjour dans une étape, dans l'ordre noté par le run ; une étape refaite fait deux passages. Sans `fin` : en cours. */
 export interface PassageRun { nom: string; debut: string; fin?: string }
 
+/**
+ * L1382 (P6) : un run fini ou clos des 14 derniers jours. `etat` : celui de son fichier (« integre », « porte-rouge ») ; `cout` absent : inconnu ;
+ * `passages` vide : son état n'a noté aucune étape, son temps de Tests est inconnu ; `principale` : intégré sur la branche principale, ou non.
+ */
+export interface PasseRun {
+  id: string; projet: string; lot?: string; lots?: string[];
+  debut: string; fin: string; etat: string; cout?: number; principale?: boolean;
+  passages: PassageRun[];
+}
+
 export interface RunSalle {
   id: string;
   projet: string;
@@ -147,6 +157,13 @@ export interface ChiffresSalle {
   delai: { minutes: number | null; lots: number | null; rouge: boolean; borne: { desMinutes: number } };
   attenteRelecture: { minutes: number | null; relectures: number | null; rouge: boolean; borne: { desMinutes: number } };
   etapes: Record<'lances' | 'relus' | 'conformes' | 'integres' | 'misEnLigne' | 'renvois', number | null>;
+  /**
+   * L1382 (P10) : les mises en ligne du jour, une par ligne `LIVRÉ`, la plus récente d'abord, et leur nombre hier ; `projet` vide : la ligne n'en nomme
+   * aucun ; null : non mesuré.
+   */
+  livraisons: { n: number; hier: number | null; liste: { projet: string; heure: string; sha?: string }[] } | null;
+  /** L1382 (P18) : posé par salle-calculs.ts, qui connaît les runs ; une étape sans run fini aujourd'hui est absente. */
+  couts?: CoutsSalle;
   /** 14 jours, le plus ancien d'abord, aujourd'hui compris ; null : aucune ligne ce jour-là (machines éteintes), ou jour lu en partie. */
   parJour: { jour: string; n: number | null }[];
   parProjet: { depuis: string | null; projets: { projet: string; n: number }[] | null };
@@ -182,6 +199,29 @@ export type SigneLot = 'lu' | 'bloque' | 'question' | 'attente' | 'ratee' | 'len
 
 /** L1347 : la moyenne exacte d'une étape, en minutes, et le nombre de mesures ; null : moins de 5 mesures. */
 export type Moyennes = Record<ColonneTravail, { minutes: number; mesures: number } | null>;
+
+/**
+ * L1382 (P18) : ce qu'ont coûté les runs finis aujourd'hui, en dollars, tests compris : sur Correction quand leur lot était refusé au lancement, sinon sur
+ * Code. `lots` : ceux dont un coût est connu ; `sans` : les runs sans coût connu, d'où « au moins ». Le coût d'une relecture n'est écrit nulle part.
+ */
+export type CoutsSalle = Partial<Record<'code' | 'correction', { total: number; lots: number; sans: number }>>;
+
+/** L1382 (P8) : 30 jours, le plus ancien d'abord, aujourd'hui compris ; null : non mesuré. `duree` : la médiane, en minutes. */
+export interface PerformanceSalle {
+  jours: { jour: string; integres: number | null; premierCoup: { n: number; sur: number } | null; duree: number | null }[];
+  /** Le meilleur des 29 jours d'avant aujourd'hui. */
+  record: { n: number; jour: string } | null;
+}
+
+/** L1382 (P9) : où passe le temps d'un lot, en minutes entières par lot ; les cinq étapes font le total. `fenetre` : 1 (aujourd'hui) ou 14 jours ; aucun groupe : moins de 5 lots. */
+export interface GroupeTemps { nom: string; lots: number; attente: number; code: number; tests: number; relecture: number; correction: number }
+export interface TempsSalle { fenetre: 1 | 14; groupes: GroupeTemps[] }
+
+/** L1382 (P16) : les runs du jour d'une machine, et ses travaux hors lot. `fin` null : en cours, ou fin inconnue (`inconnu`). */
+export interface JourneeMachine {
+  machine: string;
+  barres: { libelle: string; debut: string; fin: string | null; genre: 'cours' | 'fini' | 'horslot' | 'inconnu' }[];
+}
 
 /** L1347 (P1) : la place d'un lot, décidée par `placeDuLot` seule. */
 export interface PlaceLot {
@@ -257,11 +297,19 @@ export interface ARegarder { niveau: 'rouge' | 'jaune'; sujet: string; projet?: 
 /** L1347 (P11) : « À faire ». `n` null : non mesuré ; `lots` sans ceux déjà placés ailleurs ; `lue` : l'heure de lecture ; `entiere` : la file entière. */
 export interface AFaire { n: number | null; lots: { cle: string; projet: string; lot: string; titre: string }[]; lue?: string; entiere: boolean }
 
+/** L1382 : un passage d'un lot ; sans `fin` : en cours. Le coût d'un run est sur son premier passage de Code ou de Correction. */
+export interface PassageLot {
+  etape: 'attente' | 'code' | 'tests' | 'relecture' | 'correction';
+  debut: string; fin?: string; cout?: number;
+  /** D'une relecture : « conforme », « à corriger » (et ses `defauts` quand une ligne les compte), « sans verdict ». */
+  resultat?: string; defauts?: number;
+}
+
 /** L1347 : l'histoire d'un lot, rendue par `GET /histoire?lot=<clé>` ; `duree` en minutes, `cout` en dollars, `auMoins` : un passage n'a pas de coût connu. */
 export interface HistoireLot {
   cle: string; projet: string; lot: string; titre: string;
   question?: string; reprendre?: string; lots?: string[];
-  passages: { etape: string; debut: string; fin?: string; cout?: number; resultat?: string; defauts?: number }[];
+  passages: PassageLot[];
   total: { duree: number; cout?: number; auMoins: boolean };
 }
 
@@ -297,8 +345,12 @@ export interface VueSalle {
   afaire?: AFaire;
   phrase?: PhraseSalle;
   regarder?: ARegarder[];
-  /** L1347 : null tant que personne ne les calcule : ni barre, ni « lent ». */
+  /** L1347, L1382 (P7) : null : aucune étape n'a 5 mesures ; ni barre, ni « lent ». */
   moyennes?: Moyennes | null;
+  /** L1382 : P8, P9 et P16 (docs/salle.md, « Calculations »). */
+  performance?: PerformanceSalle;
+  temps?: TempsSalle;
+  journee?: JourneeMachine[];
   /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
   sources?: string[];
   /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */
@@ -312,4 +364,6 @@ export interface EtatMachine {
   evenements?: Evenement[];
   /** Les noms des sources que cette machine déclare (revue du 10-12 23 h 42 : ses lignes de moteur ouvrent la case Moteur ici aussi). */
   sources?: string[];
+  /** L1382 (P6) : ses runs finis ou clos des 14 derniers jours ; absent : une version plus ancienne, rien n'en est su. */
+  passes?: PasseRun[];
 }

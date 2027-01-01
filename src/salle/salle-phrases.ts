@@ -63,11 +63,14 @@ export function phraseDe(o: EntreesTextes): PhraseSalle {
 
 const NON_LUE = 'attend une réponse, question non lue';
 
-/** La question d'un lot, entre guillemets ; sans « DÉCISION-LEAD : » en tête. */
+/** La question d'un run, entière quand sa machine la rend ; sans « DÉCISION-LEAD : » en tête ni le chemin de son fichier d'état. */
+export const questionNue = (r: RunSalle | undefined): string | undefined =>
+  (r?.questionEntiere ?? r?.question?.replace(/ \(question entière : .*\)$/, ''))?.trim().replace(/^DÉCISION-LEAD\s*:\s*/, '');
+
+/** La question d'un lot, entre guillemets. */
 function questionDite(r: RunSalle | undefined, ligne: Evenement | undefined): string {
   const apres = ligne ? ligne.texte.indexOf(') : ') : -1;
-  const lue = r?.questionEntiere ?? r?.question?.replace(/ \(question entière : .*\)$/, '') ?? (apres >= 0 ? ligne!.texte.slice(apres + 4) : '');
-  const question = lue.trim().replace(/^DÉCISION-LEAD\s*:\s*/, '');
+  const question = questionNue(r) ?? (apres >= 0 ? ligne!.texte.slice(apres + 4).trim().replace(/^DÉCISION-LEAD\s*:\s*/, '') : '');
   return question ? `«\u00a0${typo(question)}\u00a0»` : NON_LUE;
 }
 

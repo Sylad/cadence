@@ -22,8 +22,8 @@ export const HISTOIRES = lire<Record<string, HistoireLot>>('histoires.json');
 const etatDe = (machine: string, t: Date) => ({ lu: t.toISOString(), sources: [], evenements: [], runs: FIGE.machines[machine]!.map((e): RunSalle =>
   runDeEtat(e, { vivant: true, dernier: t.toISOString(), maintenant: t, bloqueApresMin: 20, machine, fichier: `/srv/etats/${basename(e.repo)}-${e.id}.json` })!) });
 
-/** La vue du jeu, composée par le vrai serveur : `est` a répondu à 12 h 58, sa lecture échoue depuis. */
-export async function composerJeu(): Promise<VueSalle> {
+/** La vue du jeu, composée par le vrai serveur : `est` a répondu à 12 h 58, sa lecture échoue depuis. `lots` : et ce que sa route /histoire répond d'eux. */
+export async function composerJeu(lots: readonly string[] = []): Promise<{ vue: VueSalle; histoires: Record<string, HistoireLot> }> {
   const parent = tempDir(), journal = join(parent, 'moteur.log');
   copyFileSync(join(DOSSIER_JEU, 'moteur.log'), journal);
   const config = lireSalle({ salle: { machines: ['nord', 'sud', 'est'].map((nom) => ({ nom, lire: 'commande', commande: 'etat' })),
@@ -41,6 +41,8 @@ export async function composerJeu(): Promise<VueSalle> {
     t = HEURE_JEU;
     await s.relireDistantes();
     await s.relireComplement();
-    return s.relire();
+    const vue = s.relire(), url = lots.length ? await s.ecouter(0) : '', histoires: Record<string, HistoireLot> = {};
+    for (const lot of lots) histoires[lot] = await (await fetch(`${url}histoire?lot=${encodeURIComponent(lot)}`)).json() as HistoireLot;
+    return { vue, histoires };
   } finally { await s.fermer(); }
 }

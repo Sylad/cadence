@@ -153,6 +153,7 @@ bounds:
       - test/salle-acceptation-resultats.test.ts
       - test/salle-acceptation-tailles.test.ts
       - test/salle-affichages-l1297.test.ts
+      - test/salle-calculs.test.ts
       - test/salle-chiffres-l1298.test.ts
       - test/salle-chiffres.test.ts
       - test/salle-complement-l1298.test.ts
@@ -171,6 +172,7 @@ bounds:
       - test/salle-mouvement-l1126.test.ts
       - test/salle-parcours.test.ts
       - test/salle-passe4-l1126.test.ts
+      - test/salle-passes.test.ts
       - test/salle-phrases.test.ts
       - test/salle-porte-longue-l1208.test.ts
       - test/salle-porte-rouge-l1259.test.ts

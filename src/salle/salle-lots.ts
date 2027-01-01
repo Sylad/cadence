@@ -21,11 +21,11 @@ const RAISON_DE_CARTE = 24;
 export const estMuette = (m: MachineSalle, maintenant: Date): boolean =>
   !!m.erreur && !!m.erreurDepuis && maintenant.getTime() - Date.parse(m.erreurDepuis) >= MUETTE_MS;
 /** Une machine dont les runs ne sont plus ceux de maintenant. */
-const horsLecture = (m: MachineSalle, maintenant: Date): boolean => !!m.figeDepuis || estMuette(m, maintenant);
+export const horsLecture = (m: MachineSalle, maintenant: Date): boolean => !!m.figeDepuis || estMuette(m, maintenant);
 
 /** L'étape d'un run, rangée dans une colonne ; toute étape inconnue est du code. */
 const COLONNE_D_ETAPE: Record<string, ColonneTravail> = { Porte: 'tests', 'Intégré': 'tests', Revue: 'relecture', QA: 'relecture' };
-const colonneDe = (etape: string): ColonneTravail => COLONNE_D_ETAPE[etape] ?? 'code';
+export const colonneDe = (etape: string): ColonneTravail => COLONNE_D_ETAPE[etape] ?? 'code';
 
 /** Le début du séjour en cours dans la colonne de l'étape courante : deux étapes d'une même colonne qui se suivent sont un seul séjour. */
 function debutDuSejour(r: RunSalle): string {

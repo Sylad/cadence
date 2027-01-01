@@ -144,7 +144,7 @@ its end. Then it is a stopped run: out of the sky, in the folded line « runs ar
 
 ## More sources: `salle.sources`
 
-A source is a log file, of which the room reads the last megabyte (1 MiB). **One line = time, type, machine, lot, text**, separated by tabs,
+A source is a log file, of which the room reads the last 8 MiB once, then only the lines added to it (L1382). **One line = time, type, machine, lot, text**, separated by tabs,
 or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot text` (the word in capitals is the type; `REVUE` and
 `LIVRÉ` lines feed the `Revue` and `En prod` columns and the counters of the day);
 `#` starts a comment, and a malformed line is skipped; so is a line whose day or hour does not exist (`2027-02-29`, `24:00`), and a line dated more
@@ -175,7 +175,7 @@ a **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), comes befor
 its hour does not go back under that date line. An hour that goes back (`14:15` after `14:30`) is still of that day when the next
 day at that hour had not come yet when the file was last modified: it can only be a line written late.
 
-Every other time-only line is a **time alone**: no date line before it (none in the file, or the megabyte read starts after
+Every other time-only line is a **time alone**: no date line before it (none in the file, or the part read starts after
 it, or the first date line was added below it), or an hour that goes back under a date line once the next day has come (written
 after midnight, or written late: the room cannot tell). A time alone **stays in the log of the page**, shown with its hour, which
 says so on hover; it enters **no counter of the day** (« Lancés aujourd'hui », « intégrés », « revues »), **no step of a run** and
@@ -199,21 +199,23 @@ file numbers them the same way (field `fois` of the second and next ones in `cad
 ## Figures: `chiffres` and `salle.seuils`
 
 The view sent to the page (`/vue`, `/flux`) carries `chiffres` (L1298, D-134): numbers counted from the whole lines of the sources declared
-**here**, up to 14 days back. The page does not draw them yet. The lines of a remote machine are not counted: it exports 24 h only,
+**here**, up to 30 days back (L1382). The page does not draw them yet. The lines of a remote machine are not counted: it exports 24 h only,
 which would distort the past days, the first reviews and the delays. Each value is a measured number or `null`, **never 0 for « not measured »**: a day
 without a single line is `null`, a day with lines and no integration is 0. The day is the local day. A line counts as its word whether or
 not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is not an integration, here or in the header. A time alone (above) counts nowhere.
 
 | Field | What it counts |
 |---|---|
-| `integres` | `n`: distinct lots with an `INTÉGRÉ` line today; `record`: the best of the 14 days before today, with its day (a tie: the latest) |
-| `premierCoup` | among those lots, `n` whose first `REVUE` line of the whole log read is « conforme », out of `sur`; `pourcent`. A lot without `REVUE` is not in `sur` |
-| `delai` | median minutes from the first `LANCÉ` of each of those lots to its first `INTÉGRÉ` of the day, over `lots` lots; a lot whose `LANCÉ` was not read is left out |
+| `integres` | `n`: lots whose first `INTÉGRÉ` line is of today; `record`: the best of the 29 days before today, with its day (a tie: the latest). The lots of a batch (`lots` of a run) count with the lot that carries them |
+| `premierCoup` | among the lots whose first `REVUE` line with a verdict is of today, integrated or not, `n` that it says « conforme », out of `sur`; `pourcent`. A batch counts once |
+| `delai` | median minutes, for the lots first integrated today, from the first `LANCÉ` to the first `INTÉGRÉ`, over `lots` lots; a lot whose `LANCÉ` was not read is left out |
 | `attenteRelecture` | over the last 24 h, median minutes from the line that sent the lot to review (`FINI`, `A_REVOIR`, `RÉPONDU` or `RE-REVUE`, the last one written) to its `REVUE`, over `relectures` reviews; each such line serves one `REVUE`, and a new `LANCÉ` drops it |
 | `etapes` | lines of the day: `lances`, `relus`, `conformes`, `renvois` (`relus` - `conformes`); `integres` (as above); `misEnLigne`: distinct projects with a `LIVRÉ` line |
-| `parJour` | 14 days, today last: lots integrated each day |
+| `parJour` | 14 days, today last: lots first integrated each day (30 days: `performance`, below) |
 | `parProjet` | lots integrated per project over those 14 days, largest first, and `depuis`, the first day counted; `projets` is `null` when lots were integrated and none names a project |
 | `enLigne` | the last `LIVRÉ` line of the day of each project: `projet`, `heure`, `sha` |
+| `livraisons` | `n`: `LIVRÉ` lines of today, one by one; `hier`: of yesterday (`null`: not measured); `liste`: `projet` (empty when the line names none), `heure`, `sha` when it is written |
+| `couts` | what the runs ended today cost, by step: see « Calculations » |
 | `depuis` | the time of the first line read |
 
 The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not a verdict (L1347), and a
@@ -223,7 +225,7 @@ still counted). A `LIVRÉ` line names its project by its lot field, or by its fi
 machine) when that is a project of the folder; a `LIVRÉ` line of the day that names none makes `misEnLigne` `null`, and `enLigne` too when no
 other does. `sha` is read at its place, never guessed from the look of a word: the `sha=<sha>` field of the text, else, on a line without
 a lot, the word after the project (`LIVRÉ-AUTO cadence dcc94ad : …`); 7 to 40 hexadecimal characters, cut to 9, else `null`.
-When a log is larger than the megabyte read, its first
+When a log is larger than the 8 MiB read, its first
 day is incomplete: its lines leave the counts of that day, and `parProjet.depuis` starts the day after when that log writes `INTÉGRÉ` lines.
 When a declared source cannot be read, or gives only a part of the day, a 0 counted on the other ones is not measured: it is `null`, what they did
 count stays, and `integres` is never red while a source cannot be read.
@@ -315,7 +317,7 @@ The view carries:
 | `afaire` | the queue without the lots already placed; `n` is `null` when nobody measured it |
 | `phrase` | the sentence of state: `etat` (`lecture`, `arrete`, `coince`, `avance`, `arret`), `titre`, `detail` |
 | `regarder` | what a human must look at, red first, whole texts: blocked or stopped lots, unread machines and sources, questions, missed entries… |
-| `moyennes` | `null`: nobody computes them yet, so no card is « lent » |
+| `moyennes`, `performance`, `temps`, `journee` | see « Calculations » |
 
 A run also carries `passages`, each stay in a step in the order the run wrote them (`etapes` keeps the first of each step), and a log event its `phrase`,
 in plain words, when its type has one. `questionEntiere`, the whole question up to 4,000 characters, is in `--etat` and in `regarder`, not in the
@@ -347,7 +349,39 @@ suffix `-AUTO` do not matter.
 
 Tested by `test/salle-lots.test.ts`, `test/salle-phrases.test.ts` and `test/salle-parcours.test.ts`. The last one composes a frozen room,
 `test/fixtures/salle-places/`, with the real server; `serveurDeVues()` (`test/salle-navigateur.ts`) serves it to a page under test, with the sign of
-life and frozen answers of `/histoire`, a route the room itself does not have yet.
+life and the answers of `/histoire` that the real server gave.
+
+## Calculations
+
+What the room computes from the lines of its sources (30 days) and from the past runs (14 days) of every machine (L1382). Nothing here is guessed: a
+value that no source gives is absent or `null`, never 0. The page does not draw it yet.
+
+**Past runs.** `cadence salle --etat` also prints `passes`: the runs ended or closed during the last 14 × 24 h, with their steps, their cost and their
+end. The view does not carry them. A state file that has not changed is not read again. A machine whose cadence is older prints none: the time
+of tests and the cost of its runs are unknown. A run whose state does not say when it ended is not in them.
+
+**A run and its lines.** A `LANCÉ` line and a run of the same lot are one when they are 10 min apart at most, those of the same machine first. Without a
+state, the run ends at its first `FINI`, `A_REVOIR`, `INTÉGRÉ`, `QUESTION`, `RELANCE`, `VIDE`, `ARRÊT` or `ARRÊTÉ` line.
+
+**Steps.** Tests: the steps `Porte` and `Intégré` of a run. Code: the rest of the run. Correction: that rest when the lot was refused at launch, and
+`CORRECTION-SUR-PLACE` to `CORRIGÉ-SUR-PLACE`. Review: `RELECTURE` to `REVUE`. Waiting: everything else, and the time from `QUESTION` to `RÉPONDU`.
+
+| Field | What it holds |
+|---|---|
+| `moyennes` | per step, the exact mean (`minutes`) and the number of `mesures` over 14 × 24 h: one measure per run and step, one per review or correction in place, each started and ended the same day. Left out: a run that asked a question, that failed or was given up, or whose steps were not read. Under 5 measures a step is `null`; `moyennes` is `null` when every step is. A card is « lent » from twice the mean, with 10 measures and 15 min |
+| `performance` | `jours`: 30 days with `integres`, `premierCoup` (`n` out of `sur`, `null` when no lot was judged) and `duree` (median minutes); `record`, as above |
+| `temps` | where the time of a lot goes, in whole minutes that add up to the total: lots launched and integrated today (`fenetre` 1), or, under 5, the same over 14 days (`fenetre` 14); under 5 again, `groupes` is empty. One group for the project that took the most time, one, « Autres », for the others. A lot with a run whose steps were not read is left out |
+| `chiffres.couts` | `code` and `correction`: `total` in dollars of the runs ended today, tests included, on `lots` lots, and `sans`, the runs without a cost (the total is then « at least »). The cost of a review is written nowhere: no field |
+| `journee` | per declared machine, a bar for each run of the day: `fini`, `cours` (`fin` is `null`, or the last read of a machine that no longer answers), `inconnu` (neither an end nor a live run; left out when it started the day before) and `horslot` (work of the complement that is not a lot) |
+
+**`GET /histoire?lot=<project:lot>`** tells one lot, from its first `LANCÉ` to its first `INTÉGRÉ` or to now: `passages` (`etape`, `debut`, `fin`, the
+`cout` of a run on its first passage, `resultat` and `defauts` of a review), `total` (`duree` in minutes, `cout`, and `auMoins` when a part of the cost
+is unknown), the whole `question`, how to resume (`reprendre`), and the `lots` of a batch. Waits of a minute or less are not written. A lot carried by a
+batch has the story of its carrier. `404` `{"erreur":"lot inconnu"}`: nothing was read about this lot; `503` with the reason in `erreur`: nothing was read
+about it while a machine or a source cannot be read. Like the rest of the room, the route answers on the local address only.
+
+Tested by `test/salle-calculs.test.ts` (each expected value computed by hand, written beside it), `test/salle-passes.test.ts` and
+`test/salle-parcours.test.ts`.
 
 ## A machine that cannot be read
 
@@ -395,7 +429,7 @@ When `cadence` is not on the `PATH` of a non-interactive `ssh` (the usual cause 
     - { nom: tour, lire: commande, commande: "ssh -o BatchMode=yes tour /home/me/.npm-global/bin/cadence salle --etat" }
 ```
 
-`cadence salle --etat` prints the runs of this machine (a run that carries several lots, `cadence run --avec`, has them all in `lots`, the one of `lot` first; L1346) and the lines of its sources of the last 24 h, all of them: the room that
+`cadence salle --etat` prints the runs of this machine (a run that carries several lots, `cadence run --avec`, has them all in `lots`, the one of `lot` first; L1346), its past runs of 14 days (`passes`, L1382) and the lines of its sources of the last 24 h, all of them: the room that
 reads it adds them to its log and its counters.
 
 The project of a run is the main repository written in its state (key `depot`), when it is a project of the folder (L1139). For an older state, and for a

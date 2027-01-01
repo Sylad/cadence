@@ -1377,7 +1377,7 @@
 ## Salle : chiffres et complément de la version enrichie (L1298, D-134)
 
 - La page ne change pas (L1258). `VueSalle.chiffres` : src/salle/salle-chiffres.ts, fonction pure sur les lignes ENTIÈRES des sources d'ici (`lireEntieres`, salle-sources.ts) ; le fil et l'en-tête gardent 24 h (`dernieres24h`). Les machines distantes n'y entrent pas (24 h exportées seulement).
-- null = non mesuré, jamais 0 : jour sans ligne, premier jour d'un journal de plus de 1 Mio (lu en partie, `joursEntiers` : source par source), 0 compté quand une source est illisible (`sansFauxZero`).
+- null = non mesuré, jamais 0 : jour sans ligne, premier jour d'un journal de plus de 8 Mio (lu en partie, `joursEntiers` : source par source), 0 compté quand une source est illisible (`sansFauxZero`).
 - Une seule définition d'une intégration, `estIntegration` (salle-evenements.ts), pour l'en-tête et les chiffres : `INTÉGRÉ-ÉCHEC` n'en est pas une. L1297 doit la reprendre.
 - Attente de relecture (`attenteDe`) : la mise en revue est la dernière ligne `FINI`, `A_REVOIR`, `RÉPONDU` ou `RE-REVUE` du lot (liste fermée `MIS_EN_REVUE`), elle sert UNE `REVUE`, un `LANCÉ` la retire ; elle peut être plus vieille que 24 h, la `REVUE` non. `REVUE-PERDUE` n'en est pas une (essayée sur le vrai journal : 16,5 min au lieu du repère 20).
 - Sha d'une livraison (`livraisonDe`) : lu à sa place, champ `sha=` du texte, sinon mot qui suit le projet sur une ligne sans lot ; jamais « le mot qui ressemble à un sha » (un sha tout en chiffres existe, une machine peut avoir un nom hexadécimal, une ligne de lot cite le sha d'un autre dépôt).
@@ -1571,7 +1571,7 @@
 - Tests : `test/docs-release.test.ts`, `test/docsync.test.ts`.
 ## Salle des machines : la place de chaque lot (L1347, côté serveur ; page neuve en L1349)
 
-- `placeDuLot` (src/salle/salle-lots.ts) décide seule de la place d'un lot, règles 1 à 10 ; les lignes sont classées une fois par lot dans salle-lignes.ts (`indexerLignes`, `verdictConforme`), les textes dans salle-phrases.ts et salle-textes.ts (`raisonCourte`), le branchement et ce qui se garde dans salle-parcours.ts. `moyennes` reste null jusqu'à L1382 : ni barre ni « lent ». Doc : docs/salle.md, « Places » et « Line types ».
+- `placeDuLot` (src/salle/salle-lots.ts) décide seule de la place d'un lot, règles 1 à 10 ; les lignes sont classées une fois par lot dans salle-lignes.ts (`indexerLignes`, `verdictConforme`), les textes dans salle-phrases.ts et salle-textes.ts (`raisonCourte`), le branchement et ce qui se garde dans salle-parcours.ts. Les moyennes et le « lent » : section L1382, ci-dessous. Doc : docs/salle.md, « Places » et « Line types ».
 - Même minute qu'un run : on ne sait pas qui précède, le run reste. Une heure seule ne place aucun lot. Le verdict se lit en tête du texte ou après `(branche sha) :` seulement ; « indécis » n'est pas un verdict.
 - Coût : les événements d'un journal gardent leur objet d'une lecture à l'autre (`connues`, salle-sources.ts), donc ce qui s'en tire se garde par `parLigne` / `parTableau` (salle-evenements.ts). Ne jamais modifier un événement ni un tableau de lignes sur place. `lotsRecents` (salle-lots.ts) écarte d'avance les lots intégrés un autre jour : le reste du journal (des milliers de lots) n'est pas replacé toutes les 2 s. Mesurer deux versions en même temps, jamais l'une après l'autre : la charge de la machine fait doubler le chiffre. Le compteur du jour n'est relancé que si `tracesDuJour` (salle-jour.ts) a changé : une source de plus lue par `cadence lead jour` s'y ajoute aussi.
 - `--etat` échoue quand aucun des dossiers lus n'a de `.cadence-run` ; la salle locale, elle, reste vide.
@@ -1589,3 +1589,17 @@
 - Relecture, une seule, par un agent neuf qui a reçu la demande et le diff : 10 défauts, chacun avec sa commande, 10 corrigés (donnée périmée, phrases des événements, lots intégrés contradictoires, ordre de tabulation de [parcours], contraste puis tailles des détails ouverts, rivières muette et figée, « Rien de lu sur ce lot », 16a trop exigeant, groupes de [temps]). Chaque faute remise dans la page témoin fait rougir son test, chaque variante conforme à la fiche passe.
 - `salle-navigateur.ts` : un profil de Chrome pouvait renaître après sa suppression (un fils qui finit d'écrire) et faire échouer la fin de run ; `retirerProfil` regarde une seconde fois 150 ms plus tard.
 - Porte du lot, deux rouges corrigés : la garde des temps réels (L1270) refusait « les secondes passent » compté sur 2,2 s, le critère 14 attend maintenant que le texte de [etat] change (`secondePassee`) ; R7 de `test/fichiers-joues-l1003.test.ts` refusait `test/copies-tenues.test.ts` (L1389), tout sous condition, qui a reçu un contrôle joué partout. Qui ajoute un test joue aussi ces deux gardes : elles lisent tous les fichiers de `test/`.
+- Jeu figé : test/fixtures/salle-places (LISEZMOI.md), composé par le vrai serveur ; `vue.json` se réécrit par `npx vitest run test/salle-parcours.test.ts -u`, différence relue. `serveurDeVues()` sert `vie` et `/histoire` ; `histoires.json` est composé comme `vue.json`.
+## Salle : moyennes, temps, coûts, journée et histoire d'un lot (L1382, côté serveur)
+
+- salle-passes.ts : les runs finis ou clos des 14 jours (`passes`), rendus par `--etat` et la lecture locale, jamais dans la vue. Absents d'une machine = version ancienne = inconnus, jamais zéro.
+- salle-runs.ts rapproche chaque `LANCÉ` du run lu (10 min, même machine d'abord) ; salle-calculs.ts en tire tout le reste, fonctions pures ; `suiviDesCalculs` (salle-parcours.ts) les garde tant que lignes, passes, runs et minute sont les mêmes.
+- Un run non lu ne se mesure pas et sort son lot de « où passe le temps » ; son coût est compté dans `sans`.
+- Un journal est relu par son ajout seul (`suiteDe`, salle-sources.ts) ; ses octets déjà lus sont comparés en entier, et une heure seule fait tout relire.
+- Le premier `INTÉGRÉ` d'un lot fait son jour ; une fournée (`lots` d'un run) intègre tous ses lots, mais compte une fois au premier coup et dans la durée.
+## cadence salle : tests d'acceptation navigateur de la page v3 (L1348)
+
+- `test/salle-acceptation-<sujet>.test.ts` (tailles 5 à 8, contraste 9, etats 10, limites 11 et 12, direct 14, 15 et 17, resultats 13 et 21, clavier 16), aides dans `test/salle-acceptation.ts`, jeu figé à noms inventés dans `test/fixtures/salle-acceptation/`. Écrits depuis la fiche v11, pas depuis la page : rouges tant que L1349 et L1383 ne l'ont pas livrée.
+- Jouer : `CADENCE_ACCEPTATION=1 npx vitest run test/salle-acceptation`, avec `-t "critère [0-9]+a"` pour L1349a, `-t "critère [0-9]+b"` pour L1349b. Sans la variable ils sont sautés, sauf un contrôle du jeu figé par fichier (un fichier tout sauté ne fait pas son ménage, L1003).
+- Adresse de la page : la constante `ADRESSE` de `test/salle-acceptation.ts` (`/neuve/`, puis `/`), seul endroit à changer. `serveurDeVues()` ne rend `index.html` que pour `/` : L1349a doit y servir `/neuve/`.
+- `test/variables-session.ts` retirait `CADENCE_ACCEPTATION` (le produit y met un chemin) : la valeur exacte `1` passe, le chemin est toujours retiré.

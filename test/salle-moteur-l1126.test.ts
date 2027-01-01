@@ -11,7 +11,7 @@ import { cmdSalle } from '../src/salle/salle-commande.js';
 import { prendreVerrou, rendreVerrou } from '../v2/src/verrou.js';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
 import { filDeBord } from '../src/salle/salle-evenements.js';
-import { runsLocaux } from '../src/salle/salle-local.js';
+import { memoireLocale, runsLocaux } from '../src/salle/salle-local.js';
 import { serveurSalle, sansHeure } from '../src/salle/salle-serveur.js';
 import { lireMachineDistante, lireSources, type Pannes } from '../src/salle/salle-sources.js';
 import type { EtatMachine, Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -194,7 +194,7 @@ describe('L1126/t1 (2) robustesse : journal et état tronqués', () => {
   });
 
   it('un état lu pendant qu’il s’écrit (JSON tronqué) garde le run de la lecture d’avant ; sans lecture d’avant, il n’en invente pas ; un état retiré part', () => {
-    const p = dossier(), d = depot(p, 'atlas'), m = new Date(), memoire = new Map<string, unknown>();
+    const p = dossier(), d = depot(p, 'atlas'), m = new Date(), memoire = memoireLocale();
     const a = etat(d, 7, 5, { lot: 'L1', etat: 'attente' }, m);
     const lire = () => runsLocaux({ dossiers: [p], machine: 'locale', maintenant: m, bloqueApresMin: 20, env: process.env, memoire }).map((r) => [r.id, r.statut]);
     expect(lire()).toEqual([[a.id, 'attend']]);
@@ -203,7 +203,7 @@ describe('L1126/t1 (2) robustesse : journal et état tronqués', () => {
     expect(runsLocaux({ dossiers: [p], machine: 'locale', maintenant: m, bloqueApresMin: 20, env: process.env }).map((r) => r.id)).toEqual([]);
     rmSync(a.fichier);
     expect(lire()).toEqual([]);
-    expect(memoire.size).toBe(0);
+    expect(memoire.etats.size).toBe(0);
   });
 });
 

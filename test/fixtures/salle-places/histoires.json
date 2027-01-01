@@ -1,17 +1,107 @@
 {
- "alpha:L202": { "cle": "alpha:L202", "projet": "alpha", "lot": "L202", "titre": "Import d'un tableau de 100 000 lignes : lecture par morceaux, sans bloquer la page",
-  "passages": [{ "etape": "Code", "debut": "2026-12-30T15:10:00.000Z", "fin": "2026-12-30T16:05:00.000Z" }, { "etape": "Tests", "debut": "2026-12-30T16:05:00.000Z", "fin": "2026-12-30T16:20:00.000Z" },
-   { "etape": "Code", "debut": "2026-12-30T16:20:00.000Z", "fin": "2026-12-30T16:48:00.000Z" }, { "etape": "Tests", "debut": "2026-12-30T16:48:00.000Z" }],
-  "total": { "duree": 110, "cout": 3.4, "auMoins": true } },
- "alpha:L203": { "cle": "alpha:L203", "projet": "alpha", "lot": "L203", "titre": "Légende de la carte sur un téléphone",
+ "alpha:L202": {
+  "cle": "alpha:L202",
+  "projet": "alpha",
+  "lot": "L202",
+  "titre": "Import d'un tableau de 100 000 lignes : lecture par morceaux, sans bloquer la page",
+  "passages": [
+   {
+    "etape": "code",
+    "debut": "2026-12-30T15:10:00.000Z",
+    "fin": "2026-12-30T16:05:00.000Z",
+    "cout": 3.4
+   },
+   {
+    "etape": "tests",
+    "debut": "2026-12-30T16:05:00.000Z",
+    "fin": "2026-12-30T16:20:00.000Z"
+   },
+   {
+    "etape": "code",
+    "debut": "2026-12-30T16:20:00.000Z",
+    "fin": "2026-12-30T16:48:00.000Z"
+   },
+   {
+    "etape": "tests",
+    "debut": "2026-12-30T16:48:00.000Z"
+   }
+  ],
+  "total": {
+   "duree": 110,
+   "cout": 3.4,
+   "auMoins": true
+  }
+ },
+ "alpha:L203": {
+  "cle": "alpha:L203",
+  "projet": "alpha",
+  "lot": "L203",
+  "titre": "Légende de la carte sur un téléphone",
   "question": "La légende reste-t-elle ouverte sur un téléphone ? Ouverte, elle couvre la moitié de la carte ; fermée, il faut un geste pour la lire. Recommandation : fermée, avec un bouton « Légende » toujours visible.",
   "reprendre": "cadence run --reponse 20261230141500-203 \"…\"",
-  "passages": [{ "etape": "Code", "debut": "2026-12-30T14:15:00.000Z", "fin": "2026-12-30T15:02:00.000Z", "cout": 2.1, "resultat": "pose une question" }, { "etape": "Attente", "debut": "2026-12-30T15:02:00.000Z" }],
-  "total": { "duree": 165, "cout": 2.1, "auMoins": false } },
- "alpha:L210": { "cle": "alpha:L210", "projet": "alpha", "lot": "L210", "titre": "Couleurs du thème sombre", "lots": ["L210", "L211", "L212"],
-  "passages": [{ "etape": "Code", "debut": "2026-12-30T16:00:00.000Z" }], "total": { "duree": 60, "auMoins": true } },
- "beta:B32": { "cle": "beta:B32", "projet": "beta", "lot": "B32", "titre": "Compteur des abonnés",
-  "passages": [{ "etape": "Code", "debut": "2026-12-30T13:40:00.000Z", "fin": "2026-12-30T14:30:00.000Z", "cout": 1.9 }, { "etape": "Relecture", "debut": "2026-12-30T14:30:00.000Z", "fin": "2026-12-30T14:41:00.000Z",
-   "resultat": "à corriger", "defauts": 3 }, { "etape": "Attente", "debut": "2026-12-30T14:41:00.000Z", "fin": "2026-12-30T16:35:00.000Z" }, { "etape": "Correction", "debut": "2026-12-30T16:35:00.000Z" }],
-  "total": { "duree": 200, "cout": 1.9, "auMoins": true } }
+  "passages": [
+   {
+    "etape": "code",
+    "debut": "2026-12-30T14:15:00.000Z",
+    "fin": "2026-12-30T15:02:00.000Z",
+    "cout": 2.1
+   },
+   {
+    "etape": "attente",
+    "debut": "2026-12-30T15:02:00.000Z"
+   }
+  ],
+  "total": {
+   "duree": 165,
+   "cout": 2.1,
+   "auMoins": false
+  }
+ },
+ "alpha:L210": {
+  "cle": "alpha:L210",
+  "projet": "alpha",
+  "lot": "L210",
+  "titre": "Couleurs du thème sombre",
+  "lots": [
+   "L210",
+   "L211",
+   "L212"
+  ],
+  "passages": [
+   {
+    "etape": "code",
+    "debut": "2026-12-30T16:00:00.000Z"
+   }
+  ],
+  "total": {
+   "duree": 60,
+   "auMoins": true
+  }
+ },
+ "beta:B32": {
+  "cle": "beta:B32",
+  "projet": "beta",
+  "lot": "B32",
+  "titre": "Le nombre d'abonnés est juste",
+  "passages": [
+   {
+    "etape": "code",
+    "debut": "2026-12-30T13:40:00.000Z",
+    "fin": "2026-12-30T14:30:00.000Z"
+   },
+   {
+    "etape": "attente",
+    "debut": "2026-12-30T14:30:00.000Z",
+    "fin": "2026-12-30T16:35:00.000Z"
+   },
+   {
+    "etape": "correction",
+    "debut": "2026-12-30T16:35:00.000Z"
+   }
+  ],
+  "total": {
+   "duree": 200,
+   "auMoins": true
+  }
+ }
 }

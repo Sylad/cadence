@@ -7,11 +7,14 @@ import { readFile } from 'node:fs/promises';
 import { isCalendarDay } from '../dates.js';
 import type { MachineConfig, SourceConfig } from './salle-config.js';
 import { instantDe, parTableau } from './salle-evenements.js';
+import { passesLues } from './salle-passes.js';
 import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 
 const DELAI_MS = 30_000;
-/** On ne lit que la fin d'un journal : 1 Mio couvre une journée du fil, et 14 jours des chiffres (L1298 : 709 Ko pour 24 jours, le 30-12) ; sinon `tronque` le dit. */
-const FIN_JOURNAL = 1024 * 1024;
+/** On ne lit que la fin d'un journal : 8 Mio couvrent les 30 jours des calculs (L1382 : un journal réel passait déjà 1 Mio en 26 jours) ; sinon `tronque` le dit. */
+const FIN_JOURNAL = 8 * 1024 * 1024;
+/** Un journal plus long garde son premier octet lu tant qu'il n'a pas grandi d'autant : sans quoi chaque ligne neuve ferait tout relire. */
+const MARGE_JOURNAL = 1024 * 1024;
 export const JOUR_MS = 24 * 3600_000;
 
 /** Une valeur passée au shell distant entre apostrophes. */
@@ -46,7 +49,7 @@ function lireEtatMachine(texte: string, machine: string): EtatMachine {
   const evenements = (Array.isArray(e.evenements) ? e.evenements : []).filter((v) => !!v && typeof v.heure === 'string')
     .map((v) => ({ ...v, machine: v.panne ? machine : v.machine ?? '' }));
   const sources = Array.isArray(e.sources) ? e.sources.filter((n): n is string => typeof n === 'string') : [];
-  return { lu: e.lu, runs, evenements, sources };
+  return { lu: e.lu, runs, evenements, sources, ...passesLues(e.passes) };
 }
 
 /**
@@ -177,7 +180,7 @@ const aLHeure = (jour: number, hm: RegExpExecArray, plusJours = 0): Date => {
  * Toute autre ligne `HH:MM` est une HEURE SEULE (`seule`) : elle reste dans le fil, mais n'entre dans aucun compteur du jour ni accrochage à un
  * run. Son `heure` ne sert qu'à la placer dans le fil, chaque ligne seule (une ligne en retard ne déplace aucune autre) :
  * - sans aucune ligne de date dans la partie lue : la dernière fois qu'il a été cette heure à la date de modification du fichier (heureDe) ;
- * - avant la première ligne de date de la partie lue (journal de plus de 1 Mio qui a perdu la ligne de date de son plus vieux jour, première ligne
+ * - avant la première ligne de date de la partie lue (journal de plus de 8 Mio qui a perdu la ligne de date de son plus vieux jour, première ligne
  *   de date ajoutée à un journal existant) : la veille de ce jour, jamais le jour du fichier ;
  * - sous une ligne de date, heure qui recule alors que le lendemain a eu lieu (ligne d'après minuit sans nouvelle ligne de date, ou ligne en
  *   retard : on ne sait pas) : le lendemain.
@@ -231,8 +234,8 @@ function lignesLues(texte: string, connues?: LignesConnues): LigneLue[] {
  * n-ième ligne identique (n ≥ 2) porte `fois: n`. `modifie` est la date de modification du fichier (`maintenant` à défaut, jamais après lui).
  * Une ligne `HH:MM` dont le jour n'est pas sûr porte `heureSeule` (dater) : visible au fil, hors des compteurs du jour et des accrochages.
  */
-export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date; connues?: LignesConnues }): Evenement[] {
-  const evs: Evenement[] = [], vues = new Map<string, number>(), lues = lignesLues(texte, o.connues);
+export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date; connues?: LignesConnues; vues?: Map<string, number> }): Evenement[] {
+  const evs: Evenement[] = [], vues = o.vues ?? new Map<string, number>(), lues = lignesLues(texte, o.connues);
   const ref = new Date(Math.min(o.maintenant.getTime(), (o.modifie ?? o.maintenant).getTime()));
   const heures = dater(lues, Number.isNaN(ref.getTime()) ? o.maintenant : ref);
   o.connues?.clear(); // ne restent que les lignes de ce texte
@@ -248,7 +251,7 @@ export function lireJournal(texte: string, o: { maintenant: Date; source?: strin
   return evs;
 }
 
-/** L'événement d'une ligne, et sa clé dans son fichier ; null : mal formée. Recopié : un morceau du texte garderait en mémoire tout le Mio dont il vient. */
+/** L'événement d'une ligne, et sa clé dans son fichier ; null : mal formée. Recopié : un morceau du texte garderait en mémoire tout le journal dont il vient. */
 function ligneDatee({ champs }: LigneLue, { heure, seule }: Datee, nom: string | undefined): LigneConnue | null {
   const [, type, machine, lot, ...reste] = champs;
   if (!heure || !vide(type) || reste.length === 0) return null;
@@ -257,25 +260,43 @@ function ligneDatee({ champs }: LigneLue, { heure, seule }: Datee, nom: string |
   return { ev, cle: JSON.stringify([ev.heure, ev.type, ev.machine, ev.lot, ev.texte]) };
 }
 
+const FIN_DE_LIGNE = 10;
 /**
- * La fin d'un fichier (au plus FIN_JOURNAL octets), en lignes entières : sans sa première ligne coupée quand la lecture commence au milieu, ni sa
- * dernière quand elle n'est pas encore finie (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements).
+ * Les octets d'un fichier depuis `debut`, en lignes entières : sans la première, coupée, quand `coupe`, ni la dernière quand elle n'est pas encore finie
+ * (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements). `de` : la place du premier octet rendu.
  */
-function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date; tronque: boolean } {
-  const taille = etat.size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
-  const fd = openSync(fichier, 'r');
-  try { readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
-  const t = buf.toString('utf8'), entier = t.slice(0, t.lastIndexOf('\n') + 1);
-  return { texte: debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier, modifie: etat.mtime, tronque: debut > 0 };
+function octetsDe(fichier: string, taille: number, debut: number, coupe: boolean): { octets: Buffer; de: number } {
+  const buf = Buffer.alloc(Math.max(0, taille - debut)), fd = openSync(fichier, 'r');
+  let lus = 0;
+  try { lus = readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
+  const fin = buf.subarray(0, lus).lastIndexOf(FIN_DE_LIGNE) + 1, premier = coupe ? buf.subarray(0, fin).indexOf(FIN_DE_LIGNE) + 1 : 0;
+  return { octets: buf.subarray(premier, fin), de: debut + premier };
 }
 
 /**
+ * Les lignes ajoutées depuis la dernière lecture (L1382) ; null : tout est à relire. Les octets déjà lus sont comparés en entier (une comparaison de
+ * mémoire, quelques millisecondes pour 8 Mio) : un journal réécrit sur place, même avec la même fin, n'est jamais pris pour un journal qui a grandi.
+ * Une heure seule (`HH:MM`) se date avec les lignes d'avant elle et la date du fichier : un journal qui en porte est relu en entier.
+ */
+function suiteDe(s: SourceConfig, etat: Stats, avant: LectureGardee | undefined): { octets: Buffer; de: number; texte: string } | null {
+  if (!avant?.datees || etat.size < avant.de + avant.octets.length || etat.size - avant.de > FIN_JOURNAL + MARGE_JOURNAL) return null;
+  const { octets } = octetsDe(s.fichier, etat.size, avant.de, false), connus = avant.octets.length;
+  if (octets.length < connus || !octets.subarray(0, connus).equals(avant.octets)) return null;
+  const texte = octets.subarray(connus).toString('utf8');
+  return HEURES_SEULES.test(texte) ? null : { octets, de: avant.de, texte };
+}
+/** Une ligne à tabulations qui commence par une heure seule. */
+const HEURES_SEULES = /^[ \t]*\d{1,2}:\d{2}(:\d{2})? *\t/m;
+
+/**
  * L1214 : les lignes d'une source déjà lue, gardées par le serveur d'une lecture à l'autre (toutes les 2 s) tant que son fichier ne change pas —
- * même inode, même taille, même date de modification. Relire 1 Mio de journal inchangé à chaque fois coûtait le tiers du processeur de la salle
+ * même inode, même taille, même date de modification. Relire un journal inchangé à chaque fois coûtait le tiers du processeur de la salle
  * au repos. Leur heure ne dépend que du texte et de la date du fichier quand celle-ci n'est pas après `maintenant` (lireJournal) : seule une
  * source datée du passé est gardée ; la fenêtre de 24 h est appliquée à chaque lecture (dernieres24h).
  */
-export type SourcesLues = Map<string, LectureSource & { cle: string; connues: LignesConnues }>;
+export type SourcesLues = Map<string, LectureGardee>;
+/** `octets` : ce qui a été lu, à partir de l'octet `de` du fichier ; `vues` : combien de fois chaque ligne y est ; `datees` : aucune heure seule. */
+interface LectureGardee extends LectureSource { cle: string; connues: LignesConnues; octets: Buffer; de: number; vues: Map<string, number>; datees: boolean }
 
 /**
  * Les lignes lues d'une source ; `tronque` : le fichier dépasse FIN_JOURNAL, ses premières lignes n'ont pas été lues ;
@@ -283,12 +304,25 @@ export type SourcesLues = Map<string, LectureSource & { cle: string; connues: Li
  */
 export interface LectureSource { evs: Evenement[]; tronque: boolean; cle?: string }
 
+type Datation = { maintenant: Date; source: string; modifie: Date };
+/** La fin d'un journal, au plus FIN_JOURNAL octets. */
+function lectureEntiere(s: SourceConfig, etat: Stats, cle: string, o: Datation & { connues: LignesConnues }): LectureGardee {
+  const debut = Math.max(0, etat.size - FIN_JOURNAL), { octets, de } = octetsDe(s.fichier, etat.size, debut, debut > 0);
+  const texte = octets.toString('utf8'), vues = new Map<string, number>();
+  return { cle, evs: lireJournal(texte, { ...o, vues }), tronque: debut > 0, connues: o.connues, octets, de, vues, datees: !HEURES_SEULES.test(texte) };
+}
+/** La lecture d'avant et ses lignes ajoutées ; un tableau neuf seulement si une ligne se lit dans l'ajout. */
+function avecSuite(avant: LectureGardee, suite: { octets: Buffer; de: number; texte: string }, cle: string, o: Datation): LectureGardee {
+  const neuves = lireJournal(suite.texte, { ...o, vues: avant.vues });
+  return { ...avant, cle, octets: suite.octets, evs: neuves.length ? [...avant.evs, ...neuves] : avant.evs };
+}
+
 function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): LectureSource {
   const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = cleDeSource(s), cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;
   const avant = lues?.get(ou), passe = etat.mtimeMs <= maintenant.getTime();
   if (passe && avant?.cle === cle) return avant;
-  const fin = finDe(s.fichier, etat), connues: LignesConnues = avant?.connues ?? new Map();
-  const evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie, connues }), lecture = { cle, evs, tronque: fin.tronque, connues };
+  const suite = passe ? suiteDe(s, etat, avant) : null;
+  const lecture = suite ? avecSuite(avant!, suite, cle, { maintenant, source, modifie: etat.mtime }) : lectureEntiere(s, etat, cle, { maintenant, source, modifie: etat.mtime, connues: avant?.connues ?? new Map() });
   if (passe) lues?.set(ou, lecture);
   else lues?.delete(ou);
   return lecture;
@@ -334,7 +368,7 @@ interface Lectures { lectures: LectureSource[]; pannes: Evenement[]; gardees: Ev
 const cleDeSource = (s: SourceConfig): string => `${s.nom ?? 'moteur'}\t${s.fichier}`;
 
 /**
- * L1298 : les lignes entières des sources déclarées, plus vieilles que 24 h comprises (les chiffres en comptent 14 jours) ; une source illisible n'a
+ * L1298 : les lignes entières des sources déclarées, plus vieilles que 24 h comprises (les chiffres en comptent 30 jours) ; une source illisible n'a
  * pas de lecture, elle le dit par un événement « source » marqué `panne`, daté de l'apparition de son message (`pannes`, gardé d'une lecture à
  * l'autre par le serveur ; la clé est la place de la source dans la config).
  */

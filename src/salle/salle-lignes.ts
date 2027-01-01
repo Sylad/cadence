@@ -72,8 +72,13 @@ type Sens = Extract<RegleLot, '5' | '6' | '7a' | '7b' | '8a' | '8b' | '9a' | '9b
 
 interface Parlante { e: Evenement; t: number; sens: Sens; /** Le lot est-il refusé une fois cette ligne écrite. */ refuse: boolean }
 
+/** Une ligne d'un lot et son instant. */
+export interface LigneDuLot { e: Evenement; t: number }
+
 /** Tout ce que les lignes disent d'un lot. */
 export interface JournalDuLot {
+  /** L1382 : toutes ses lignes, parlantes ou non, dans l'ordre du temps. */
+  lignes: readonly LigneDuLot[];
   parlantes: readonly Parlante[];
   /** Son premier INTÉGRÉ, qu'il ait été rouvert depuis ou non. */
   integre?: string;
@@ -122,19 +127,22 @@ function nombreDeDefauts(e: Evenement | undefined): number | undefined {
   return i < 0 ? undefined : Number(NOMBRE.exec(mots[i - 1]!)![1]);
 }
 
+/** Les défauts d'une REVUE non conforme : ceux que compte la première preuve ou correction sur place de sa suite, sinon la REVUE. */
+export function defautsDuRefus(revue: Evenement, suite: readonly Evenement[]): number | undefined {
+  return nombreDeDefauts(suite.find((e) => ['codex-prouve', 'correction-sur-place'].includes(motNu(e)))) ?? nombreDeDefauts(revue);
+}
+
 /** P14 : les refus d'un lot et les défauts du dernier, lus dans ses lignes parlantes. */
 function refusDe(parlantes: readonly Parlante[]): { refus: number; defauts?: number } {
   const depart = Math.max(0, parlantes.findIndex((p) => p.sens === 'lance'));
   const estRefus = (p: Parlante) => motNu(p.e) === 'revue' && p.sens === '8b';
   const refus = parlantes.slice(depart).filter(estRefus).length;
   if (!refus) return { refus };
-  const i = rangDuDernier(parlantes, estRefus);
-  const suite = parlantes.slice(i + 1).find((p) => ['codex-prouve', 'correction-sur-place'].includes(motNu(p.e)));
-  const defauts = nombreDeDefauts(suite?.e) ?? nombreDeDefauts(parlantes[i]!.e);
+  const i = rangDuDernier(parlantes, estRefus), defauts = defautsDuRefus(parlantes[i]!.e, parlantes.slice(i + 1).map((p) => p.e));
   return { refus, ...(defauts === undefined ? {} : { defauts }) };
 }
 
-function journalDuLot(lignes: readonly { e: Evenement; t: number }[]): JournalDuLot {
+function journalDuLot(lignes: readonly LigneDuLot[]): JournalDuLot {
   const s: Etat = { parlantes: [], conforme: null, refuse: false };
   for (const { e, t } of lignes) {
     const mot = motNu(e), sens = sensDe(e, mot, s);
@@ -144,7 +152,7 @@ function journalDuLot(lignes: readonly { e: Evenement; t: number }[]): JournalDu
     s.parlantes.push({ e, t, sens, refuse: s.refuse });
   }
   const integre = s.parlantes.find((p) => p.sens === '5')?.e.heure;
-  return { parlantes: s.parlantes, ...(integre ? { integre } : {}), ...refusDe(s.parlantes) };
+  return { lignes, parlantes: s.parlantes, ...(integre ? { integre } : {}), ...refusDe(s.parlantes) };
 }
 
 export interface Journal {

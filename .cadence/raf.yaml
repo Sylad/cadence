@@ -9496,6 +9496,7 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1265.md" }
+      - { date: 2027-01-01, text: "CI rouge du 01-01 : status null = sortie > 1 Mo sous GITHUB_ACTIONS=true (reproduit en local avec cette variable). Corrigé. À ajouter au lot : un spawnSync de test rendu sans code dit sa cause (r.error) au lieu de « expected null to be 1 »" }
   - id: L1389
     title: "Mise en service : le ménage n'efface plus la version de cadence qu'un run vivant a chargée"
     status: todo

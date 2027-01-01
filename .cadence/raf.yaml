@@ -6961,9 +6961,12 @@ lots:
     finished: 2026-12-17
   - id: L1097
     title: "Tirage : le marqueur « non tirable » est cherché partout dans le titre et les notes, donc un titre qui cite un AUTRE lot (« reprend avatar-pandora L83, non tirable là-bas ») écarte le lot à tort ; vécu 07-12, claude-code-codex L139 invisible pour cadence suivant et pour le moteur. Ne reconnaître que le marqueur en tête de note datée (« non tirable (date) : … ») ou un champ drawable: false. Mesure : 0 lot écarté dont aucune note ne commence par le marqueur"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-07
+    review: { date: 2027-01-01, verdict: "conforme : relu avec L1337, qui le porte (f5993a603851a1c295f495653172c7f5397a4248, .cadence/revues/cadence-L1337.md)", commit: f0cf592566304a58951eed4e9c3f6b418eeeed32, time: "22:42", instant: "2027-01-01T21:42:24.212Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1098
     title: "Trancher le banc complet ROUGE du 07-12 (empreinte 805373743aac, rapport ~/bench-cadence/rapports/2026-12-07-1453-805373743aac.md) : (1) 2 bancs sur 3 « non jugé » (1-ol-companion-L239, 7-ol-companion-L160) — trouver pourquoi le juge n'a pas rendu et corriger le harnais si c'est lui ; (2) 1 défaut majeur contre 0 sur 3-ol-companion-L241 (bras cadence-run « attendu en partie ») — lire le jugement, dire bruit ou régression (cadence2 bench bilan, classements.json), corriger v2/ si régression. Rien publié (3.1.0 en attente) tant que ce n'est pas tranché ; rejouer le banc au calme ensuite"
     status: done
@@ -7177,9 +7180,12 @@ lots:
     finished: 2026-12-18
   - id: L1121
     title: "Garde « hors ordre » de cadence run : ne pas désigner un projet que la machine courante ne peut pas lancer (délégué seulement, D-57 ; réservé à une autre machine) — vécu 09-12 18 h 37 : run alfred L4/t1 refusé sur Big-Blue au profit de cadence:L922, alors que cadence n'y est lancé qu'en délégation ; relance obligée avec --hors-ordre. Mesure : 0 refus hors ordre qui désigne un lot non lançable sur la machine (moteur.log / sorties de run)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-09
+    review: { date: 2027-01-01, verdict: "conforme : relu avec L1337, qui le porte (f5993a603851a1c295f495653172c7f5397a4248, .cadence/revues/cadence-L1337.md)", commit: a02199911af54e4124a490045a87c29c8671b5da, time: "22:42", instant: "2027-01-01T21:42:25.962Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1122
     title: "D-61 : un seul arbre de sources — renommer v2/ (moteur de cadence run, banc, séquences) en un nom qui dit ce qu'il fait et le ranger avec src/ ; retirer du dépôt ce qui ne sert plus (briefs de bras du banc A/B, budget.json, options.json, docs/v2/publications 2.0.x, code mort repéré par knip), l'historique git le garde. Demande de Sylvain 09-12 : « je veux que l'on ait un code propre, l'ancien code est trouvable dans l'historique git, pas besoin de polluer les sources avec ça ». Mineure 3.x (règle du 03-12) : files du paquet npm, bin/cadence.js, CLAUDE.md, docs et tests mis à jour ; compte pro prévenu par la boîte avant la publication. Mesure : aucun chemin v2/ dans le dépôt ni dans le paquet publié (npm pack --dry-run), knip sans fichier inutilisé, porte verte, banc mécanique égal avant/après"
     status: todo
@@ -7244,9 +7250,12 @@ lots:
     finished: 2026-12-31
   - id: L1129
     title: "cadence suivant : ne pas tirer un lot dont le titre ou une clé after: nomme un lot pas encore intégré (vécu 10-12 : L1047 « après le lot de code perimetres() » lancé pendant que L1046 tournait, run perdu) ; mesure : 0 run rendu « lot préalable non fait »"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
+    review: { date: 2027-01-01, verdict: "conforme : relu avec L1337, qui le porte (f5993a603851a1c295f495653172c7f5397a4248, .cadence/revues/cadence-L1337.md)", commit: 27196442d92a144f51095d1004d95332735b435d, time: "22:42", instant: "2027-01-01T21:42:22.461Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1130
     title: "code-reviewer : chercher le scénario qui casse, pas seulement l'exigence tenue — sur 6 lots revus en double, l'agent a dit conforme 5 fois là où un second relecteur a reproduit 2 majeurs chacun (concurrence, données périmées, cas limites) ; revue en ~60 s, sans reproduction écrite. Ajouter à la méthode : pour chaque écriture, la séquence concurrente et la donnée périmée ; pour chaque comparaison/empreinte, deux entrées distinctes qui donnent le même résultat ; une reproduction en dossier temporaire avant de dire tenu. Mesure : sur les 10 lots suivants revus en double, défauts majeurs réels vus par le second relecteur seul (cible : moins de 2 lots sur 10)"
     status: done
@@ -8085,11 +8094,14 @@ lots:
     finished: 2026-12-18
   - id: L1226
     title: "Idée du compte pro (17-12) : la ligne « tirables, ressources libres » de lead tour (et lead release) écarte ou marque « dépôt plein » les lots d'un dépôt qui a déjà ses runs (L892, 2 par dépôt) — leur hook Stop relançait chaque tour pour rien. Critère : test avec deux runs vivants dans un dépôt."
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/,test/" }
+    review: { date: 2027-01-01, verdict: "conforme : relu avec L1337, qui le porte (f5993a603851a1c295f495653172c7f5397a4248, .cadence/revues/cadence-L1337.md)", commit: acd751ec3f322fa00739b5287fb08fa55e5e5f25, time: "22:42", instant: "2027-01-01T21:42:27.688Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1227
     title: "Issue #89 (compte pro) : run (Fable, L284, correction 6) tué au délai de 4 h sans commit — 196 lignes de correctif laissées non commitées, coût noté 0,00 $. Critères : commit de sauvegarde (wip, citant le lot) à T-15 min et avant SIGTERM, journalisé ; coût lu même pour une session tuée ; tests ; commit « Refs #89 ». Même famille que nos L1100 et L1214 du 17-12 (travail fait, pas de commit)."
     status: done
@@ -9074,12 +9086,15 @@ lots:
       - { date: 2026-12-31, text: "Piste : vitesse-cdp.mjs:18 observe bien le LCP mais son catch vide cache toute erreur." }
   - id: L1337
     title: "cadence suivant et lead tour : 57 s sur 16 projets (30 s pour un plan de 804 lots, 23 s pour le plan de cadence), 39 s de temps système ; viser moins de 5 s"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Cause mesurée le 31-12 : suivant.ts:187, 231 et 309 appellent leadTourEntries (38,5 s sur 54), dont audit de dérive 15,2 s et avis de revue 13,2 s que suivant ne lit pas ; option qui les saute ; reste prochainLot, 13,7 s." }
       - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : L1113 a « non tirable par le moteur » au milieu d'une note, que la règle de L1097 ne lit plus : il passe premier du tirage. Poser `drawable: false` sur L1113 au plan avant la mise en service ? Recommandation : oui." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto f5993a603851a1c295f495653172c7f5397a4248 (.cadence/revues/cadence-L1337.md), reporté sur main a02199911", commit: 7c1dfb878a0f05fbdc4c280a602572ef1fe5492c, time: "22:40", instant: "2027-01-01T21:40:35.093Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1338
     title: "remote-gate : porte.gate.overflow sans effet depuis 3.0.0, clé et page à retirer"
     status: dropped

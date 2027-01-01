@@ -9478,10 +9478,12 @@ lots:
     finished: 2027-01-01
   - id: L1387
     title: "cadence analyse : lire la sortie de ruff format 0.17 (« unformatted: » puis « --> fichier »), sinon la porte de tout projet Python est rouge sans fichier"
-    status: doing
+    status: done
     estimate: 1
     created: 2027-01-01
     started: 2027-01-01
+    review: { date: 2027-01-01, verdict: "conforme : revue auto d942f8932386a2ebd0a77ddf274413ecf1d2b8e7 (.cadence/revues/cadence-L1387.md), reporté sur main 815a0f88e", commit: 815a0f88e2820834c3f3edbd687933ab7ea8ff67, time: "14:05", instant: "2027-01-01T13:05:49.711Z" }
+    finished: 2027-01-01
   - id: L1388
     title: "Lot à part de l'arbitrage de L1265 (.cadence/revues/cadence-L1265.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

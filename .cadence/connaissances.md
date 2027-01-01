@@ -41,3 +41,4 @@
 - Ruff 0.17.6 avec `--stdin-filename` et `--check` ne produit pas les mêmes diagnostics qu’en lisant les fichiers sur disque. (L1387, 2027-01-01)
 - Le hook installé filtre lui-même l’étape `prepared` et appelle raf sans lui transmettre cette étape (`src/hook/hook.ts:41`). (L1385, 2027-01-01)
 - `copierDeps` lie en dur les dépendances au lancement, tandis que la préparation relit leur déclaration après la session. (L1377, 2027-01-01)
+- Sur GitHub, `bail` (L1375) arrête la suite aux premiers échecs : un run rouge ne liste pas tous les fichiers fautifs (873 sur 950 jamais joués le 01-01).

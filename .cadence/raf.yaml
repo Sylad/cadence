@@ -9511,9 +9511,12 @@ lots:
     finished: 2027-01-01
   - id: L1390
     title: "raf add --visible sans --public : dans un plan où les lots visibles ont un titre public, la commande le réclame tout de suite au lieu de laisser la porte de livraison rougir"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2027-01-01
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 77994e25efb24d8ba7baebc693126df8fe334afe (.cadence/revues/cadence-L1390.md), reporté sur main 95dc5493c", commit: 95dc5493c2e576f0c44256b252454f13093aaee3, time: "16:00", instant: "2027-01-01T15:00:37.011Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1391
     title: "Lot à part de l'arbitrage de L1389 (.cadence/revues/cadence-L1389.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

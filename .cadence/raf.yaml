@@ -9381,6 +9381,13 @@ lots:
     status: todo
     estimate: 0.3
     created: 2027-01-01
+  - id: L1380
+    title: "Inquisition, suite de L1363 : une demande rattachée à un lot « projet:lot » terminé reste dans les faits (D-97, D-160 à D-162 y manquent) ; le registre ne perd pas un contrôle réécrit par un second juge pendant le premier (preuves : revue de L1363, annexe Codex) ; les trois défauts « à suivre » de la même revue si leur reprise n'est pas déjà ouverte"
+    status: todo
+    estimate: 0.5
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "revue et preuves rejouables : ~/projects/developpeur/.cadence/revues/cadence-L1363.md ; registre.ts:76, faits.ts:219 ; après L1363" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

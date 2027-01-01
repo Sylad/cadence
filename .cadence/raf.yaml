@@ -9284,12 +9284,15 @@ lots:
     finished: 2026-12-31
   - id: L1368
     title: "Une version ne rejoue plus la suite chez GitHub après son tag : Node 22 joué sur main, en parallèle de Node 24"
-    status: todo
+    status: done
     estimate: 1
     apres: L1354
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "D-160, D-161. Mesure 31-12 : 24 min de suite sous Node 22 après le tag 3.5.0. Fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1368.md" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 3901ee9158fa8162afff983f006f142885ae2997 (.cadence/revues/cadence-L1368.md), reporté sur main aa5385519", commit: aa53855196179035c9cc62a788ccb7c44fe2019e, time: "10:23", instant: "2027-01-01T09:23:32.513Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1369
     title: "Lot à part de l'arbitrage de L1366 (.cadence/revues/cadence-L1366.md) : reprendre les 5 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

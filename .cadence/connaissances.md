@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le test du voisin 4 sort en code 0 dès que le hook refuse, sans vérifier le message de refus ni son remède. (L1280, 2026-12-31)
 - Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)
 - `productionHead` exige un amont de production suivi. Une copie en HEAD détachée ne bénéficie pas de l’acceptation du plan seul. (L1201, 2026-12-31)
 - une ouverture classée « meme » ne laisse aucune trace au rapport des sondes : `noterOuverture` sort avant d'enregistrer l'adresse (scripts/sondes-interaction.mjs:237 et 241). (L1229, 2026-12-31)
@@ -41,3 +40,4 @@
 - `copierDeps` lie en dur les dépendances au lancement, tandis que la préparation relit leur déclaration après la session. (L1377, 2027-01-01)
 - Sur GitHub, `bail` (L1375) arrête la suite aux premiers échecs : un run rouge ne liste pas tous les fichiers fautifs (873 sur 950 jamais joués le 01-01).
 - Le hook de lecture recompte les lignes du fichier à chaque invocation, même après un Read réussi. (L1389, 2027-01-01)
+- `raf check` reçoit les lots sans le chemin du plan sélectionné, contrairement aux commandes d’écriture qui disposent de `--file` et `RAF_FILE`. (L1390, 2027-01-01)

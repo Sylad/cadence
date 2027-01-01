@@ -23,6 +23,11 @@ async function releves(p: Page, ms: number) {
     const i = setInterval(() => { vus.add(e.textContent!.replace(/[\s\u00a0\u202f]+/g, ' ')); if (performance.now() - t0 > duree) { clearInterval(i); ok([...vus]); } }, 100);
   }), z('etat'), ms);
 }
+/** Les secondes passent : le texte de [etat] change avant la prochaine `vie` (5 s), sans vue poussée ni minute franchie. */
+async function secondePassee(p: Page) {
+  const avant = await p.lire((q: string) => document.querySelector(q)!.textContent!, z('etat'));
+  await p.attendre('une seconde de plus dans [etat]', 4000, (q: string, t: string) => document.querySelector(q)!.textContent !== t, z('etat'), avant);
+}
 /** Sans secondes, l'heure avance encore à la minute. */
 async function avanceALaMinute(p: Page) {
   await p.pousser(mouvante(PRESQUE_43));
@@ -46,7 +51,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critères 14, 15 et
       const p = await ouvrir(mouvante(), 1920, 900);
       await zones(p, lot);
       expect(await animations(p), 'l’eau, les arêtes et le barrage bougent').toBeGreaterThan(0);
-      expect((await releves(p, 2200)).length, 'les secondes passent').toBeGreaterThan(1);
+      await secondePassee(p);
 
       // le bouton
       expect(await p.lire((q: string) => document.querySelector(q)!.getAttribute('aria-pressed'), z('mouvement'))).toBe('false');

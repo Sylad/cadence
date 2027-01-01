@@ -82,6 +82,18 @@ describe('les notes des copies tenues, sans processus vivant (L1389)', () => {
   });
 });
 
+// Joué partout, sans /proc : un fichier dont tous les tests sont sautés compte « non joué » (L1003, R7).
+it('aucun processus passé par le lien, aucune note : aucune copie tenue, et un fichier qui n\'est pas une note reste en place', () => {
+  const r = racine();
+  basculer(r, A, B);
+  expect(notes(r)).toEqual([]);
+  expect(copiesTenues(r.root).size).toBe(0);
+  mkdirSync(join(r.root, 'tenues'));
+  writeFileSync(join(r.root, 'tenues', 'lisez-moi.txt'), A);
+  expect(copiesTenues(r.root).size).toBe(0);
+  expect(notes(r)).toEqual(['lisez-moi.txt']);
+});
+
 describe.skipIf(!existsSync('/proc/self/stat'))('la copie de cadence qu\'un processus vivant a chargée (L1389)', () => {
   it.each([
     ['cadence', ['run', 'Lot L1389 : Lire le lot au plan', '--lot', 'L1389']],

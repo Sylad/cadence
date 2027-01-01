@@ -167,8 +167,8 @@
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1557"
+        "fait": false,
+        "raison": "Sans objet : plus aucune décision du lead ne manque. La seule question posée (R7, fichier de L1389) est tranchée par le rouge rendu par la porte : corrigé dans ce lot."
       }
     },
     {
@@ -924,7 +924,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:36"
+        "preuve": "test/salle-acceptation-direct.test.ts:41"
       }
     },
     {
@@ -1656,7 +1656,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:45"
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
       }
     },
     {
@@ -1668,7 +1668,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:45"
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
       }
     },
     {
@@ -1680,7 +1680,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:45"
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
       }
     },
     {
@@ -1692,7 +1692,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:83"
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
       }
     },
     {
@@ -1704,7 +1704,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:83"
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
       }
     },
     {
@@ -1800,7 +1800,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:107"
+        "preuve": "test/salle-acceptation-direct.test.ts:112"
       }
     },
     {
@@ -1812,7 +1812,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-acceptation-direct.test.ts:107"
+        "preuve": "test/salle-acceptation-direct.test.ts:112"
       }
     },
     {

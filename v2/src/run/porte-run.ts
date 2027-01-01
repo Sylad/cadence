@@ -10,7 +10,7 @@ import { PORTE_MS } from '../socle.js';
 import { lireRef } from '../../../scripts/qualite.mjs'; // le départ d'une relecture (L1294)
 import { estLigneTestsDeLot, lignesTestsDeLot } from '../../../scripts/tests-de-lot.mjs';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
-import { rougeSansOutil, type AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
+import { rendrePorte, type AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 
 /** Ce que le gel du formatage lit du run : sa cible, son id, son lot (le commit de gel les cite). */
 interface EtatGel { cible: string; id: string; lot?: string }
@@ -75,16 +75,16 @@ export function jouerPorte<E extends EtatPorte>(cmds: string[], e: E, out: (l: s
   // L1070/t1 : la base de formatage gelée au premier passage est commitée AVANT la porte, qui juge alors un arbre égal au commit intégré
   for (const l of commiterLeGel({ worktree: e.worktree, cible: e.cible, cmds, lot: e.lot, id: e.id })) out(l);
   const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now(); repliJoue(cwd); // la marque d'une porte coupée
-  const { p: { ok, sortie, signal, code }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS, { sauver }); // L1214 : délai sauvé ; verts seuls, une commande rouge compte verte ; signal : L932
-  if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté
+  const { p, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS, { sauver }); // L1214 : délai sauvé ; verts seuls, une commande rouge compte verte ; signal : L932
+  const { ok, sortie } = p; if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté
   // Une porte verte n'est pas muette — dit une fois par changement (comme porte_changee), gardé pour le détail de l'état integre.
   if (ok) {
     for (const l of dites) if (!e.analyse_dite?.includes(l)) out(l);
     e.analyse_dite = dites.length ? dites : undefined;
   }
   e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide && !repliJoue(cwd), ok, duree_s: Math.round((Date.now() - t0) / 100) / 10, fin: new Date().toISOString() }]; // L1149 (revue) : repliée sur la suite complète, pas comptée ciblée
-  const absent = ok ? null : rougeSansOutil(e, code, out), raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, absent ? [...excuses, 'un outil de la porte est introuvable (code 127)'] : excuses);
+  const jugee = rendrePorte(e, p, excuses, out), raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, jugee.excuses); // L1377 : rouge faute d'outil
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);
-  return absent ? { ok, sortie: `${absent}\n${sortie}`, signal: 127 } : { ok, sortie, signal };
+  return jugee.rendu;
 }

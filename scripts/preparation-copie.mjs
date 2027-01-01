@@ -62,8 +62,9 @@ function conclure({ qui, racine, commande, out }, r, ms) {
   return { commande, cause };
 }
 
-/** Prépare la copie `racine` en jouant `commande` par `jouer(commande)` (`{ code, output }`) : verify --gate, dont Ctrl-C arrête la commande. */
+/** Prépare la copie `racine` en jouant `commande` (absente : rien) par `jouer(commande)` (`{ code, output }`) : verify --gate, dont Ctrl-C arrête la commande. */
 export async function preparerCopie(o, jouer) {
+  if (!o.commande) return undefined;
   const finir = mettreDeCote(o.racine, o.principal), debut = Date.now();
   let r = { code: 1, output: '' };
   try { r = await jouer(o.commande); } finally { finir(r.code === 0); }
@@ -83,9 +84,10 @@ function jouerDansLeRun(commande, cwd, delaiMs) {
 
 /**
  * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois par commande (notée dans `e.preparation`, gardée d'une porte
- * à l'autre et par --reponse). Sans la clé, rien. En échec, la ligne le dit et la porte joue avec les dépendances d'avant.
+ * à l'autre et par --reponse). Sans la clé, rien ; ni quand la porte ne jouera pas (`refus` du registre, aucune commande `cmds`). En échec, la ligne le dit et la porte joue avec les dépendances d'avant.
  */
-export function preparerRun(e, out, delaiMs = DELAI_MS) {
+export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
+  if (refus || !cmds.length) return;
   const brut = cadenceYaml(e.worktree)?.porte?.gate?.install, commande = typeof brut === 'string' ? brut.trim() : '';
   if (!commande) { delete e.preparation; return; }
   if (e.preparation?.commande === commande) return;
@@ -100,14 +102,14 @@ export const ligneSansOutil = (preparation, codes) => (preparation && sansOutil(
   ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi : elle n'installe pas ce que la porte appelle`}` : null);
 
 /**
- * La porte rouge d'un run (`code` : celui de sa commande rouge) faute d'outil : la sortie rendue au lead, sans passe de correction ; null sinon. La
- * préparation est oubliée : la reprise la rejoue.
+ * Ce que la porte d'un run rend (`p` : ok, sortie, signal, et `code`, celui de sa commande rouge) et pourquoi son verdict ne se note pas (`excuses`). Rouge
+ * faute d'outil : la cause en tête de la sortie, et `signal` à 127, le chemin sans correction de L932. La préparation est oubliée : la reprise la rejoue.
  */
-export function rougeSansOutil(e, code, out) {
-  const l = ligneSansOutil(e.preparation, [code]);
-  if (!l) return null;
+export function rendrePorte(e, { code, ...p }, excuses, out) {
+  const l = p.ok ? null : ligneSansOutil(e.preparation, [code]);
+  if (!l) return { rendu: p, excuses };
   delete e.preparation;
   const dit = `porte du run : ${l} — aucune passe de correction (L1377) ; une fois l'environnement réparé : cadence run --reponse ${e.id} "environnement préparé"`;
   out(dit);
-  return dit;
+  return { rendu: { ok: false, sortie: `${dit}\n${p.sortie}`, signal: INTROUVABLE }, excuses: [...excuses, `un outil de la porte est introuvable (code ${INTROUVABLE})`] };
 }

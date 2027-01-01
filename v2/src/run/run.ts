@@ -367,7 +367,7 @@ function suite(e: Etat, o: Opts): Etat {
       const cmds = commandesDuRun(e, o.out, avance); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (juges.arretDuRun(cmds.length, e, o.sansPorte)) return arretSansCommande();
       sauver(noterEtape(e, 'porte')); const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
-      if (!r && cmds.length) preparerRun(e, o.out); const { vieux, rouge } = environnementDuRun(e, o.out, r, undefined, cmds); // sans r : outils de la porte (L1135), npm ci (échec rendu ; L963 verrou refusé : rouge) ; L1377 : porte.gate.install d'abord, une fois
+      preparerRun(e, o.out, { refus: r, cmds }); const { vieux, rouge } = environnementDuRun(e, o.out, r, undefined, cmds); // sans r : outils de la porte (L1135), npm ci (échec rendu ; L963 verrou refusé : rouge) ; L1377 : porte.gate.install d'abord, une fois
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
       const g = rouge ? null : regenererRun(e, o.out), rouges2 = juges.rougeAvecConfig(e, rouge, g); // avant la porte, qui juge le commit intégré, données générées comprises ; L1073 : config jugée après
       const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(avance.aJouer(cmds, commandesDuRun, e, o.out), e, o.out, sauver); // L1149 (revue) : relues après un commit de régénération

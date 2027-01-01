@@ -266,7 +266,11 @@ describe('L403 — repli sur la porte locale (R4, R5)', () => {
     rmSync(`${p.mark}.fail`);
     const second = await gate(p, nextSha(p));
     expect(second.lines[0]).toContain('cache rempli par gate.install');
-    expect(readFileSync(`${p.mark}.tries`, 'utf8').trim().split('\n')).toHaveLength(2);
+    // L1377 : la porte locale du repli la joue aussi, dans sa copie jetable (hors du dossier de l'hôte) ; sur l'hôte, un essai par appel, comme avant
+    const essais = readFileSync(`${p.mark}.tries`, 'utf8').trim().split('\n'), enLocal = essais.filter((d) => d.includes('cadence-verify-'));
+    expect(enLocal).toHaveLength(1);
+    expect(essais.length - enLocal.length).toBe(2);
+    expect(first.text).toContain('environnement non préparé : porte.gate.install');
   });
 });
 

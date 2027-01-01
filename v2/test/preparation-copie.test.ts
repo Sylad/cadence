@@ -122,7 +122,7 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
 
   it('la commande part sans dépendances, comme sur l\'hôte ; celles qu\'elle ne refait pas reviennent', () => {
     const c = copie('test ! -e node_modules && test ! -e .venv && mkdir node_modules && echo neuf > node_modules/neuf');
-    preparerRun(c.e, c.out);
+    preparerRun(c.e, c.out, { cmds: ['true'] });
     expect(c.l.join()).toContain('environnement préparé');
     expect(readFileSync(join(c.wt, 'node_modules', 'neuf'), 'utf8')).toBe('neuf\n');
     expect(existsSync(join(c.wt, 'node_modules', 'dep'))).toBe(false);
@@ -133,7 +133,7 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
   it('en échec, l\'installation partielle est retirée et les dépendances d\'avant reviennent ; une préparation tuée est reprise de même', () => {
     const c = copie('mkdir node_modules .venv; exit 3');
     mkdirSync(join(c.wt, 'front', 'node_modules.avant-install', 'dep'), { recursive: true });
-    preparerRun(c.e, c.out);
+    preparerRun(c.e, c.out, { cmds: ['true'] });
     expect(existsSync(join(c.wt, 'node_modules', 'dep', 'index.js'))).toBe(true);
     expect(readFileSync(join(c.wt, '.venv', 'pyvenv.cfg'), 'utf8')).toBe('avant');
     expect(statSync(join(c.wt, 'front', 'node_modules', 'dep')).isDirectory()).toBe(true);
@@ -141,7 +141,7 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
 
   it('délai dépassé : dit, et plus rien n\'installe après', async () => {
     const c = copie('(sleep 2; touch trop-tard) & wait');
-    preparerRun(c.e, c.out, 300);
+    preparerRun(c.e, c.out, { cmds: ['true'], delaiMs: 300 });
     expect(c.l.join()).toMatch(/environnement non préparé : .*\(code 124, \d+,\d s\) : délai dépassé/);
     await new Promise((r) => { setTimeout(r, 2500); });
     expect(existsSync(join(c.wt, 'trop-tard'))).toBe(false);
@@ -150,7 +150,7 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
   it('un vrai npm ci refusé : la cause est celle de npm, pas le chemin de son journal', () => {
     const c = copie('npm ci');
     writeFileSync(join(c.wt, 'package.json'), '{"name":"x","version":"1.0.0"}');
-    preparerRun(c.e, c.out);
+    preparerRun(c.e, c.out, { cmds: ['true'] });
     expect(c.l.join()).toContain('npm error code EUSAGE');
     expect(c.l.join()).not.toContain('A complete log');
   });

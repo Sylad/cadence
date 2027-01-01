@@ -486,8 +486,7 @@ async function playLocal(ctx: GateCtx, o: {
     // Sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
     const lancer = (cmd: string): Promise<Ran & { plafond?: true }> => sh(cmd, dir, { timeoutMs, group, env, mem });
-    const commande = config.gate?.install;
-    const preparation = commande ? await preparerCopie({ qui: `verify --gate ${short}`, racine: dir, principal: repo, commande, out }, lancer) : undefined;
+    const preparation = await preparerCopie({ qui: `verify --gate ${short}`, racine: dir, principal: repo, commande: config.gate?.install, out }, lancer);
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
     const jouer = chronometrer(lancer, timeoutMs, ctx.chrono);
@@ -562,6 +561,20 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
   for (const n of unstable) out(`    - ${n}`);
 }
 
+/** Le code de chaque commande d'une étape : un par partie, ou le seul. */
+const codesDe = (r: Awaited<ReturnType<typeof runGate>>): number[] => (r.parts ?? [r]).map((p) => p.code);
+
+/** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` : ceux de toutes ses commandes. */
+function verdictDesEtapes(red: number, total: number, codes: number[], o: { short: string; relire: GateCtx['relire']; preparation?: Preparation }): { code: number; summary: string } {
+  const { short, relire, preparation } = o;
+  const absent = ligneSansOutil(preparation, codes);
+  if (absent) return { code: 2, summary: `verify --gate ${short} : ${absent} — aucun verdict noté, la rejouer une fois l'environnement réparé : cadence verify --gate --sha ${short}` };
+  if (red > 0) return { code: 1, summary: `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${total})` };
+  const perdue = relire?.() ?? null; // L1354 : lue avant de dire « vert », qu'une preuve perdue rendrait faux
+  return perdue === null ? { code: 0, summary: `verify --gate ${short} : vert` }
+    : { code: 2, summary: `verify --gate ${short} : verdict non probant, rien n'est noté — la preuve de la suite a changé pendant la porte : ${perdue} ; relancer : cadence verify --gate --sha ${short}` };
+}
+
 async function runSteps(
   steps: Step[], run: (cmd: string) => Promise<Jouee>, out: (line: string) => void, config: PorteConfig,
   { short, detail, horloge, relire, preparation }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire']; preparation?: Preparation },
@@ -574,7 +587,7 @@ async function runSteps(
     // Revue L1127 : l'alerte d'horloge part avant CHAQUE commande (partie de la porte, rejeu), pas seulement en tête d'étape : `runGate` joue toutes les parties
     const { exec, atteint, temps } = suiviCommandes((cmd) => (horloge.avant(out), run(cmd)));
     const r = await runGate(exec, step.gate);
-    codes.push(...(r.parts ?? [r]).map((p) => p.code));
+    codes.push(...codesDe(r));
     const delai = lignesDelai(short, step, temps); // avant les rejeux, qui ont chacun leur délai ; gardées si l'étape est verte
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);
@@ -615,10 +628,5 @@ async function runSteps(
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   for (const l of delais) out(l);
-  const absent = ligneSansOutil(preparation, codes);
-  if (absent) return { code: 2, summary: `verify --gate ${short} : ${absent} — aucun verdict noté, la rejouer une fois l'environnement réparé : cadence verify --gate --sha ${short}` };
-  if (red > 0) return { code: 1, summary: `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
-  const perdue = relire?.() ?? null; // L1354 : lue avant de dire « vert », qu'une preuve perdue rendrait faux
-  return perdue === null ? { code: 0, summary: `verify --gate ${short} : vert` }
-    : { code: 2, summary: `verify --gate ${short} : verdict non probant, rien n'est noté — la preuve de la suite a changé pendant la porte : ${perdue} ; relancer : cadence verify --gate --sha ${short}` };
+  return verdictDesEtapes(red, steps.length, codes, { short, relire, preparation });
 }

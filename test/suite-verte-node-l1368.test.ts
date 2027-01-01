@@ -250,7 +250,8 @@ describe('L1368 — les workflows portent les noms que le script lit', () => {
       git('checkout', '-q', '-f', '--detach', 'v3.5.0');
       if (!existsSync(join(clone, 'node_modules'))) symlinkSync(join(RACINE, 'node_modules'), join(clone, 'node_modules'));
       const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('GIT_')));
-      const r = spawnSync('bash', ['-e', '-c', pas.run!], { cwd: clone, encoding: 'utf8', env: { ...env, NO_COLOR: '1' } });
+      const r = spawnSync('bash', ['-e', '-c', pas.run!], { cwd: clone, encoding: 'utf8', env: { ...env, NO_COLOR: '1' }, maxBuffer: 64 * 1024 * 1024 }); // l'échec de v3.5.0 cite tout le CHANGELOG, deux fois sous GitHub Actions
+      if (r.error) throw r.error;
       return { code: r.status, texte: r.stdout + r.stderr };
     };
     sur(VERSION);

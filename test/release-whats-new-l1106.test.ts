@@ -470,6 +470,7 @@ describe('revue L1106 — le CHANGELOG assemblé lit les liens des fragments dep
   });
 
   it('le CHANGELOG du dépôt n’a plus de lien `](../docs/` (la 3.1.0 en portait un, cassé depuis la racine)', () => {
-    expect(readFileSync(join(racine, 'CHANGELOG.md'), 'utf8')).not.toContain('](../docs/');
+    // Les lignes fautives seules : le fichier entier (917 Ko), cité deux fois sous GitHub Actions, dépassait le tampon de 1 Mo du test de L1368.
+    expect(readFileSync(join(racine, 'CHANGELOG.md'), 'utf8').split('\n').filter((l) => l.includes('](../docs/'))).toEqual([]);
   });
 });

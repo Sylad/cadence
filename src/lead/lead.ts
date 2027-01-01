@@ -14,7 +14,7 @@ import { dueOf, tourDueLines, type DueRow } from './tour-dus.js';
 import { decisionPending, priorityRank, readPriority } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
 import { readNext, sharedStateDir, stateDir } from '../session/state.js';
-import { freeLine, readyFree, type FreeLot } from '../plan/ready-free.js';
+import { freeLine, readyFree, type DepotPlein, type FreeLot } from '../plan/ready-free.js';
 import { cadenceHome } from '../registre/registry.js';
 import { startedElsewhere, withStarted } from '../plan/started-elsewhere.js';
 import { staleNotes, staleText } from '../plan/stale-notes.js';
@@ -563,8 +563,8 @@ function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[
 }
 
 /** La ligne « tirables, ressources libres » du tour, ou null quand aucun lot tirable n'est libre. */
-function tourFreeLine(rows: TourRow[]): string | null {
-  return freeLine(rows.filter((r) => r.free).map((r) => ({ project: r.project, free: r.free! })), TITLE_MAX);
+function tourFreeLine(rows: TourRow[], pleins: ReadonlyMap<string, DepotPlein>): string | null {
+  return freeLine(rows.filter((r) => r.free).map((r) => ({ project: r.project, free: r.free!, plein: pleins.get(r.project) })), TITLE_MAX);
 }
 
 /**
@@ -577,9 +577,9 @@ function tourHeadLines(rows: TourRow[]): string[] {
     `⚠ ${r.project} · ${h.id} en tête des tirables, attend depuis ${h.days} j (${h.why}) : ${truncate(h.title, TITLE_MAX)}`));
 }
 
-/** La ligne « tirables, ressources libres » (quand un lot tirable est libre), les ⚠ des récurrents échus puis ceux des lots en tête qui attendent : lead tour et lead release. */
-export function tourFreeLines(rows: TourRow[]): string[] {
-  const free = tourFreeLine(rows);
+/** La ligne « tirables, ressources libres » (quand un lot tirable est libre), les ⚠ des récurrents échus puis ceux des lots en tête qui attendent : lead tour et lead release. `pleins` : les dépôts aux runs au plafond (`depotsPleins`, L1226). */
+export function tourFreeLines(rows: TourRow[], pleins: ReadonlyMap<string, DepotPlein>): string[] {
+  const free = tourFreeLine(rows, pleins);
   return [...(free ? [free] : []), ...tourDueLines(rows), ...tourHeadLines(rows)];
 }
 

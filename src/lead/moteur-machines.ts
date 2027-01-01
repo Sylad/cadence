@@ -189,7 +189,8 @@ export function lireRuns(stdout: string): RunVu[] {
  * (`projets` : racine git → nom), et ceux qui y attendent la remise à zéro du quota (L1250 : `quota`, leur heure ; un run passé en cours
  * entre les deux lectures n'est compté qu'une fois). Sinon la commande, jouée dans `cwd` ; en échec ou illisible : l'erreur, jamais une machine vide devinée.
  */
-export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
+export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string>; delaiMs?: number }): EtatMachine {
+  const delaiMs = o.delaiMs ?? DELAI_ETAT_MS;
   if (m.etat.trim() === 'registre') {
     const duRegistre = (r: { id: string; repo: string; lot?: string; lots?: string[]; depot?: string }): RunVu => {
       // L1139 : un run lancé d'un worktree est du dépôt principal ; pris au nom du dossier, son lot passait pour fini et partait en revue (2 REVUE-ÉCHEC, 11-12)
@@ -200,8 +201,8 @@ export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.Proc
     const { sessions, attentes } = runsInscrits(o.home);
     return { runs: [...sessions.map(duRegistre), ...attentes.map((q) => ({ ...duRegistre(q), quota: q.reprise }))] };
   }
-  const r = jouerGroupe(m.etat, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
-  if (r.error || r.signal) return { erreur: `état sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal})` };
+  const r = jouerGroupe(m.etat, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs });
+  if (r.error || r.signal) return { erreur: `état sans réponse en ${delaiMs / 1000} s (${r.error?.message ?? r.signal})` };
   if (r.status !== 0) return { erreur: `état en échec (code ${r.status})${derniere(r.stderr) ? ` : ${derniere(r.stderr)}` : ''}` };
   try {
     return { runs: lireRuns(r.stdout) };

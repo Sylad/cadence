@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { run } from '../src/cli.js';
+import { processStart } from '../src/proc.js';
 import { Plan } from '../src/plan/plan.js';
 import { cadenceHome } from '../src/registre/registry.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
@@ -219,5 +220,84 @@ describe('L252 — une ressource se partage à tous les niveaux du dossier qui l
     const nested = layout('grp/alpha', 'depth: 2\n');
     const rowsNested = JSON.parse((await tour(nested.at['P/x'], '--json')).out) as { free?: { id: string }[] }[];
     expect(rowsNested[0]!.free?.map((f) => f.id)).toEqual(['L1', 'L2', 'L3']);
+  });
+});
+
+// L1226 : la ligne proposait les lots d'un dépôt que `cadence suivant` saute, ses runs au plafond (`moteur.parDepot`, 2 sans la clé). Les runs ont
+// la forme qu'écrit v2/src/run/run.ts (`writeRun`, partagé avec la bande et le registre).
+describe('L1226 — un dépôt plein de runs n\'offre aucun lot à la ligne « tirables »', () => {
+  const release = async (dir: string) => {
+    const out: string[] = [];
+    await run(['lead', 'release', 'nuit'], { cwd: dir, env: { RAF_TODAY: '2026-10-23' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-23T09:00:00') });
+    return out.join('\n');
+  };
+  const ligne = (out: string) => out.split('\n').find((l) => l.startsWith(FREE));
+  const PROJETS = { beta: [{ title: 'Beta libre' }], proj: [{ title: 'Un' }, { title: 'Deux' }, { title: 'Trois' }, { title: 'Quatre' }] };
+  const PLEIN = 'proj : dépôt plein, 2 lots attendent (cadence run r1 (L1) vivant, cadence run r2 (L2) vivant (2 runs au plus par dépôt))';
+
+  for (const [nom, lire] of [['lead tour', async (p: string) => (await tour(p)).out], ['lead release', release]] as const) {
+    it(`R1 — ${nom} : deux runs vivants, les lots du dépôt sont écartés et le dépôt est dit plein ; un seul, ils restent`, async () => {
+      const { parent } = parentWith(PROJETS);
+      writeRun(cadenceHome(), parent, 'r1', { lot: 'L1' });
+      expect(ligne(await lire(parent))).toBe(`${FREE}beta:L1 Beta libre · proj:L2 Deux · proj:L3 Trois · proj:L4 Quatre`);
+      writeRun(cadenceHome(), parent, 'r2', { lot: 'L2' });
+      expect(ligne(await lire(parent))).toBe(`${FREE}beta:L1 Beta libre · ${PLEIN}`);
+    });
+
+    it(`R2 — ${nom} : le plafond est celui de moteur.parDepot, et un run d'une autre machine compte`, async () => {
+      const moteur = (n: number) => `moteur:\n  parDepot: ${n}\n  machines:\n    - id: dark\n      lancer: 'true'\n      etat: 'cat etat-dark.json'\n`;
+      const { parent } = parentWith(PROJETS, moteur(3));
+      writeRun(cadenceHome(), parent, 'r1', { lot: 'L1' });
+      writeFileSync(join(parent, 'etat-dark.json'), JSON.stringify([{ id: '20261023-0849-ab12', projet: 'proj', lot: 'L2' }]));
+      expect(ligne(await lire(parent))).not.toContain('dépôt plein');
+      writeFileSync(join(parent, 'cadence.yaml'), moteur(2));
+      const l = ligne(await lire(parent))!;
+      expect(l).toContain('beta:L1 Beta libre · proj : dépôt plein, ');
+      expect(l).toContain('sur dark');
+      expect(l).not.toMatch(/proj:L\d/);
+    });
+  }
+
+  it('R5 — lead release : une machine qui ne répond pas est dite illisible en 5 s, et les créneaux sont dits avant de la lire', async () => {
+    const { parent } = parentWith(PROJETS, "moteur:\n  machines:\n    - id: dark\n      lancer: 'true'\n      etat: 'sleep 60'\n");
+    const quand: [number, string][] = [];
+    await run(['lead', 'release', 'nuit'], { cwd: parent, env: { RAF_TODAY: '2026-10-23' }, out: (l) => quand.push([Date.now(), l]), err: () => {}, now: () => new Date('2026-10-23T09:00:00') });
+    const a = (debut: string) => quand.find(([, l]) => l.startsWith(debut));
+    expect(a('⚠ machine dark')?.[1]).toBe('⚠ machine dark : état sans réponse en 5 s (spawnSync sh ETIMEDOUT) : ses runs ne sont comptés que d\'après son dernier relevé');
+    expect(a(FREE)?.[1]).toContain('proj:L1 Un');
+    expect(a('⚠ machine dark')![0] - a('vagues en cours')![0]).toBeGreaterThan(4000);
+  }, 60_000);
+
+  it('R7 — lead tour dit aussi la machine illisible, et rien quand elle répond', async () => {
+    const moteur = (etat: string) => `moteur:\n  machines:\n    - { id: dark, lancer: 'true', etat: '${etat}' }\n`;
+    const { parent } = parentWith(PROJETS, moteur('exit 3'));
+    expect((await tour(parent)).out).toContain('⚠ machine dark : état en échec (code 3) : ses runs ne sont comptés que d\'après son dernier relevé');
+    writeFileSync(join(parent, 'cadence.yaml'), moteur('echo []'));
+    expect((await tour(parent)).out).not.toContain('⚠ machine dark');
+  });
+
+  it('R6 — lead release ne lit aucune machine quand aucun lot n\'est libre', async () => {
+    const { parent } = parentWith({ proj: [{ title: 'Un', doing: true }] }, "moteur:\n  machines:\n    - id: dark\n      lancer: 'true'\n      etat: 'touch lue; echo []'\n");
+    await release(parent);
+    expect(existsSync(join(parent, 'lue'))).toBe(false);
+  });
+
+  it('R3 — une porte qui tient le dépôt ne cache pas ses deux runs', async () => {
+    const { parent, dirs } = parentWith(PROJETS);
+    const tenu = join(dirs.proj!, '.git', 'cadence', 'tenu');
+    mkdirSync(tenu, { recursive: true });
+    writeFileSync(join(tenu, `porte-${process.pid}.json`), JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined, kind: 'porte', label: 'cadence verify --gate abc1234', branch: 'main', since: '2026-10-23T08:30:00.000Z' }));
+    writeRun(cadenceHome(), parent, 'r1', { lot: 'L1' });
+    writeRun(cadenceHome(), parent, 'r2', { lot: 'L2' });
+    expect(ligne((await tour(parent)).out)).toBe(`${FREE}beta:L1 Beta libre · ${PLEIN}`);
+  });
+
+  it('R4 — les créneaux pleins n\'effacent pas la marque, et --json garde `free` tel quel', async () => {
+    const { parent } = parentWith(PROJETS);
+    writeRun(cadenceHome(), parent, 'r1', { lot: 'L1' });
+    writeRun(cadenceHome(), parent, 'r2', { lot: 'L2' });
+    writeRun(cadenceHome(), parent, 'r3', { lot: 'L1', repo: join(parent, 'beta') });
+    expect(ligne((await tour(parent)).out)).toBe(`${FREE}${PLEIN}`);
+    expect(JSON.parse((await tour(parent, '--json')).out).find((r: { project: string }) => r.project === 'proj').free).toHaveLength(2);
   });
 });

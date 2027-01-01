@@ -25,7 +25,7 @@ import { linkCommits } from '../plan/link.js';
 import { planCommits, workByLot } from '../plan/audit.js';
 import { enRevueIntegre, inReview, nonRevus } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
-import { filtreDistant, runsDistants } from './runs-distants.js';
+import { filtreDistant, runsDistants, type RunsDistants } from './runs-distants.js';
 import { lignesHorsMoteur, lotsHorsMoteur, type LotHorsMoteur } from './hors-moteur.js';
 import { affiniteDepuis, parDepotDepuis, reserveDepuis } from './moteur-config.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
@@ -174,8 +174,9 @@ function workByLotId(plan: Plan, root: string, ids: string[]): Map<string, unkno
  * sinon le premier lot de la ligne « tirables, ressources libres » que le réglage de tirage du projet n'écarte pas.
  * `entries` : le tour déjà calculé (lead tour l'a), sinon il est lu ici. Avec la clé `lancement:`, le lot trouvé porte
  * la machine retenue par les sondes ; aucune machine sous ses seuils, ou sondes illisibles : rien, « attendre ».
+ * `distants` : les runs des autres machines déjà lus (lead tour, L1226), pour ne pas interroger les machines deux fois.
  */
-export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
+export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[]; distants?: RunsDistants | null }): Suivant {
   const lu = avecDistants(parent, today, o);
   const s = lu.next ? { ...lu, next: avecReserve(lu.next, reserveDepuis(parent)) } : lu;
   // La disponibilité des machines décide le lancement, après le plafond (garde-fou) ; les sondes ne sont lues que s'il y a un lot à lancer
@@ -200,10 +201,10 @@ function avecReserve<N extends NextLot>(n: N, reserve: ReturnType<typeof reserve
  * de son dépôt comme un run du registre (L1096) et son lot n'est pas tiré, un lot vu fini ailleurs attend d'être récupéré, et une machine
  * illisible empêche de proposer un lot à reprendre. Sans la clé : le tirage seul, au plafond par défaut.
  */
-function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'>): Suivant {
+function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'> & { distants?: RunsDistants | null }): Suivant {
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth, 'tirage');
   const parDepot = parDepotDepuis(parent);
-  const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
+  const d = o.distants !== undefined ? o.distants : runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
   if (!d) return prochainLot(parent, today, { ...o, entries, parDepot });
   const f = filtreDistant(d);
   const s = prochainLot(parent, today, { ...o, entries, parDepot, ailleurs: d.ailleurs, ecarte: f.ecarte });

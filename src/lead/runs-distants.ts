@@ -14,7 +14,7 @@ import { garderRunsVus, lireRunsVus, type RunVuGarde } from './finis-vus.js';
 import { ajouterRun, type Ailleurs, type RunDuDepot } from './suivant-runs.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
-interface RunsDistants {
+export interface RunsDistants {
   /**
    * projet → les runs qui tournent dans son dépôt ailleurs (« run L12 en cours sur dark ») : ils comptent au plafond par dépôt (L1096), avec ceux
    * d'un relevé gardé encore en cours (machine illisible depuis : second avis de la revue L1096).
@@ -50,9 +50,9 @@ const vide = (): RunsDistants => ({ ailleurs: new Map(), finis: new Map(), incer
 /**
  * Les runs distants vus depuis `parent` ; null sans clé `moteur:`. Une machine `etat: registre` est sautée : ses runs sont ceux du registre
  * local, que `cadence suivant` lit déjà (fichiers disjoints, L892). Une commande d'état en échec ou illisible n'est jamais lue comme une
- * machine vide, ni une clé `moteur:` mal formée comme une absence : la cause va dans `illisibles`.
+ * machine vide, ni une clé `moteur:` mal formée comme une absence : la cause va dans `illisibles`. `delaiMs` : l'attente d'une machine (30 s sans lui).
  */
-export function runsDistants(parent: string, entries: TourEntry[], o: { env: NodeJS.ProcessEnv; now: Date; home: string }): RunsDistants | null {
+export function runsDistants(parent: string, entries: TourEntry[], o: { env: NodeJS.ProcessEnv; now: Date; home: string; delaiMs?: number }): RunsDistants | null {
   let cfg: ConfigMoteur | null;
   try {
     cfg = trouverMoteur(parent);
@@ -64,7 +64,7 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
   const projets = projetsParRacine(entries);
   const { file } = cfg;
   const vues = cfg.machines.filter((x) => x.etat.trim() !== 'registre')
-    .map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets })]);
+    .map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets, ...(o.delaiMs ? { delaiMs: o.delaiMs } : {}) })]);
   // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : un lot lancé pendant qu'une machine répondait y est déjà écrit
   const etat = lireEtat(o.home);
   // revue L1107 : les relevés gardés se relisent APRÈS les machines — un tirage simultané, commencé plus tard, a pu y écrire ce qu'il a vu

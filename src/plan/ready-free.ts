@@ -146,12 +146,22 @@ export function readyFree(dirs: string[], home: string, today?: Day): Map<string
 /** Lots listés par projet dans la ligne ; au-delà, « projet +K » (le --json donne tout). */
 const FREE_SHOWN = 3;
 
+/** L1226 : un dépôt dont les runs atteignent le plafond : lesquels, et combien de ses lots libres attendent une place. */
+export interface DepotPlein {
+  raison: string;
+  attendent: number;
+}
+
+/** « projet : dépôt plein, 2 lots attendent (cadence run r1 (L1) vivant, …) » ; rien quand aucun lot n'attend. */
+const pleinItem = (project: string, p: DepotPlein): string[] =>
+  p.attendent ? [`${project} : dépôt plein, ${p.attendent} ${p.attendent === 1 ? 'lot attend' : 'lots attendent'} (${p.raison})`] : [];
+
 /**
  * « tirables, ressources libres : projet:L3 titre (banc) · … », au plus FREE_SHOWN lots par projet puis « projet +K »,
- * ou null quand aucun lot tirable n'est libre.
+ * ou null quand aucun lot tirable n'est libre. Un dépôt plein (`plein`, L1226) est dit tel, sans ses lots : aucun ne peut partir.
  */
-export function freeLine(entries: { project: string; free: FreeLot[] }[], titleMax: number): string | null {
-  const items = entries.flatMap((e) => [
+export function freeLine(entries: { project: string; free: FreeLot[]; plein?: DepotPlein }[], titleMax: number): string | null {
+  const items = entries.flatMap((e) => e.plein ? pleinItem(e.project, e.plein) : [
     ...e.free.slice(0, FREE_SHOWN)
       .map((l) => `${e.project}:${l.id} ${l.title.length <= titleMax ? l.title : `${l.title.slice(0, titleMax - 1)}…`}${l.uses?.length ? ` (${l.uses.join(', ')})` : ''}`),
     ...(e.free.length > FREE_SHOWN ? [`${e.project} +${e.free.length - FREE_SHOWN}`] : []),

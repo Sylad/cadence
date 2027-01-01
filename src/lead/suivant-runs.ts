@@ -93,9 +93,12 @@ export function repoHold(dir: string, env: NodeJS.ProcessEnv, now: Date, home: s
   if (tenue) return { reason: tenueTexte(tenue) };
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
   if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
-  const runs = runsOf(home, root);
-  return { runs: runs.map((r) => ({ id: r.id, ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), quoi: runText(r) })) };
+  return { runs: runsDuRegistre(root, home) };
 }
+
+/** Les cadence run vivants du registre local dans le dépôt de racine `root`. */
+export const runsDuRegistre = (root: string, home: string): RunDuDepot[] =>
+  runsOf(home, root).map((r) => ({ id: r.id, ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), quoi: runText(r) }));
 
 /** Le dépôt est plein quand ses runs atteignent le plafond ; la raison les nomme. Sous le plafond : null. */
 export function pleinTexte(runs: RunDuDepot[], cap: number): string | null {

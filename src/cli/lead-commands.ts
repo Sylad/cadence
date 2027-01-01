@@ -8,7 +8,7 @@ import { issueLines } from '../lead/issues.js';
 import { configSet } from '../config/config-set.js';
 import { movePriority } from '../lead/priority.js';
 import {
-  findLeadDir, findProjects, isProject, leadTour, leadTourEntries, readDepth, readLeadSalon,
+  findLeadDir, findProjects, isProject, leadTourEntries, readDepth, readLeadSalon,
   tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
   tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
 } from '../lead/lead.js';
@@ -32,6 +32,8 @@ import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines, tousLesLots, tousLines } from '../lead/suivant.js';
+import { depotsPleins } from '../lead/depots-pleins.js';
+import { runsDistants, type RunsDistants } from '../lead/runs-distants.js';
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
 import { leadPanelRows } from '../lead/tour-panneau.js';
@@ -150,6 +152,15 @@ function freeSlotLines(free: number, cap: number, io: Io): string[] {
   return [...machine, `⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`];
 }
 
+/** Ce que `lead release` attend d'une machine de la clé `moteur:` ; au-delà elle est dite illisible. */
+const DELAI_RELEASE_MS = 5000;
+
+/**
+ * L1226 : les machines dont les runs n'ont pas pu être lus : « dépôt plein » ne les compte que d'après leur dernier relevé. Une clé `moteur:` illisible a sa
+ * ligne ailleurs (`cadence.yaml · ✗ erreur` du tour). */
+const illisiblesLines = (d: RunsDistants | null): string[] =>
+  (d?.illisibles ?? []).filter((m) => !m.startsWith('clé ')).map((m) => `⚠ machine ${m} : ses runs ne sont comptés que d'après son dernier relevé`);
+
 /** `cadence lead release <étiquette>` : rend la session, puis dit ce que la libération laisse. */
 function leadRelease(label: string, io: Io, today: Day): number {
   io.out(releaseHold(cadenceHome(), label) ? `session « ${label} » rendue` : `aucune session « ${label} » inscrite`);
@@ -158,9 +169,13 @@ function leadRelease(label: string, io: Io, today: Day): number {
   const { line, free } = slotsLine(cap, io.now(), setting);
   // l'heure et les échéances du soir (lead.arret du dossier du lead, L904) : un créneau rendu à 19:50 ne se remplit pas d'un run de 30 min
   // … puis le lot en tête qui attend, à lancer dans le créneau rendu
-  for (const l of [
-    ...slotsWithArret(line, findLeadDir(resolve(io.cwd)), io.now(), today), ...tourFreeLines(leadTour(resolve(io.cwd), today)),
-  ]) io.out(l);
+  const parent = resolve(io.cwd), home = cadenceHome();
+  for (const l of slotsWithArret(line, findLeadDir(parent), io.now(), today)) io.out(l);
+  // … un dépôt aux runs au plafond est dit plein au lieu d'offrir ses lots (L1226) : les autres machines ne sont lues que s'il y a un lot à offrir, 5 s
+  // au plus chacune, et celle qui ne répond pas est dite
+  const entries = leadTourEntries(parent, today);
+  const distants = entries.some((e) => e.row.free) ? runsDistants(parent, entries, { env: io.env, now: io.now(), home, delaiMs: DELAI_RELEASE_MS }) : null;
+  for (const l of [...illisiblesLines(distants), ...tourFreeLines(entries.map((e) => e.row), depotsPleins(parent, entries, home, distants))]) io.out(l);
   for (const l of freeSlotLines(free, cap, io)) io.out(l);
   return 0;
 }
@@ -352,7 +367,10 @@ export function cmdLead(c: EarlyCtx): number {
     // … suivis de l'heure et du temps restant avant chaque échéance de lead.arret (L904), ⚠ quand un run médian ne tient plus avant elle
     // en face des créneaux libres, les lots prêts dont aucune ressource n'est prise
     // … et les lots en tête des tirables qui attendent depuis plus d'un jour : validés par l'humain ou leur événement apres: passé
-    for (const l of [...slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today), ...tourFreeLines(rows)]) io.out(l);
+    // … sauf ceux d'un dépôt aux runs au plafond, dit plein (L1226) ; les autres machines sont lues une fois, pour cette ligne et « prochain »
+    const home = cadenceHome(), distants = runsDistants(parent, entries, { env: io.env, now: io.now(), home });
+    const free = tourFreeLines(rows, depotsPleins(parent, entries, home, distants));
+    for (const l of [...slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today), ...illisiblesLines(distants), ...free]) io.out(l);
     // une session du lead dont le TTL est échu : rien ne l'arrête, le tour la signale (hors --json, comme les créneaux)
     // … et une tâche locale au-delà de son délai : le dépôt reste verrouillé, le tour le dit au lieu de le libérer en silence
     // … puis la jauge hebdo publiée par la bande cadence-hud (⚠ au-delà de 80 %) et les runs de cadence run en quota avec leur reprise
@@ -369,7 +387,7 @@ export function cmdLead(c: EarlyCtx): number {
       ...tourTenueLines(entries, io.env, io.now(), cadenceHome()),
     ]) io.out(l);
     // … puis ce que cadence suivant rendrait : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
-    io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));
+    io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries, distants })));
     // … puis le moteur de lots (L1081), s'il a tourné : ses trous ouverts (ou le dernier refermé) et chaque FINI que le lead n'a pas lu
     // … puis les réglages lead.chain puis lead.ux du cadence.yaml du dossier : le lead les lit ici, au lieu d'ouvrir le fichier
     // … précédés des lots en cours dont des commits attendent la revue de code, avec le modèle conseillé selon leur taille

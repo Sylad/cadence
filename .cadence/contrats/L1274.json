@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "CONFLIT SEULEMENT",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:65"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "l'appliquer (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.mjs"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "résoudre le conflit en gardant les deux intentions",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:64"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "ne rien changer d'autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:65"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "jouer les tests des fichiers en conflit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-l1032.test.ts"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "commiter",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:65"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:44"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/porte-run.ts:62"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/fixtures/transcription-run-l1274.jsonl"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:2"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne touche aucun écran, seulement une ligne de journal ; aucune capture produite"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture, aucune sonde d'écran dans ce lot"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.mjs"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.mjs"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:236"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque ; les choix pris sont notés en hypothèses dans le dernier commit"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne prétend aucun gain de durée, aucune preuve de durée n'a été faite"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune suite entière jouée, aucun rouge de porte à comprendre"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ni la suite"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune mesure de la porte ou de la suite demandée"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:282"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/fixtures/transcription-run-l1274.jsonl"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.mjs"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/inactif.ts:5"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden/aide--cadence-run.txt"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:236"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:228"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:70"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message de refus ni de remède"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun message du lot ne cite de commande à taper"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:216"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:245"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:44"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:70"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:70"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:282"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:186"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:282"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:186"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "title",
       "citation": "le battement de run --fond nomme ce que fait la session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:154"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "title",
       "citation": "sous-agent en cours (description, âge)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:50"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "title",
       "citation": "« dernier geste : Edit il y a 40 s »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:104"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "title",
       "citation": "(tests, porte verte à hh:mm, banc, auto-revue)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "en partie : session, porte (verdict et heure), revue et intégration sont dites ; tests, banc et auto-revue joués par la session ne le sont pas comme étapes passées, car rien à l'état ne les note (critère C9 de la fiche) ; écrit non couvert dans changelog.d/L1274.md"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "title",
       "citation": "0 battement vide sur un run rejoué avec un sous-agent et un Edit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:154"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Pour l'intégration",
       "citation": "garder `${AIDE_AVEC}`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:64"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Pour l'intégration",
       "citation": "la nouvelle ligne `--fond`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/cli.ts:65"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "commit ffb76f1fb, .cadence/carte.md",
       "citation": "la changer demande `node scripts/golden-master.mjs --enregistrer`, diff relu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden/aide--cadence-run.txt"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
       "citation": "Avant de finir, écris pour CHAQUE point son champ",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1274.json"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
       "citation": "puis commite ce fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1274.json"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
       "citation": "un fichier commité qui le prouve (un test de préférence)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1274.json"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
       "citation": "ne retire aucun point",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1274.json"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "But",
       "citation": "Une ligne `battement` ne dit plus « aucune commande en cours » quand la session travaille (sous-agent, Read, Edit).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:154"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Critères, C1",
       "citation": "Commande Bash en cours : ligne inchangée au caractère près.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:44"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Critères, C2",
       "citation": "Pas de commande, un appel Agent/Task sans son tool_result dans la transcription principale : « sous-agent en cours : <description> (depuis <durée>) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:50"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Critères, C2",
       "citation": "Plusieurs : tous nommés, 3 au plus puis « +N ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:96"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Critères, C3",
       "citation": "Sinon : « dernier geste : <outil> il y a <durée> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:104"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Critères, C3",
       "citation": "le plus récent tool_use entre transcription principale et sous-agents",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:104"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Critères, C4",
       "citation": "Transcription absente",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Critères, C4",
       "citation": "illisible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Critères, C4",
       "citation": "dernière ligne coupée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Critères, C4",
       "citation": "session vide : repli sur « aucune commande en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Critères, C4",
       "citation": "jamais une exception (un battement ne tue pas le veilleur)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:115"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Critères, C5",
       "citation": "Fin de ligne : étapes passées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:267"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Critères, C5",
       "citation": "prises dans l'état seul",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:267"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Critères, C5",
       "citation": "Porte verte avec son heure",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:267"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Critères, C5",
       "citation": "ajouter un champ d'heure à `portes[]`, optionnel",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:76"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Critères, C5",
       "citation": "un ancien état sans ce champ n'affiche pas d'heure, n'invente rien",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:267"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Critères, C6",
       "citation": "Le préfixe reste lisible par `heureBattement` (MOTIF, :23)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Critères, C6",
       "citation": "la ligne reste UNE ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Critères, C6",
       "citation": "description sur plusieurs lignes ou très longue aplatie",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Critères, C6",
       "citation": "très longue aplatie et coupée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Critères, C7",
       "citation": "Rejeu d'un run fixture avec un sous-agent ouvert puis un Edit : 0 battement « aucune commande en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:154"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Critères, C8",
       "citation": "Lecture bornée : pas de relecture entière d'une transcription de plusieurs Mo à chaque battement si la fin suffit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:172"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Critères, C8",
       "citation": "un Agent ouvert depuis longtemps doit quand même être trouvé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:172"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Critères, C8",
       "citation": "tester avec plus de 200 lignes après l'appel",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:172"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Critères, C9",
       "citation": "ne les dire que s'ils viennent d'un fait (étape, commande vue)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:267"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Critères, C9",
       "citation": "Sinon l'écrire dans le fragment de changelog comme non couvert.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1274.md"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Critères, Preuve",
       "citation": "npx vitest run v2/test/run-battement-l1224.test.ts v2/test/run-battement-l1233.test.ts v2/test/run-battement-l1274.test.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Voisins",
       "citation": "Une seule fonction de chemin de transcription ; ne pas écrire la 4e copie.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.mjs"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Voisins",
       "citation": "La mettre dans un script .mjs (+ .d.mts)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/transcription-run.d.mts"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Voisins",
       "citation": "l'y brancher",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/inactif.ts:5"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Voisins",
       "citation": "À traiter seulement si l'échange est d'une ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Voisins",
       "citation": "sinon laisser et le dire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Voisins",
       "citation": "v2/hooks/lecture-obligatoire.mjs `transcripts` : à laisser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Voisins",
       "citation": "noteSilence (:262) et noteBloquee (inactif.ts) : à laisser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Voisins",
       "citation": "vérifier que leurs tests restent verts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-inactif-l763.test.ts"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Voisins",
       "citation": "relire l'état à chaque battement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:236"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Voisins",
       "citation": "Phase porte ou intégration (aucune session vivante) : ne pas afficher « dernier geste » d'une session finie comme si elle travaillait.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:228"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Voisins",
       "citation": "À traiter, un test.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:228"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "Voisins",
       "citation": "les garder verts (sessions sans transcription)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1224.test.ts:153"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "Voisins",
       "citation": "ne pas les affaiblir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1224.test.ts"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "Voisins",
       "citation": "`cadence inspect`, la salle, le HUD : à laisser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "Entrées réelles",
       "citation": "vérifiées présentes ; à lire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/fixtures/transcription-run-l1274.jsonl"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "Entrées réelles",
       "citation": "en tirer une fixture anonymisée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/fixtures/transcription-run-l1274.jsonl"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "Entrées réelles",
       "citation": "jamais un chemin de poste dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:20"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "À réutiliser",
       "citation": "`duree`, `ligneBattement`, `derniereEcriture`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/battement-run.mjs"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "À réutiliser",
       "citation": "scripts/jetons-agents.mjs:39-53 (repérer les appels Agent/Task)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/jetons-agents.mjs:41"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "À réutiliser",
       "citation": "scripts/commandes-hote.mjs:164 (dernier tool_use d'un flux)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-hote.mjs:162"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "À réutiliser",
       "citation": "scripts/relecture-compaction.mjs (ligne coupée tolérée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "relecture-compaction.mjs n'exporte pas son lecteur de ligne coupée et charge les hooks de lecture ; la même tolérance vient de lignesJson (scripts/jetons-agents.mjs), testée ligne coupée comprise"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "Fichiers",
       "citation": "scripts/battement-run.mjs et .d.mts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/battement-run.mjs"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "Fichiers",
       "citation": "script de lecture de transcription (à inscrire dans `files` de package.json)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "package.json:112"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "Fichiers",
       "citation": "v2/src/run/run.ts (heure de porte, budget run 2133 : hausse d'office possible)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:76"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "Fichiers",
       "citation": "docs/v2/2026-11-09-cadence-run.md:260-271",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:338"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "Fichiers",
       "citation": "changelog.d/L1274.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1274.md"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "Fichiers",
       "citation": "test neuf",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "Fichiers, Hors périmètre",
       "citation": "Hors périmètre : la période du battement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/battement-run.mjs"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "Fichiers, Hors périmètre",
       "citation": "les seuils de silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/battement-run.mjs"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "Risque et question",
       "citation": "ne jamais y mettre l'`input` des outils",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-battement-l1274.test.ts:141"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "Risque et question",
       "citation": "Recommandation : oui, champ optionnel",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:76"
+      }
     }
   ],
   "alertes": []

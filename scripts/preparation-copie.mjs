@@ -201,6 +201,12 @@ function empreinteDe(cwd, commande) {
   return [lockfileFingerprint(cwd, 'HEAD', commande)?.fp ?? '', ...nommes].join('\n');
 }
 
+/** porte.gate.install de la clé porte: d'un cadence.yaml, rognée ; vide sans elle, ou si ce n'est pas un texte. */
+const commandeDInstallation = (porte) => {
+  const brut = porte?.gate?.install;
+  return typeof brut === 'string' ? brut.trim() : '';
+};
+
 /**
  * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois (notée dans `e.preparation`, gardée d'une porte à l'autre et
  * par --reponse), et de nouveau si la commande ou ce qu'elle installe a changé (empreinteDe : une correction, la cible rebasée), ou si elle avait échoué. Sans
@@ -208,7 +214,7 @@ function empreinteDe(cwd, commande) {
  */
 export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   if (refus || !cmds.length) return;
-  const porte = cadenceYaml(e.worktree)?.porte, brut = porte?.gate?.install, commande = typeof brut === 'string' ? brut.trim() : '';
+  const porte = cadenceYaml(e.worktree)?.porte, commande = commandeDInstallation(porte);
   if (!commande) { delete e.preparation; return; }
   const empreinte = empreinteDe(e.worktree, commande), p = e.preparation;
   if (p && !p.cause && p.commande === commande && p.empreinte === empreinte) return;

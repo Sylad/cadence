@@ -249,7 +249,13 @@ function key(command: string): string {
 const isTest = (command: string): boolean => TEST_RUNNER.test(key(command)) || TEST_SCRIPT.test(key(command));
 
 /** Les options de vitest et de jest qui ne retirent rien de ce qui est joué ; toute autre (`--exclude`, `--shard`, `--changed`, `-t`, `--config`) le peut. */
-const SANS_EFFET = /^(-i|--(coverage(\.[\w.]+)?|no-coverage|color|no-color|silent|ci|verbose|bail|runInBand|forceExit|passWithNoTests|reporters?|maxWorkers|minWorkers|pool)(=\S*)?)$/;
+const SANS_EFFET = new Set(['coverage', 'no-coverage', 'color', 'no-color', 'silent', 'ci', 'verbose', 'bail', 'runInBand', 'forceExit', 'passWithNoTests',
+  'reporter', 'reporters', 'maxWorkers', 'minWorkers', 'pool'].map((nom) => `--${nom}`));
+/** `-i`, une option de `SANS_EFFET` ou `--coverage.<clé>`, ces dernières avec ou sans `=valeur`. */
+function sansEffet(mot: string): boolean {
+  const nom = mot.split('=', 1)[0]!;
+  return mot === '-i' || SANS_EFFET.has(nom) || /^--coverage\.[\w.]+$/.test(nom);
+}
 /** Celles dont la valeur peut être le mot suivant. */
 const AVEC_VALEUR = /^--(reporters?|maxWorkers|minWorkers|pool)$/;
 
@@ -263,7 +269,7 @@ function suite(command: string): { lanceur: string; fichiers: string[] } | undef
   for (let i = lanceur.split(' ').length; i < words.length; i++) {
     const w = words[i]!, suivant = words[i + 1] ?? '-';
     if (!w.startsWith('-')) fichiers.push(w);
-    else if (!SANS_EFFET.test(w)) return undefined;
+    else if (!sansEffet(w)) return undefined;
     else if (!suivant.startsWith('-') && (AVEC_VALEUR.test(w) || (w === '--bail' && /^\d+$/.test(suivant)))) i++;
   }
   return { lanceur, fichiers };

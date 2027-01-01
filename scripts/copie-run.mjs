@@ -23,7 +23,7 @@ function chemins(v, cle, dire) {
   if (v == null) return [];
   const liste = Array.isArray(v) ? v : [v], bons = [];
   for (const x of liste) {
-    const ecrit = typeof x === 'string' ? x.trim() : '', n = ecrit && posix.normalize(ecrit).replace(/\/+$/, '');
+    const ecrit = typeof x === 'string' ? x.trim() : '', n = ecrit && posix.normalize(ecrit).replace(/\/$/, ''); // normalize ne laisse jamais deux barres de suite
     if (!n || n === '.' || isAbsolute(n) || ecrit.split(/[\\/]/).includes('..') || /[*?[]/.test(n)) dire(`⚠ porte.${cle} : « ${String(x)} » ignoré (chemin relatif au dépôt, exact, sans « .. »)`);
     else bons.push(n);
   }

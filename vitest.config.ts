@@ -11,7 +11,7 @@ const share = Number.isInteger(workers) && workers >= 1 ? workers : undefined;
 const esbuild = { tsconfigRaw: '{}' };
 
 // L1375 : sur GitHub (CI=true, aussi posé par la répétition de `cadence release`), les tests changés depuis la dernière version passent d'abord et la
-// suite s'arrête tôt ; ailleurs, l'ordre de vitest et la suite jouée jusqu'au bout.
+// suite s'arrête au premier test rouge (L1395) ; ailleurs, l'ordre de vitest et la suite jouée jusqu'au bout.
 const ci = process.env.CI === 'true';
 
 // Le réglage commun à la racine et à chaque projet. Les projets le reprennent sans `extends: true` : un projet qui étend rejoue le globalSetup,
@@ -25,7 +25,7 @@ const commun = {
   hookTimeout: 30_000,
   setupFiles: ['test/setup-env.ts'],
   // Dans chaque projet : un worker lit le bail de son projet, jamais celui de la racine.
-  bail: ci ? 3 : 0,
+  bail: ci ? 1 : 0,
 };
 
 // L583 : deux projets. Les tests « lourds » (probe-L539-bords, mise-en-service L195) lancent des dépôts git et des installations : mesurés

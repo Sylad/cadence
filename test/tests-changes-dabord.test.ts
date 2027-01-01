@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parse } from 'yaml';
 import { gitSpawnSync } from '../scripts/git-tampon.mjs';
 import { tempDir } from './helpers.js';
 import { TestsChangesDabord, testsChanges, type Git } from './tests-changes-dabord.js';
@@ -41,6 +42,14 @@ function depot(changes: readonly string[]): string {
   git(dir, 'commit', '-qm', 'lots');
   return dir;
 }
+
+/** Le vrai vitest.config.ts, lu avec cette valeur de CI. */
+const configSous = async (ci: string | undefined) => {
+  vi.resetModules();
+  vi.stubEnv('CI', ci);
+  return (await import('../vitest.config.js')).default.test as any;
+};
+afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe('les fichiers de test changés depuis la dernière version', () => {
   it('cas vécu : des 419 chemins du diff réel, seuls les test/*.test.ts sont gardés, les trois rouges du run 53119150830 compris', () => {
@@ -87,12 +96,12 @@ describe('l\'ordre joué par un vrai vitest', () => {
    * Joue les deux projets avec un seul worker, et rend les fichiers dans l'ordre où ils ont tourné. Groupes 1 et 2, pas 0 et 1 : vitest joue en dernier
    * un projet de groupe 0 à un seul worker (cas absent de la CI, qui en a plusieurs).
    */
-  function jouer(dir: string): { ordre: string[]; code: number | null; sortie: string } {
+  function jouer(dir: string, bail = 0): { ordre: string[]; code: number | null; sortie: string } {
     symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'));
     writeFileSync(join(dir, 'note.ts'), `import { appendFileSync } from 'node:fs';\nimport { expect } from 'vitest';\nappendFileSync(${JSON.stringify(join(dir, 'ordre'))}, expect.getState().testPath + '\\n');\n`);
     writeFileSync(join(dir, 'vitest.config.ts'), `import { TestsChangesDabord } from ${JSON.stringify(join(REPO, 'test/tests-changes-dabord.ts'))};
 const lourds = [${JSON.stringify(LOURD)}];
-const commun = { setupFiles: ['note.ts'], maxWorkers: 1 };
+const commun = { setupFiles: ['note.ts'], maxWorkers: 1, bail: ${bail} };
 export default { cacheDir: 'cache', test: { sequence: { sequencer: TestsChangesDabord }, projects: [
   { test: { ...commun, name: 'principal', include: ['test/*.test.ts'], exclude: lourds, sequence: { groupOrder: 1 } } },
   { test: { ...commun, name: 'lourds', include: lourds, pool: 'forks', isolate: false, sequence: { groupOrder: 2 } } },
@@ -121,19 +130,31 @@ export default { cacheDir: 'cache', test: { sequence: { sequencer: TestsChangesD
     expect(r.ordre.slice(5)).toEqual([LOURD]);
     expect(r.sortie).toContain('[tests] ordre ordinaire, tests changés inconnus : aucun tag de version');
   }, 150_000);
+
+  // Vraie source : le rouge de la CI de main au sha 719a6959d (run GitHub 53157020189), noté au plan (.cadence/raf.yaml, L1393) : ce fichier, ces valeurs.
+  const ROUGE = 'test/fichiers-joues-l1003.test.ts';
+  const UN_ROUGE = "import { expect, it } from 'vitest';\nit('R7', () => { expect(['test/copies-tenues.test.ts']).toEqual([]); });\n";
+
+  it('un seul test rouge, avec le bail de vitest.config.ts sous CI=true : le fichier suivant n\'est pas joué (L1395) ; avec 3, tous le seraient', async () => {
+    const { bail } = (await configSous('true')).projects[0].test;
+    const avec = (valeur: number) => {
+      const dir = depot([ROUGE]);
+      writeFileSync(join(dir, ROUGE), UN_ROUGE);
+      return jouer(dir, valeur);
+    };
+    const r = avec(bail);
+    expect(r.code, r.sortie).toBe(1);
+    expect(r.ordre, r.sortie).toEqual([ROUGE]);
+    const trois = avec(3);
+    expect(trois.code, trois.sortie).toBe(1);
+    expect([...trois.ordre].sort()).toEqual([ROUGE, ...INCHANGES, LOURD].sort());
+  }, 300_000);
 });
 
 describe('vitest.config.ts', () => {
-  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
-  const configSous = async (ci: string | undefined) => {
-    vi.resetModules();
-    vi.stubEnv('CI', ci);
-    return (await import('../vitest.config.js')).default.test as any;
-  };
-
-  it('CI=true : bail 3 dans chaque projet (vitest ne transmet pas celui de la racine), tri branché à la racine, « lourds » après « principal »', async () => {
+  it('CI=true : bail 1 dans chaque projet (vitest ne transmet pas celui de la racine), tri branché à la racine, « lourds » après « principal »', async () => {
     const t = await configSous('true');
-    expect([t.bail, ...t.projects.map((p: any) => p.test.bail)]).toEqual([3, 3, 3]);
+    expect([t.bail, ...t.projects.map((p: any) => p.test.bail)]).toEqual([1, 1, 1]);
     expect(t.sequence.sequencer.name).toBe(TestsChangesDabord.name);
     expect(t.projects.map((p: any) => [p.test.name, p.test.sequence.groupOrder])).toEqual([['principal', 0], ['lourds', 1]]);
   });
@@ -143,6 +164,15 @@ describe('vitest.config.ts', () => {
     expect([t.bail, ...t.projects.map((p: any) => p.test.bail)]).toEqual([0, 0, 0]);
     expect(t.sequence).toBeUndefined();
   });
+});
+
+it('après une suite rouge, aucune étape de la CI ne continue : ni condition qui passe outre un échec, ni échec toléré ; npm attend le vert (L1395)', () => {
+  type Tache = { needs?: string; if?: string; 'continue-on-error'?: unknown; steps?: Tache[] };
+  const jobs = ['tests.yml', 'publish.yml'].map((f) => (parse(readFileSync(join(REPO, '.github/workflows', f), 'utf8')) as { jobs: Record<string, Tache> }).jobs);
+  const taches = jobs.flatMap((j) => Object.values(j)).flatMap((t) => [t, ...(t.steps ?? [])]);
+  // sans always(), failure() ni cancelled() dans sa condition, GitHub saute l'étape dès qu'une précédente est rouge
+  expect(taches.filter((t) => /\b(always|failure|cancelled)\s*\(/.test(String(t.if ?? '')) || (t['continue-on-error'] ?? false) !== false)).toEqual([]);
+  expect(jobs[1]!.publish!.needs).toBe('node-minimal');
 });
 
 it('tests.yml joue la suite par une étape sans nom « npm test », que GitHub appelle « Run npm test » : scripts/suite-verte.mjs lit ce nom', () => {

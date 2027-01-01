@@ -12,6 +12,7 @@
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { noterEcrits } from './fichiers-suivis.mjs';
 
 /** Ce que npm a pour finir après un signal passé, avant d'être tué. */
 const GRACE_MS = 5000;
@@ -27,6 +28,8 @@ const auGroupe = (s) => { try { process.kill(-npm.pid, s); } catch { /* npm et l
 const interrompu = () => (recu === 'SIGINT' ? 130 : 143);
 /** La marque n'est retirée que si elle est encore celle de ce garde (un autre garde du même dossier a pu écrire la sienne). */
 const finir = (code) => {
+  // L1377 : ce que porte.gate.install laisse des fichiers suivis, noté avant de rendre la marque : une reprise ne remettra au commit que cela
+  try { if (donnee.length) noterEcrits(process.cwd()); } catch { /* pas de note : la reprise garde tout et le dit */ }
   try { if (readFileSync(marque, 'utf8') === String(process.pid)) rmSync(marque, { force: true }); } catch { /* pas de marque */ }
   process.exit(code);
 };

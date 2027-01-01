@@ -37,6 +37,7 @@
     "scripts/passage-clos.mjs",
     "scripts/passage-clos.d.mts",
     "scripts/empreinte-dependances.mjs",
+    "scripts/fichiers-suivis.mjs",
     "scripts/empreinte-dependances.d.mts",
     "scripts/preparation-copie.mjs",
     "scripts/preparation-copie.d.mts",

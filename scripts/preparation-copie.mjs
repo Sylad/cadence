@@ -11,6 +11,7 @@ import { basename, dirname, join, posix, relative } from 'node:path';
 import { dependancesDeLaCopie, dossiersDeDependances } from './copie-run.mjs';
 import { sansSecrets } from './ecarts-lockfile.mjs';
 import { lockfileFingerprint } from './empreinte-dependances.mjs';
+import { COTE, ecritParLaCommande, modifies } from './fichiers-suivis.mjs';
 import { attendreLesGardes, GARDE, marqueGarde } from './environnement-porte.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { garderLiensVivants } from './liens-sortants.mjs';
@@ -20,8 +21,6 @@ import { marquer } from './verrou-lot.mjs';
 
 /** Le délai de la commande dans un run : celui d'une commande de la porte (PORTE_MS, GATE_TIMEOUT_MS). */
 const DELAI_MS = 30 * 60_000;
-/** Où la copie garde ses dépendances pendant l'installation : un dossier que git ignore de lui-même (son .gitignore), jamais commité par la session d'un run repris après une coupure. */
-const COTE = '.cadence-avant-install';
 /** Le code d'un shell qui ne trouve pas la commande. */
 const INTROUVABLE = 127;
 
@@ -49,11 +48,10 @@ function derniereCause(sortie) {
 const present = (f) => { try { lstatSync(f); return true; } catch { return false; } };
 const dossier = (f) => { try { return lstatSync(f).isDirectory(); } catch { return false; } };
 const retirer = (f) => rmSync(f, { recursive: true, force: true });
-/** Les fichiers suivis de `racine` qui ne sont plus ceux de son commit. */
-const modifies = (racine) => gitSpawnSync(['diff', '--name-only', '-z', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
-/** Les fichiers suivis que la commande a réécrits (`avant` : ceux qui l'étaient déjà) remis au commit que la porte juge ; rend leurs noms. */
-function remettreSuivis(racine, avant) {
-  const reecrits = modifies(racine).filter((f) => !avant.includes(f));
+/** Les fichiers suivis que la commande a réécrits (`avant` : ceux qui l'étaient déjà ; `parElle` : ceux qui sont de son fait) remis au commit que la porte
+ * juge ; rend leurs noms. */
+function remettreSuivis(racine, avant, parElle = () => true) {
+  const reecrits = modifies(racine).filter((f) => !avant.includes(f) && parElle(f));
   if (reecrits.length) gitSpawnSync(['--literal-pathspecs', 'checkout', '-q', 'HEAD', '--', ...reecrits], { cwd: racine });
   return reecrits;
 }
@@ -95,8 +93,8 @@ const reprend = (commande, racine, principal) => {
 
 /** Les dépendances de `racine` mises de côté, leur liste écrite d'abord. Rend `copie`, la commande qui donne une copie à part (liens durs rompus) de celles
  * que porte.gate.install reprend (`reprises` ; vide : aucune), `deplacer()` à jouer après elle, et `finir(ok)`, qui rend les fichiers suivis remis au commit. */
-function mettreDeCote(racine, principal, porte, reprises) {
-  remettreDependances(racine); // laissées par une préparation tuée
+function mettreDeCote(racine, principal, porte, reprises, out) {
+  remettreDependances(racine, out); // laissées par une préparation tuée
   const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
   mkdirSync(cote);
   writeFileSync(join(cote, '.gitignore'), '*\n');
@@ -104,7 +102,7 @@ function mettreDeCote(racine, principal, porte, reprises) {
   noms.forEach((n, i) => renameSync(join(racine, n), join(cote, String(i))));
   const aCopier = reprises ? noms.flatMap((n, i) => (lstatSync(join(cote, String(i))).isSymbolicLink() ? [] : [[`${COTE}/${i}`, n]])) : [];
   const finir = (ok) => {
-    if (!ok) return remettreDependances(racine);
+    if (!ok) return rendreDeCote(racine);
     for (const [i, n] of noms.entries()) {
       const ancien = join(cote, String(i));
       // un dossier déclaré qui contient des node_modules ou des .venv est un dossier du projet : refait en partie, le reste revient
@@ -132,18 +130,26 @@ function remettre(ancien, nom) {
   renameSync(ancien, nom);
 }
 /**
- * Une installation en échec, ou coupée avec son run (avant la session reprise, et avant la suivante) : les dépendances d'avant reviennent, celles que la
- * commande a commencées là où il n'y en avait pas sont retirées, les fichiers suivis reviennent au commit (leurs noms sont rendus). Rien de côté : rien.
+ * Une préparation coupée avec son run (avant la session reprise, et avant la préparation suivante) : comme une installation en échec, mais des fichiers suivis
+ * seuls ceux que la commande a écrits reviennent au commit ; les autres, changés depuis la coupure, sont gardés et nommés (`out`).
  */
-export function remettreDependances(racine) {
-  const cote = join(racine, COTE);
-  if (!present(cote)) return [];
+export function remettreDependances(racine, out = () => {}) {
+  if (!present(join(racine, COTE))) return [];
   attendreLesGardes([racine]); // une installation dont le run vient d'être tué s'arrête : rien n'est remis en place sous elle
+  return rendreDeCote(racine, ecritParLaCommande(racine), out);
+}
+/**
+ * Une installation en échec ou coupée : les dépendances d'avant reviennent, celles que la commande a commencées là où il n'y en avait pas sont retirées, les
+ * fichiers suivis qu'elle a écrits (`parElle`) reviennent au commit (leurs noms sont rendus). Rien de côté : rien.
+ */
+function rendreDeCote(racine, parElle, out) {
+  const cote = join(racine, COTE);
   let liste = null;
   try { liste = JSON.parse(readFileSync(join(cote, 'liste.json'), 'utf8')); } catch { /* coupée avant que la liste soit écrite : rien n'a bougé */ }
   if (!liste) { retirer(cote); return []; }
   for (const [i, n] of liste.noms.entries()) if (present(join(cote, String(i)))) remettre(join(cote, String(i)), join(racine, n));
-  const suivis = remettreSuivis(racine, liste.modifies);
+  const suivis = remettreSuivis(racine, liste.modifies, parElle), gardes = modifies(racine).filter((f) => !liste.modifies.includes(f));
+  if (gardes.length) out?.(`porte.gate.install coupée : fichiers suivis gardés tels quels (changés depuis, ou non écrits par elle) : ${gardes.join(', ')}`);
   // la déclaration notée à la mise de côté, pas celle du jour : changée entre-temps, une dépendance rendue passerait pour commencée par la commande
   for (const n of dependancesDeLaCopie(racine, { worktreeDeps: liste.declarees })) if (!liste.noms.includes(n)) retirer(join(racine, n));
   retirer(cote);
@@ -168,7 +174,7 @@ function conclure({ qui, racine, commande, out, reprises }, r, ms, suivis) {
 export async function preparerCopie(o, jouer) {
   if (!o.commande) return undefined;
   const debut = Date.now(), reprises = reprend(o.commande, o.racine, o.principal);
-  const cote = mettreDeCote(o.racine, o.principal, cadenceYaml(o.racine)?.porte, reprises);
+  const cote = mettreDeCote(o.racine, o.principal, cadenceYaml(o.racine)?.porte, reprises, o.out);
   let r = { code: 1, output: '' }, suivis = [];
   try {
     r = cote.copie ? await jouer(cote.copie) : { code: 0, output: '' };
@@ -219,7 +225,7 @@ export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   const empreinte = empreinteDe(e.worktree, commande), p = e.preparation;
   if (p && !p.cause && p.commande === commande && p.empreinte === empreinte) return;
   // jouée une seconde fois (échec, dépendances changées, 127), elle repart de rien : ce qui est là est ce qui n'a pas suffi
-  const debut = Date.now(), cote = mettreDeCote(e.worktree, e.repo, porte, !p && reprend(commande, e.worktree, e.repo));
+  const debut = Date.now(), cote = mettreDeCote(e.worktree, e.repo, porte, !p && reprend(commande, e.worktree, e.repo), out);
   let r = { code: 1, sortie: '' }, suivis = [];
   try {
     r = cote.copie ? jouerDansLeRun(cote.copie, e.worktree, delaiMs) : { code: 0, sortie: '' };

@@ -179,7 +179,9 @@ names): what was taken is noted in the git folder of the copy, so a dependency r
 
 Those it did not make again come back, and so does what a declared folder that holds dependencies (`services`, with a `.venv` inside) had and the command did not make
 again; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put back
-to the commit the gate judges, and one line names it. The command must therefore work from nothing as well as over what is there.
+to the commit the gate judges, and one line names it. After a cut (Ctrl-C, the run killed), only what the command had written when it stopped is put back: a file
+changed since (a fix made by hand in the worktree), or one nothing says it wrote (every process killed at once), is kept and named.
+The command must therefore work from nothing as well as over what is there.
 The copy is part of the duration below: with 4.9 GB of dependencies all present, the whole step took 19.9 s, 12.1 s of them copying (measured on 01-01; `verify --gate`
 has already copied them once into its throwaway copy).
 It is bounded (30 minutes, the time limit of a gate command); Ctrl-C, or the run killed, stops it. And one line says how long it took:

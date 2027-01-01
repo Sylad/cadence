@@ -7,10 +7,14 @@ import { holderAlive } from '../porte/lock.js';
 import { claudeConfigDir } from '../session-claude/launch.js';
 import { projetDuRun, runDeEtat, type EtatBrut } from './salle-etapes.js';
 import { estPrincipale } from './salle-projets.js';
+import { ARRETE_MS } from './salle-lots.js';
 import type { RunSalle } from './salle-types.js';
 import { lotsJoues } from '../../scripts/fournee-run.mjs';
 
-/** Un run fini ou arrêté reste dans la salle tant que son dernier signe de vie a moins de 24 h ; un run qui vole, attend ou tourne y est toujours. */
+/**
+ * Un run fini reste dans la salle tant que son dernier signe de vie a moins de 24 h, un run arrêté en route (`arrete`) 72 h (L1347 : il attend le
+ * lead, un week-end compris) ; un run qui vole, attend ou tourne y est toujours.
+ */
 const FENETRE_MS = 24 * 3600_000;
 const VIVANTS = new Set(['en-cours', 'attente', 'quota']);
 
@@ -79,18 +83,20 @@ function relanceDe(e: EtatLu, tous: EtatLu[]): string | undefined {
   return suivants.filter((x) => projetDuRun(x) === projet).map((x) => x.debut).sort().at(-1);
 }
 
-/** Le run d'un fichier d'état, ou null (fini depuis plus de 24 h, clos). */
+/** Le run d'un fichier d'état, ou null (fini depuis plus de 24 h, arrêté en route depuis plus de 72 h, clos). */
 function runDuFichier(f: string, e: EtatLu, o: LectureLocale, tous: EtatLu[]): RunSalle | null {
   const verrou = f.replace(/\.json$/, '.verrou');
   const session = e.worktree && e.session ? mtime(transcription(e.worktree, e.session, o.env)) : 0;
   const dernierMs = Math.max(mtime(f), mtime(verrou), mtime(e.journal), session);
-  if (!VIVANTS.has(e.etat) && o.maintenant.getTime() - dernierMs > FENETRE_MS) return null;
+  const age = VIVANTS.has(e.etat) ? 0 : o.maintenant.getTime() - dernierMs;
+  if (age > ARRETE_MS) return null;
   const processus = verrouVivant(verrou);
-  return runDeEtat(e, {
+  const r = runDeEtat(e, {
     vivant: e.etat !== 'en-cours' || processus, processus, estPrincipale, relance: relanceDe(e, tous),
     dernier: new Date(dernierMs || Date.parse(e.debut)).toISOString(),
     maintenant: o.maintenant, bloqueApresMin: o.bloqueApresMin, machine: o.machine, fichier: f,
   });
+  return age > FENETRE_MS && !r?.arrete ? null : r;
 }
 
 /**

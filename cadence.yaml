@@ -147,15 +147,24 @@ bounds:
     tests:
       - test/salle-affichages-l1297.test.ts
       - test/salle-chiffres-l1298.test.ts
+      - test/salle-chiffres.test.ts
       - test/salle-complement-l1298.test.ts
+      - test/salle-complement.test.ts
       - test/salle-d63-l1126.test.ts
       - test/salle-delai-porte-l1214.test.ts
+      - test/salle-etapes.test.ts
       - test/salle-jour-l1186.test.ts
+      - test/salle-jour.test.ts
       - test/salle-l1126.test.ts
+      - test/salle-local.test.ts
+      - test/salle-lots.test.ts
       - test/salle-maquette-l1126.test.ts
+      - test/salle-memo.test.ts
       - test/salle-moteur-l1126.test.ts
       - test/salle-mouvement-l1126.test.ts
+      - test/salle-parcours.test.ts
       - test/salle-passe4-l1126.test.ts
+      - test/salle-phrases.test.ts
       - test/salle-porte-longue-l1208.test.ts
       - test/salle-porte-rouge-l1259.test.ts
       - test/salle-questions-l1189.test.ts
@@ -164,6 +173,7 @@ bounds:
       - test/salle-revue-l1126.test.ts
       - test/salle-revue-t1-l1126.test.ts
       - test/salle-sources-lues-l1214.test.ts
+      - test/salle-sources.test.ts
       - test/salle-suite-l1126.test.ts
       - test/salle-suivi-l1329.test.ts
       - test/salle-t2-l1126.test.ts
@@ -173,6 +183,7 @@ bounds:
       - test/salle-t7-l1126.test.ts
       - test/salle-t8-l1126.test.ts
       - test/salle-t9-l1126.test.ts
+      - test/salle-textes.test.ts
       - test/salle-tranche-l1232.test.ts
       - test/salle-v3-l1126.test.ts
   # Un test qui tient une liste à partir d'un dossier (L1293) est joué quand ce dossier change : un fichier ajouté n'a aucun lien d'import avec lui.

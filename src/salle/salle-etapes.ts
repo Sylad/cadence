@@ -3,7 +3,7 @@
 // aucune étape n'est inventée, une étape « Revue » n'apparaît que si le run a une revue.
 import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
-import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
+import type { EtapeRun, PassageRun, RunSalle, StatutRun } from './salle-types.js';
 import { gesteSansSession, REPRENABLES } from '../../scripts/environnement-run.mjs';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1) : la cause d'un run sans-commit lue dans son détail
 import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2) : un brief se nomme par son but
@@ -142,6 +142,14 @@ function debuts(e: EtatBrut): Map<string, string> {
   return m;
 }
 
+/** L1347 (P4) : les passages du run, dans l'ordre noté ; « fin » finit le dernier sans en être un. Rien quand l'état n'en note aucun. */
+function passagesDe(e: EtatBrut): { passages?: PassageRun[] } {
+  const notees = e.etapes ?? [];
+  const finDe = (i: number) => (notees[i + 1] ? { fin: notees[i + 1]!.depuis } : {});
+  const passages = notees.flatMap((x, i) => (x.nom === 'fin' ? [] : [{ nom: NOMS[x.nom] ?? x.nom, debut: x.depuis, ...finDe(i) }]));
+  return passages.length ? { passages } : {};
+}
+
 /** L'étape courante : la dernière notée, sinon la maquette tant qu'elle n'est pas répondue, sinon la session. */
 function etapeCourante(e: EtatBrut): string {
   if (e.etat === 'integre') return 'integration';
@@ -254,6 +262,9 @@ const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bl
 const principaleDe = (e: EtatBrut, s: Signaux): { principale?: boolean } =>
   (e.integre && e.cible && s.estPrincipale ? { principale: s.estPrincipale(e.repo, e.cible) } : {});
 
+/** L1347 (P5) : ce que la salle garde d'une question. */
+const QUESTION_MAX = 4000;
+
 /** Une ligne sans texte : image, balise, filet, clôture de bloc ou titre vide d'une question en markdown. */
 const sansTexte = (l: string): boolean => /^(!\[[^\]]*\]\([^)]*\)|<[^>]*>|[-*_=]{3,}|```.*|#+)$/.test(l);
 
@@ -261,13 +272,14 @@ const sansTexte = (l: string): boolean => /^(!\[[^\]]*\]\([^)]*\)|<[^>]*>|[-*_=]
  * L1167 : la première ligne de texte de la question d'un run en attente (une question posée ou une maquette à valider), 160 signes au plus, pour le
  * tour court du salon ; la question qui a plus que cette ligne donne le chemin de son fichier d'état (clé `detail`). Rien sans question.
  */
-function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?: string } {
+function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?: string; questionEntiere?: string } {
   if ((raison !== 'question posée' && raison !== 'maquette à valider') || typeof e.detail !== 'string') return {};
   const lignes = e.detail.split('\n').map((x) => x.trim()).filter(Boolean);
   const l = lignes.find((x) => !sansTexte(x));
   if (!l) return {};
+  const texte = e.detail.trim(), questionEntiere = texte.length > QUESTION_MAX ? `${texte.slice(0, QUESTION_MAX - 1)}…` : texte;
   const coupee = l.length > 160 ? `${l.slice(0, 159)}…` : l;
-  return { question: coupee !== l || lignes.length > 1 ? `${coupee} (question entière : ${fichier ?? 'cadence run --liste'})` : l };
+  return { question: coupee !== l || lignes.length > 1 ? `${coupee} (question entière : ${fichier ?? 'cadence run --liste'})` : l, questionEntiere };
 }
 
 /** L1167 : le dépôt d'un run en attente, où `cadence run --reponse` le trouve. */
@@ -297,7 +309,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
     id: e.id, projet: projetDuRun(e), ...(e.lot ? { lot: e.lot } : {}), ...champLots(e), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
-    statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...poseeDe(e, statut),
+    statut, raison, etape, etapes, ...passagesDe(e), debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...poseeDe(e, statut),
     ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     ...repriseDe(e, s, statut), ...(estArrete(e, s, statut) ? { arrete: true } : {}),

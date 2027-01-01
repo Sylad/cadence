@@ -4,7 +4,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, globSync, readFileSync, realpathSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
-import type { VueSalle } from '../src/salle/salle-types.js';
+import { messageDeVie } from '../src/salle/salle-serveur.js';
+import type { HistoireLot, VueSalle } from '../src/salle/salle-types.js';
 import { tempDir } from './helpers.js';
 import { removeTree } from './tmp-hygiene.js';
 
@@ -17,7 +18,11 @@ const CHROME = process.env.CADENCE_CHROME
 export const AVEC_CHROME = !!CHROME && existsSync(CHROME);
 
 /** Un serveur de la page : ses fichiers, et un flux /flux où le test pousse les vues qu'il veut. */
-export async function serveurDeVues() {
+/**
+ * L1347 : comme le vrai serveur, un événement « vie » toutes les 5 s sur le flux (`vieMs`), et `/histoire?lot=<clé>` d'après `histoires` (404 pour un
+ * lot inconnu) : test/salle-jeu-fige.ts les donne toutes figées.
+ */
+export async function serveurDeVues(o: { histoires?: Record<string, HistoireLot>; vieMs?: number } = {}) {
   const clients = new Set<ServerResponse>();
   let derniere: VueSalle | null = null, coupe = false;
   const server = createServer((req, res) => {
@@ -30,10 +35,17 @@ export async function serveurDeVues() {
       req.on('close', () => clients.delete(res));
       return;
     }
+    if (chemin === 'histoire') {
+      const cle = new URL(req.url!, 'http://x').searchParams.get('lot') ?? '', h = Object.hasOwn(o.histoires ?? {}, cle) ? o.histoires![cle] : undefined;
+      res.writeHead(h ? 200 : 404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify(h ?? null));
+      return;
+    }
     if (chemin.includes('..') || !existsSync(join(PAGE, chemin))) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream' });
     res.end(readFileSync(join(PAGE, chemin)));
   });
+  const vie = setInterval(() => { if (derniere) for (const c of clients) c.write(messageDeVie(derniere)); }, o.vieMs ?? 5_000);
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const a = server.address() as { port: number };
   return {
@@ -42,7 +54,7 @@ export async function serveurDeVues() {
     couper: () => { coupe = true; for (const c of clients) c.destroy(); clients.clear(); },
     retablir: () => { coupe = false; },
     pousser: (v: VueSalle) => { derniere = v; for (const c of clients) c.write(`data: ${JSON.stringify(v)}\n\n`); },
-    fermer: () => new Promise<void>((ok) => { for (const c of clients) c.end(); server.close(() => ok()); }),
+    fermer: () => new Promise<void>((ok) => { clearInterval(vie); for (const c of clients) c.end(); server.close(() => ok()); }),
   };
 }
 

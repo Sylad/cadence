@@ -16,6 +16,9 @@ export interface EtapeRun {
   note?: string;
 }
 
+/** L1347 (P4) : un séjour dans une étape, dans l'ordre noté par le run ; une étape refaite fait deux passages. Sans `fin` : en cours. */
+export interface PassageRun { nom: string; debut: string; fin?: string }
+
 export interface RunSalle {
   id: string;
   projet: string;
@@ -30,6 +33,8 @@ export interface RunSalle {
   /** Le nom de l'étape où il est (la balise de la carte). */
   etape: string;
   etapes: EtapeRun[];
+  /** L1347 : les passages du run ; absent d'un run qui n'a noté aucune étape et d'une machine d'une version plus ancienne (`etapes` les remplace). */
+  passages?: PassageRun[];
   debut: string;
   /** Le dernier signe de vie : écriture de l'état, du journal ou de la session. */
   dernier: string;
@@ -60,6 +65,8 @@ export interface RunSalle {
   tranche?: string;
   /** En attente d'une réponse : la première ligne de texte de la question posée ou de la maquette, et le chemin de la question entière si elle a plus (L1167). */
   question?: string;
+  /** L1347 (P5) : la question entière, 4 000 signes au plus. Exportée par `--etat`, retirée des runs de la vue (`regarder[].texte` la porte). */
+  questionEntiere?: string;
   /** En attente : le dossier de lancement du run, où `cadence run --reponse` le trouve (L1167, tour court du salon). */
   depot?: string;
   /** L1139 : son dépôt principal quand il est lancé d'un worktree, d'où ce worktree se recrée s'il a été retiré. */
@@ -76,8 +83,10 @@ export interface Evenement {
   texte: string;
   /** Le run qu'il concerne, quand il en concerne un (son id ; la page le distingue d'un run d'une autre machine par `machine`). */
   run?: string;
-  /** Le nom de la source déclarée qui l'a écrit (`salle.sources[].nom` : « moteur », « pré-lecture »). */
+  /** Le nom de la source déclarée qui l'a écrit (`salle.sources[].nom` : « moteur », « pré-lecture ») ; d'une panne, celui de la source illisible. */
   source?: string;
+  /** L1347 : ce que la page écrit de cet événement (docs/salle.md, « Line types ») ; absent : son type n'a pas de phrase, la page l'omet. */
+  phrase?: { texte: string; niveau?: 'vert' | 'jaune' | 'rouge' };
   /**
    * Une ligne `HH:MM` d'un journal dont le jour n'est pas sûr (ni date sur la ligne, ni ligne de date sûre avant elle : salle-sources.ts, dater).
    * `heure` ne fait que la placer dans le fil ; elle n'entre dans aucun compteur du jour et ne s'accroche à aucun run.
@@ -145,11 +154,114 @@ export interface ChiffresSalle {
 }
 
 /** L1298 : ce que la commande de `salle.complement` imprime (salle-complement.ts) ; tout champ est facultatif. */
+export type ColonneTravail = 'code' | 'tests' | 'relecture' | 'correction';
+/** L1347 : un lot de la file, dans l'ordre où il sera pris. */
+export interface LotDeFile { lot?: string; projet?: string; titre?: string }
+/** L1347 : un travail hors lot (publication, banc, maintenance) : il occupe une machine sans être un lot. */
+export interface TravailHorsLot { nom?: string; detail?: string; machine?: string; debut?: string; colonne?: ColonneTravail; places?: number }
+
 export interface DonneesComplement {
   machines?: Record<string, { prises?: number; places?: number; temperature?: number; ecartee?: string }>;
   suivre?: { titre?: string; lot?: string; etat?: string }[];
   reste?: number;
   questions?: { texte?: string; depuis?: string }[];
+  /** L1347 : la file entière ; `n` son total, `lots` ceux qu'on sait nommer. */
+  file?: { n?: number; lots?: LotDeFile[] };
+  /** L1347 : absent : non mesuré ; `[]` : aucun en ce moment. */
+  travaux?: TravailHorsLot[];
+  /** L1347 : un arrêt voulu du moteur ; absent : rien n'est affirmé, jamais déduit d'un silence. */
+  moteur?: { etat?: 'marche' | 'arrete'; depuis?: string; raison?: string };
+}
+
+export type ColonneLot = 'code' | 'tests' | 'relecture' | 'correction' | 'entree' | 'integres' | 'afaire';
+/** La règle qui a placé un lot (docs/salle.md, « Places »). */
+export type RegleLot = '1' | '2' | '3' | '4' | '5' | '6' | '7a' | '7b' | '8a' | '8b' | '9a' | '9b' | '9c' | '10';
+/** Le signe d'une carte, un seul : il donne sa couleur et sa note. */
+export type SigneLot = 'lu' | 'bloque' | 'question' | 'attente' | 'ratee' | 'lent' | 'entrop' | 'horslot';
+
+/** L1347 : la moyenne exacte d'une étape, en minutes, et le nombre de mesures ; null : moins de 5 mesures. */
+export type Moyennes = Record<ColonneTravail, { minutes: number; mesures: number } | null>;
+
+/** L1347 (P1) : la place d'un lot, décidée par `placeDuLot` seule. */
+export interface PlaceLot {
+  /** « projet:lot », ou « projet:#<id du run> » pour un run sans lot. */
+  cle: string;
+  projet: string;
+  /** Le nom écrit : le lot, « sans lot », « L1 + 2 » pour une fournée, le nom d'un travail hors lot. */
+  lot: string;
+  titre: string;
+  titreCourt: string;
+  colonne: ColonneLot;
+  /** Absente d'un travail hors lot. */
+  regle?: RegleLot;
+  actif: boolean;
+  /** La machine du run, ou du travail hors lot ; absente d'un lot placé par une ligne. */
+  machine?: string;
+  /** Le début du passage en cours ou de l'attente. */
+  depuis: string;
+  /** L'heure où sa durée s'arrête : un run qui attend ou est bloqué, une machine muette ou figée. Absente : elle avance. */
+  jusqua?: string;
+  /** Le rang de la carte dans la rivière de sa machine, à partir de 1. */
+  rang?: number;
+  signe?: SigneLot;
+  note?: string;
+  /** Au-delà des places de sa machine : le cadre tireté, même quand la note est celle d'un lot lent. */
+  enTrop?: true;
+  /** D'une fournée : tous ses lots, porteur en premier. */
+  lots?: string[];
+  /** P14 : les revues non conformes depuis son premier lancement lu, et les défauts de la dernière quand une ligne les compte. */
+  refus?: number;
+  defauts?: number;
+  detail?: string;
+  places?: number;
+}
+
+/** L1347 : les nombres de lots par colonne (une fournée compte chacun de ses lots, un travail hors lot aucun). */
+export interface TotauxLots {
+  code: number; tests: number; relecture: number;
+  correction: { n: number; enCours: number; enFile: number };
+  entree: { n: number; ratees: number };
+  integres: number;
+  /** La somme des machines : leurs lots, leurs places connues (null : connues nulle part), et la ligne écrite. */
+  machines: { lots: number; places: number | null; texte: string };
+}
+
+/** L1347 : ce que la page écrit en tête de la rivière d'une machine. */
+export interface RiviereSalle {
+  machine: string;
+  lots: number;
+  /** null : inconnues, ou machine muette ; 0 : fermée. */
+  places: number | null;
+  /** Les places tenues par des runs en vol et des travaux hors lot. */
+  tenues: number;
+  /** Les places libres ; null : aucune mention (places inconnues ou à 0, machine muette, figée ou en lecture). */
+  libres: number | null;
+  /** « 4 lots, 3 places », « 2 lots, fermée », « lots inconnus ». */
+  texte: string;
+  /** Plus de places tenues ou prises que de places. */
+  depasse: boolean;
+  /** Muette ou figée : depuis quand. */
+  muette?: string;
+  figee?: string;
+  prises?: number;
+  temperature?: number;
+  ecartee?: string;
+}
+
+/** L1347 (P2) : la phrase d'état. */
+export interface PhraseSalle { etat: 'lecture' | 'arrete' | 'coince' | 'avance' | 'arret'; titre: string; detail: string }
+/** L1347 (P3) : une entrée de « À regarder », textes entiers. */
+export interface ARegarder { niveau: 'rouge' | 'jaune'; sujet: string; projet?: string; texte: string; depuis?: string }
+
+/** L1347 (P11) : « À faire ». `n` null : non mesuré ; `lots` sans ceux déjà placés ailleurs ; `lue` : l'heure de lecture ; `entiere` : la file entière. */
+export interface AFaire { n: number | null; lots: { cle: string; projet: string; lot: string; titre: string }[]; lue?: string; entiere: boolean }
+
+/** L1347 : l'histoire d'un lot, rendue par `GET /histoire?lot=<clé>` ; `duree` en minutes, `cout` en dollars, `auMoins` : un passage n'a pas de coût connu. */
+export interface HistoireLot {
+  cle: string; projet: string; lot: string; titre: string;
+  question?: string; reprendre?: string; lots?: string[];
+  passages: { etape: string; debut: string; fin?: string; cout?: number; resultat?: string; defauts?: number }[];
+  total: { duree: number; cout?: number; auMoins: boolean };
 }
 
 /** Ce que la page reçoit à chaque lecture. */
@@ -172,10 +284,20 @@ export interface VueSalle {
   /** L1298 : les chiffres comptés sur les sources déclarées ici. */
   chiffres?: ChiffresSalle;
   /**
-   * L1298 : la dernière sortie lisible de `salle.complement` et l'heure de sa lecture (`donnees` null et `lu` vide : aucune encore) ; `echec` : pourquoi
+   * L1298 : la dernière sortie lisible de `salle.complement` et l'heure de sa lecture (`donnees` null et `lu` vide : aucune encore ; `donnees` null
+   * et `lu` donné : périmée, L1347) ; `echec` : pourquoi
    * la dernière lecture a échoué ; `ecartes` : les champs du mauvais type, par leur chemin. Absent sans la clé, et avant la première lecture finie.
    */
   complement?: { donnees: DonneesComplement | null; lu: string; echec?: string; ecartes?: string[] };
+  /** L1347 : les places des lots et les textes de la page (salle-parcours.ts). */
+  lots?: PlaceLot[];
+  totaux?: TotauxLots;
+  rivieres?: RiviereSalle[];
+  afaire?: AFaire;
+  phrase?: PhraseSalle;
+  regarder?: ARegarder[];
+  /** L1347 : null tant que personne ne les calcule : ni barre, ni « lent ». */
+  moyennes?: Moyennes | null;
   /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
   sources?: string[];
   /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */

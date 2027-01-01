@@ -1,10 +1,10 @@
 // L1298 (D-134) : les chiffres de la salle enrichie, comptés sur les lignes entières des sources déclarées (jusqu'à 14 jours, pas les 24 h du fil).
 // Une fonction pure : des lignes et un instant. Une valeur est un nombre mesuré ou null ; 0 ne remplace jamais « non mesuré » (un jour sans aucune
 // ligne, des machines éteintes, n'a pas « 0 intégré »). Les lignes d'heure seule (jour pas sûr) et les pannes ne mesurent rien.
-import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { addDays, toDay, type Day } from '../dates.js';
 import { SEUILS_DEFAUT, type SeuilsSalle } from './salle-config.js';
-import { dedoublonner, estIntegration, estLance, estLivraison, estRevue, lotConnu, motDe, projetConnu } from './salle-evenements.js';
+import { auxNomsConnus, dedoublonner, estIntegration, estLance, estLivraison, estRevue, instantDe, motDe, parLigne } from './salle-evenements.js';
+import { livraisonDe, projetDuLot, verdictConforme } from './salle-lignes.js';
 import type { LectureSource } from './salle-sources.js';
 import type { ChiffresSalle, Evenement, MiseEnLigne } from './salle-types.js';
 
@@ -36,50 +36,15 @@ function mediane(valeurs: number[]): number | null {
   return unDixieme(v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2);
 }
 
-/**
- * Le verdict d'une ligne REVUE, lu à sa place seulement : en tête du texte, après « (branche sha) : » quand le moteur l'écrit. true : conforme ;
- * false : non conforme ou indécis ; null : rien de lisible à cette place (le reste de la ligne n'est pas interprété).
- */
-function verdictConforme(texte: string): boolean | null {
-  const verdict = texte.replace(/^\(\S+ [0-9a-f]{7,40}\) ?:? ?/, ''); // une branche n'a pas d'espace, mais peut avoir des parenthèses : « feat(x) »
-  if (conforme(verdict)) return true;
-  return nonConforme(verdict) || /^ind[ée]cis/i.test(verdict) ? false : null;
-}
-
-const SHA = /^[0-9a-f]{7,40}$/;
-
-/**
- * Le projet que nomme le champ lot (docs/salle.md : « projet:lot », le lot seul, ou vide) : ce qui précède « : » ; sans « : », le champ n'est un
- * projet que s'il est dans la liste des projets du dossier (ou un de leurs worktrees). Un lot seul n'en nomme aucun : null, rien n'est déduit.
- */
-function projetDuLot(lot: string, o: EntreesChiffres): string | null {
-  const i = lot.indexOf(':');
-  if (i > 0) return lot.slice(0, i);
-  const nom = projetConnu(lot, o.connus, o.worktrees);
-  return o.connus.includes(nom) ? nom : null;
-}
-
-/**
- * Le projet d'une ligne et le sha qu'elle livre, lus chacun à sa place, jamais à l'aspect d'un mot (un sha tout en chiffres ou tout en lettres est
- * un sha ; le nom hexadécimal d'une machine, le sha d'un autre dépôt cité plus loin n'en sont pas) :
- * - le projet : celui que nomme le champ lot (projetDuLot) ; sinon le premier mot du texte (après une machine déclarée) s'il est un projet du
- *   dossier ; sinon null ;
- * - le sha : le champ « sha=<sha> » du texte ; sinon, sur une ligne sans lot, le mot qui suit le projet ; ailleurs null.
- */
-function livraisonDe(e: Evenement, o: EntreesChiffres): { projet: string | null; sha: string | null } {
-  const mots = e.texte.split(/\s+/), champ = mots.find((m) => m.startsWith('sha='))?.slice(4);
-  const duLot = projetDuLot(e.lot, o), i = o.machines?.includes(mots[0]!) ? 1 : 0, nom = (mots[i] ?? '').replace(/:$/, '');
-  const projet = duLot ?? (o.connus.includes(nom) ? nom : null);
-  const sha = champ !== undefined ? champ : !e.lot && projet ? mots[i + 1] ?? '' : '';
-  return { projet, sha: SHA.test(sha) ? sha.slice(0, 9) : null };
-}
+/** Le jour local d'une ligne. */
+const jourDe = parLigne((e) => toDay(new Date(e.heure)));
 
 const mesure = (e: Evenement) => !e.panne && !e.heureSeule;
 
 /** Les lignes qui comptent, chacune une fois, dans l'ordre du temps (à la même minute, l'ordre du journal), jusqu'à la fin d'aujourd'hui. */
 function lignesComptees(evs: Evenement[], o: EntreesChiffres, aujourdhui: Day): Ligne[] {
-  return dedoublonner(evs.filter(mesure).map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, o.connus, o.worktrees) } : e)))
-    .map((e) => ({ e, t: Date.parse(e.heure), jour: toDay(new Date(e.heure)) }))
+  return dedoublonner(evs.filter(mesure).map(auxNomsConnus(o.connus, o.worktrees)))
+    .map((e) => ({ e, t: instantDe(e), jour: jourDe(e) }))
     .filter((l) => l.jour <= aujourdhui)
     .sort((a, b) => a.t - b.t);
 }
@@ -90,7 +55,7 @@ function lignesComptees(evs: Evenement[], o: EntreesChiffres, aujourdhui: Day): 
  */
 function premierJourEntier(s: LectureSource): Day | null {
   if (!s.tronque) return null;
-  const premiere = s.evs.filter(mesure).reduce((min, e) => Math.min(min, Date.parse(e.heure)), Infinity);
+  const premiere = s.evs.filter(mesure).reduce((min, e) => Math.min(min, instantDe(e)), Infinity);
   return premiere === Infinity ? '9999-12-31' as Day : addDays(toDay(new Date(premiere)), 1);
 }
 
@@ -98,7 +63,7 @@ function premierJourEntier(s: LectureSource): Day | null {
 function joursEntiers(o: EntreesChiffres, aujourdhui: Day) {
   const sources = o.lectures.map((s) => ({ evs: s.evs, entier: premierJourEntier(s) }));
   const lignes = lignesComptees(sources.flatMap(({ evs, entier }) =>
-    (entier === null ? evs : evs.filter((e) => toDay(new Date(e.heure)) >= entier))), o, aujourdhui);
+    (entier === null ? evs : evs.filter((e) => jourDe(e) >= entier))), o, aujourdhui);
   // une source lue en partie qui écrit des intégrations manque aux jours d'avant : ils ne sont pas mesurés, quoi qu'en disent les autres
   const coupes = sources.flatMap(({ evs, entier }) => (entier !== null && evs.some(estIntegration) ? [entier] : []));
   const premier = [...(lignes[0] ? [lignes[0].jour] : []), ...coupes].sort().at(-1) ?? null;
@@ -107,7 +72,10 @@ function joursEntiers(o: EntreesChiffres, aujourdhui: Day) {
   return { lignes, premier, incomplet };
 }
 
-/** Les lots distincts intégrés, par jour ; un jour lu sans intégration a un ensemble vide, un jour sans ligne n'a pas d'entrée. */
+/**
+ * Les lots distincts intégrés, par jour ; un jour lu sans intégration a un ensemble vide, un jour sans ligne n'a pas d'entrée. L1347 (L1323) : un lot
+ * qu'une source écrit sans son projet (« L1 ») et une autre avec (« alpha:L1 ») compte une fois ; deux projets qui ont chacun leur L1, deux fois.
+ */
 function lotsParJour(lignes: Ligne[], depuis: Day | null): Map<Day, Set<string>> {
   const jours = new Map<Day, Set<string>>();
   for (const l of lignes) {
@@ -115,6 +83,10 @@ function lotsParJour(lignes: Ligne[], depuis: Day | null): Map<Day, Set<string>>
     const lots = jours.get(l.jour) ?? new Set<string>();
     jours.set(l.jour, lots);
     if (l.e.lot && estIntegration(l.e)) lots.add(l.e.lot);
+  }
+  for (const lots of jours.values()) {
+    const avecProjet = new Set([...lots].flatMap((l) => (l.includes(':') ? [l.slice(l.indexOf(':') + 1)] : [])));
+    for (const l of lots) if (avecProjet.has(l)) lots.delete(l);
   }
   return jours;
 }

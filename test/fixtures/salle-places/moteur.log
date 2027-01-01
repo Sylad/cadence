@@ -1,0 +1,39 @@
+2026-12-29 09:10 LANCÉ nord beta:B20
+2026-12-29 10:02 A_REVOIR nord beta:B20 : 2 commit(s) gardés sur la branche nord/B20 jusqu'à la revue
+2026-12-29 10:04 RELECTURE beta:B20 : sonnet, 1re passe
+2026-12-29 10:12 REVUE beta:B20 (nord/B20 d4b45c23b) : conforme → .cadence/revues/beta-B20.md
+2026-12-29 10:13 INTÉGRÉ-AUTO beta:B20 : beta:B20 : conforme, sur main, clos (testé)
+2026-12-30 08:05 LANCÉ nord alpha:L190
+2026-12-30 08:50 A_REVOIR nord alpha:L190 : 3 commit(s) gardés sur la branche nord/L190 jusqu'à la revue
+2026-12-30 08:52 RELECTURE alpha:L190 : sonnet, 1re passe
+2026-12-30 09:01 REVUE alpha:L190 (nord/L190 3928a9ef5) : conforme → .cadence/revues/alpha-L190.md
+2026-12-30 09:02 INTÉGRÉ-AUTO alpha:L190 : alpha:L190 : conforme, sur main, clos (testé)
+2026-12-30 09:20 LIVRÉ alpha 3928a9ef5
+2026-12-30 09:30 LANCÉ sud beta:B21
+2026-12-30 10:15 A_REVOIR sud beta:B21 : 1 commit(s) gardés sur la branche sud/B21 jusqu'à la revue
+2026-12-30 10:20 REVUE beta:B21 (sud/B21 3a4e21f1b) : non conforme → .cadence/revues/beta-B21.md
+2026-12-30 10:20 CORRECTION-AUTO beta:B21 : en tête du moteur (non conforme n° 1)
+2026-12-30 10:25 LANCÉ sud beta:B21
+2026-12-30 10:58 A_REVOIR sud beta:B21 : 2 commit(s) gardés sur la branche sud/B21 jusqu'à la revue
+2026-12-30 11:10 REVUE beta:B21 (sud/B21 7c183b31) : conforme → .cadence/revues/beta-B21.md
+2026-12-30 11:11 INTÉGRÉ-AUTO beta:B21 : beta:B21 : conforme, sur main, clos (testé)
+2026-12-30 12:30 LANCÉ est alpha:L204
+2026-12-30 13:05 LANCÉ nord beta:B35
+2026-12-30 13:58 A_REVOIR nord beta:B35 : 2 commit(s) gardés sur la branche nord/B35 jusqu'à la revue
+2026-12-30 14:20 REVUE beta:B35 (nord/B35 07797fa81) : conforme → .cadence/revues/beta-B35.md
+2026-12-30 14:27 SUITE-ÉCHEC beta:B35 : report impossible sur main
+2026-12-30 14:40 LANCÉ nord beta:B32
+2026-12-30 15:15 LANCÉ sud alpha:L203
+2026-12-30 15:30 A_REVOIR nord beta:B32 : 4 commit(s) gardés sur la branche nord/B32 jusqu'à la revue
+2026-12-30 15:41 REVUE beta:B32 (nord/B32 811b941a0) : non conforme, 3 défauts → .cadence/revues/beta-B32.md
+2026-12-30 15:41 CORRECTION-AUTO beta:B32 : en tête du moteur (non conforme n° 1)
+2026-12-30 16:02 QUESTION sud alpha:L203 : décision du lead avant la suite
+2026-12-30 16:10 LANCÉ nord alpha:L202
+2026-12-30 16:44 LIVRAISON-BLOQUÉE beta : porte rouge au sha 811b941a0 — runs en vol : 2
+2026-12-30 17:00 LANCÉ sud alpha:L210
+2026-12-30 17:05 LANCÉ nord beta:B34
+2026-12-30 17:20 LANCÉ nord alpha:L201
+2026-12-30 17:35 LANCÉ nord beta:B32
+2026-12-30 17:38 A_REVOIR nord beta:B34 : 1 commit(s) gardés sur la branche nord/B34 jusqu'à la revue
+2026-12-30 17:50 LANCÉ nord beta:B31
+2026-12-30 17:53 RELECTURE beta:B34 : sonnet, 1re passe

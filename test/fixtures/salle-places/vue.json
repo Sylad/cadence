@@ -1,0 +1,1327 @@
+{
+ "maintenant": "2026-12-30T17:00:00.000Z",
+ "machines": [
+  {
+   "nom": "nord",
+   "libelle": "",
+   "lire": "commande",
+   "lu": "2026-12-30T17:00:00.000Z",
+   "runs": [
+    {
+     "id": "20261230162000-201",
+     "projet": "alpha",
+     "lot": "L201",
+     "demande": "Lot L201",
+     "machine": "nord",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T16:20:00.000Z",
+       "fin": "2026-12-30T16:20:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T16:20:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T16:20:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T16:20:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "modele": "opus",
+     "cout": 1.2
+    },
+    {
+     "id": "20261230151000-202",
+     "projet": "alpha",
+     "lot": "L202",
+     "demande": "Lot L202",
+     "machine": "nord",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Porte",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T15:10:00.000Z",
+       "fin": "2026-12-30T15:10:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "fait",
+       "debut": "2026-12-30T15:10:00.000Z",
+       "fin": "2026-12-30T16:05:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "actif",
+       "debut": "2026-12-30T16:05:00.000Z"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T15:10:00.000Z",
+       "fin": "2026-12-30T16:05:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "debut": "2026-12-30T16:05:00.000Z",
+       "fin": "2026-12-30T16:20:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T16:20:00.000Z",
+       "fin": "2026-12-30T16:48:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "debut": "2026-12-30T16:48:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T15:10:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "modele": "opus",
+     "cout": 3.4
+    },
+    {
+     "id": "20261230163500-32",
+     "projet": "beta",
+     "lot": "B32",
+     "demande": "Lot B32",
+     "machine": "nord",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T16:35:00.000Z",
+       "fin": "2026-12-30T16:35:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T16:35:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T16:35:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T16:35:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "modele": "sonnet"
+    },
+    {
+     "id": "20261230165000-31",
+     "projet": "beta",
+     "lot": "B31",
+     "demande": "Lot B31",
+     "machine": "nord",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T16:50:00.000Z",
+       "fin": "2026-12-30T16:50:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T16:50:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T16:50:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T16:50:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "modele": "opus"
+    }
+   ]
+  },
+  {
+   "nom": "sud",
+   "libelle": "",
+   "lire": "commande",
+   "lu": "2026-12-30T17:00:00.000Z",
+   "runs": [
+    {
+     "id": "20261230160000-210",
+     "projet": "alpha",
+     "lot": "L210",
+     "lots": [
+      "L210",
+      "L211",
+      "L212"
+     ],
+     "demande": "Lots L210, L211, L212",
+     "machine": "sud",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T16:00:00.000Z",
+       "fin": "2026-12-30T16:00:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T16:00:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T16:00:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T16:00:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "modele": "opus"
+    },
+    {
+     "id": "20261230141500-203",
+     "projet": "alpha",
+     "lot": "L203",
+     "demande": "Lot L203",
+     "machine": "sud",
+     "statut": "attend",
+     "raison": "question posée",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T14:15:00.000Z",
+       "fin": "2026-12-30T14:15:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T14:15:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T14:15:00.000Z",
+       "fin": "2026-12-30T15:02:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T14:15:00.000Z",
+     "dernier": "2026-12-30T17:00:00.000Z",
+     "posee": "2026-12-30T15:02:00.000Z",
+     "modele": "opus",
+     "cout": 2.1,
+     "reprendre": "cadence run --reponse 20261230141500-203 \"…\"",
+     "nettoyage": "reprendre",
+     "question": "DÉCISION-LEAD : La légende reste-t-elle ouverte sur un téléphone ? Ouverte, elle couvre la moitié de la carte ; fermée, il faut un geste pour la lire. Recomman… (question entière : /srv/etats/alpha-20261230141500-203.json)",
+     "depot": "/srv/projets/alpha"
+    }
+   ]
+  },
+  {
+   "nom": "est",
+   "libelle": "",
+   "lire": "commande",
+   "lu": "2026-12-30T11:58:00.000Z",
+   "runs": [
+    {
+     "id": "20261230113000-204",
+     "projet": "alpha",
+     "lot": "L204",
+     "demande": "Lot L204",
+     "machine": "est",
+     "statut": "vol",
+     "raison": "",
+     "etape": "Session",
+     "etapes": [
+      {
+       "nom": "Lancé",
+       "etat": "fait",
+       "debut": "2026-12-30T11:30:00.000Z",
+       "fin": "2026-12-30T11:30:00.000Z"
+      },
+      {
+       "nom": "Session",
+       "etat": "actif",
+       "debut": "2026-12-30T11:30:00.000Z"
+      },
+      {
+       "nom": "Porte",
+       "etat": "avenir"
+      },
+      {
+       "nom": "Intégré",
+       "etat": "avenir"
+      }
+     ],
+     "passages": [
+      {
+       "nom": "Session",
+       "debut": "2026-12-30T11:30:00.000Z"
+      }
+     ],
+     "debut": "2026-12-30T11:30:00.000Z",
+     "dernier": "2026-12-30T11:58:00.000Z",
+     "modele": "opus"
+    }
+   ],
+   "erreur": "ssh : délai de connexion dépassé",
+   "erreurDepuis": "2026-12-30T11:58:00.000Z"
+  }
+ ],
+ "bloqueApresMin": 20,
+ "evenements": [
+  {
+   "machine": "sud",
+   "lot": "alpha:L203",
+   "run": "20261230141500-203",
+   "heure": "2026-12-30T17:00:00.000Z",
+   "type": "question",
+   "texte": "question posée",
+   "phrase": {
+    "texte": "L203 pose une question",
+    "niveau": "jaune"
+   }
+  },
+  {
+   "heure": "2026-12-30T16:53:00.000Z",
+   "type": "relecture",
+   "machine": "",
+   "lot": "beta:B34",
+   "texte": "sonnet, 1re passe",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B34 relu par sonnet"
+   }
+  },
+  {
+   "machine": "nord",
+   "lot": "beta:B31",
+   "run": "20261230165000-31",
+   "heure": "2026-12-30T16:50:00.000Z",
+   "type": "lance",
+   "texte": "Lot B31"
+  },
+  {
+   "machine": "nord",
+   "lot": "beta:B31",
+   "run": "20261230165000-31",
+   "heure": "2026-12-30T16:50:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T16:50:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "beta:B31",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B31 lancé sur nord"
+   }
+  },
+  {
+   "heure": "2026-12-30T16:38:00.000Z",
+   "type": "a_revoir",
+   "machine": "nord",
+   "lot": "beta:B34",
+   "texte": "1 commit(s) gardés sur la branche nord/B34 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B34 codé, attend un relecteur"
+   }
+  },
+  {
+   "machine": "nord",
+   "lot": "beta:B32",
+   "run": "20261230163500-32",
+   "heure": "2026-12-30T16:35:00.000Z",
+   "type": "lance",
+   "texte": "Lot B32"
+  },
+  {
+   "machine": "nord",
+   "lot": "beta:B32",
+   "run": "20261230163500-32",
+   "heure": "2026-12-30T16:35:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T16:35:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "beta:B32",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B32 lancé sur nord"
+   }
+  },
+  {
+   "machine": "nord",
+   "lot": "alpha:L201",
+   "run": "20261230162000-201",
+   "heure": "2026-12-30T16:20:00.000Z",
+   "type": "lance",
+   "texte": "Lot L201"
+  },
+  {
+   "machine": "nord",
+   "lot": "alpha:L201",
+   "run": "20261230162000-201",
+   "heure": "2026-12-30T16:20:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T16:20:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "alpha:L201",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L201 lancé sur nord"
+   }
+  },
+  {
+   "machine": "nord",
+   "lot": "alpha:L202",
+   "run": "20261230151000-202",
+   "heure": "2026-12-30T16:05:00.000Z",
+   "type": "porte",
+   "texte": "porte commence"
+  },
+  {
+   "heure": "2026-12-30T16:05:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "beta:B34",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B34 lancé sur nord"
+   }
+  },
+  {
+   "machine": "sud",
+   "lot": "alpha:L210",
+   "run": "20261230160000-210",
+   "heure": "2026-12-30T16:00:00.000Z",
+   "type": "lance",
+   "texte": "Lots L210, L211, L212"
+  },
+  {
+   "machine": "sud",
+   "lot": "alpha:L210",
+   "run": "20261230160000-210",
+   "heure": "2026-12-30T16:00:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T16:00:00.000Z",
+   "type": "lancé",
+   "machine": "sud",
+   "lot": "alpha:L210",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L210 lancé sur sud"
+   }
+  },
+  {
+   "heure": "2026-12-30T15:44:00.000Z",
+   "type": "livraison-bloquée",
+   "machine": "",
+   "lot": "",
+   "texte": "beta : porte rouge au sha 811b941a0 — runs en vol : 2",
+   "source": "moteur",
+   "phrase": {
+    "texte": "beta : mise en ligne bloquée",
+    "niveau": "jaune"
+   }
+  },
+  {
+   "machine": "nord",
+   "lot": "alpha:L202",
+   "run": "20261230151000-202",
+   "heure": "2026-12-30T15:10:00.000Z",
+   "type": "lance",
+   "texte": "Lot L202"
+  },
+  {
+   "machine": "nord",
+   "lot": "alpha:L202",
+   "run": "20261230151000-202",
+   "heure": "2026-12-30T15:10:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T15:10:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "alpha:L202",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L202 lancé sur nord"
+   }
+  },
+  {
+   "heure": "2026-12-30T15:02:00.000Z",
+   "type": "question",
+   "machine": "sud",
+   "lot": "alpha:L203",
+   "texte": "décision du lead avant la suite",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L203 pose une question",
+    "niveau": "jaune"
+   }
+  },
+  {
+   "heure": "2026-12-30T14:41:00.000Z",
+   "type": "revue",
+   "machine": "",
+   "lot": "beta:B32",
+   "texte": "(nord/B32 811b941a0) : non conforme, 3 défauts → .cadence/revues/beta-B32.md",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B32 à corriger"
+   }
+  },
+  {
+   "heure": "2026-12-30T14:41:00.000Z",
+   "type": "correction-auto",
+   "machine": "",
+   "lot": "beta:B32",
+   "texte": "en tête du moteur (non conforme n° 1)",
+   "source": "moteur"
+  },
+  {
+   "heure": "2026-12-30T14:30:00.000Z",
+   "type": "a_revoir",
+   "machine": "nord",
+   "lot": "beta:B32",
+   "texte": "4 commit(s) gardés sur la branche nord/B32 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B32 codé, attend un relecteur"
+   }
+  },
+  {
+   "machine": "sud",
+   "lot": "alpha:L203",
+   "run": "20261230141500-203",
+   "heure": "2026-12-30T14:15:00.000Z",
+   "type": "lance",
+   "texte": "Lot L203"
+  },
+  {
+   "machine": "sud",
+   "lot": "alpha:L203",
+   "run": "20261230141500-203",
+   "heure": "2026-12-30T14:15:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T14:15:00.000Z",
+   "type": "lancé",
+   "machine": "sud",
+   "lot": "alpha:L203",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L203 lancé sur sud"
+   }
+  },
+  {
+   "heure": "2026-12-30T13:40:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "beta:B32",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B32 lancé sur nord"
+   }
+  },
+  {
+   "heure": "2026-12-30T13:27:00.000Z",
+   "type": "suite-échec",
+   "machine": "",
+   "lot": "beta:B35",
+   "texte": "report impossible sur main",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B35 : entrée ratée",
+    "niveau": "jaune"
+   }
+  },
+  {
+   "heure": "2026-12-30T13:20:00.000Z",
+   "type": "revue",
+   "machine": "",
+   "lot": "beta:B35",
+   "texte": "(nord/B35 07797fa81) : conforme → .cadence/revues/beta-B35.md",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B35 conforme"
+   }
+  },
+  {
+   "heure": "2026-12-30T12:58:00.000Z",
+   "type": "a_revoir",
+   "machine": "nord",
+   "lot": "beta:B35",
+   "texte": "2 commit(s) gardés sur la branche nord/B35 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B35 codé, attend un relecteur"
+   }
+  },
+  {
+   "heure": "2026-12-30T12:05:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "beta:B35",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B35 lancé sur nord"
+   }
+  },
+  {
+   "machine": "est",
+   "lot": "alpha:L204",
+   "run": "20261230113000-204",
+   "heure": "2026-12-30T11:30:00.000Z",
+   "type": "lance",
+   "texte": "Lot L204"
+  },
+  {
+   "machine": "est",
+   "lot": "alpha:L204",
+   "run": "20261230113000-204",
+   "heure": "2026-12-30T11:30:00.000Z",
+   "type": "session",
+   "texte": "session commence"
+  },
+  {
+   "heure": "2026-12-30T11:30:00.000Z",
+   "type": "lancé",
+   "machine": "est",
+   "lot": "alpha:L204",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L204 lancé sur est"
+   }
+  },
+  {
+   "heure": "2026-12-30T10:11:00.000Z",
+   "type": "intégré-auto",
+   "machine": "",
+   "lot": "beta:B21",
+   "texte": "beta:B21 : conforme, sur main, clos (testé)",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 intégré",
+    "niveau": "vert"
+   }
+  },
+  {
+   "heure": "2026-12-30T10:10:00.000Z",
+   "type": "revue",
+   "machine": "",
+   "lot": "beta:B21",
+   "texte": "(sud/B21 7c183b31) : conforme → .cadence/revues/beta-B21.md",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 conforme"
+   }
+  },
+  {
+   "heure": "2026-12-30T09:58:00.000Z",
+   "type": "a_revoir",
+   "machine": "sud",
+   "lot": "beta:B21",
+   "texte": "2 commit(s) gardés sur la branche sud/B21 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 codé, attend un relecteur"
+   }
+  },
+  {
+   "heure": "2026-12-30T09:25:00.000Z",
+   "type": "lancé",
+   "machine": "sud",
+   "lot": "beta:B21",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 lancé sur sud"
+   }
+  },
+  {
+   "heure": "2026-12-30T09:20:00.000Z",
+   "type": "revue",
+   "machine": "",
+   "lot": "beta:B21",
+   "texte": "(sud/B21 3a4e21f1b) : non conforme → .cadence/revues/beta-B21.md",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 à corriger"
+   }
+  },
+  {
+   "heure": "2026-12-30T09:20:00.000Z",
+   "type": "correction-auto",
+   "machine": "",
+   "lot": "beta:B21",
+   "texte": "en tête du moteur (non conforme n° 1)",
+   "source": "moteur"
+  },
+  {
+   "heure": "2026-12-30T09:15:00.000Z",
+   "type": "a_revoir",
+   "machine": "sud",
+   "lot": "beta:B21",
+   "texte": "1 commit(s) gardés sur la branche sud/B21 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 codé, attend un relecteur"
+   }
+  },
+  {
+   "heure": "2026-12-30T08:30:00.000Z",
+   "type": "lancé",
+   "machine": "sud",
+   "lot": "beta:B21",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "B21 lancé sur sud"
+   }
+  },
+  {
+   "heure": "2026-12-30T08:20:00.000Z",
+   "type": "livré",
+   "machine": "",
+   "lot": "",
+   "texte": "alpha 3928a9ef5",
+   "source": "moteur",
+   "phrase": {
+    "texte": "alpha mis en ligne",
+    "niveau": "vert"
+   }
+  },
+  {
+   "heure": "2026-12-30T08:02:00.000Z",
+   "type": "intégré-auto",
+   "machine": "",
+   "lot": "alpha:L190",
+   "texte": "alpha:L190 : conforme, sur main, clos (testé)",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L190 intégré",
+    "niveau": "vert"
+   }
+  },
+  {
+   "heure": "2026-12-30T08:01:00.000Z",
+   "type": "revue",
+   "machine": "",
+   "lot": "alpha:L190",
+   "texte": "(nord/L190 3928a9ef5) : conforme → .cadence/revues/alpha-L190.md",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L190 conforme"
+   }
+  },
+  {
+   "heure": "2026-12-30T07:52:00.000Z",
+   "type": "relecture",
+   "machine": "",
+   "lot": "alpha:L190",
+   "texte": "sonnet, 1re passe",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L190 relu par sonnet"
+   }
+  },
+  {
+   "heure": "2026-12-30T07:50:00.000Z",
+   "type": "a_revoir",
+   "machine": "nord",
+   "lot": "alpha:L190",
+   "texte": "3 commit(s) gardés sur la branche nord/L190 jusqu'à la revue",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L190 codé, attend un relecteur"
+   }
+  },
+  {
+   "heure": "2026-12-30T07:05:00.000Z",
+   "type": "lancé",
+   "machine": "nord",
+   "lot": "alpha:L190",
+   "texte": "lancé",
+   "source": "moteur",
+   "phrase": {
+    "texte": "L190 lancé sur nord"
+   }
+  }
+ ],
+ "projets": [
+  {
+   "nom": "alpha",
+   "rang": 1,
+   "commits30": 12,
+   "integresAujourdhui": 0
+  },
+  {
+   "nom": "beta",
+   "rang": 2,
+   "commits30": 12,
+   "integresAujourdhui": 0
+  }
+ ],
+ "compteurs": {
+  "lances": 13,
+  "integresSeuls": 2,
+  "revues": 5
+ },
+ "prod": true,
+ "sources": [
+  "moteur"
+ ],
+ "chiffres": {
+  "depuis": "2026-12-29T08:10:00.000Z",
+  "integres": {
+   "n": 2,
+   "record": {
+    "n": 1,
+    "jour": "2026-12-29"
+   },
+   "rouge": false,
+   "borne": {
+    "sousPourcentDuRecord": 10,
+    "desHeure": 14
+   }
+  },
+  "premierCoup": {
+   "n": 1,
+   "sur": 2,
+   "pourcent": 50,
+   "rouge": false,
+   "borne": {
+    "sousPourcent": 40,
+    "desLots": 5
+   }
+  },
+  "delai": {
+   "minutes": 79,
+   "lots": 2,
+   "rouge": false,
+   "borne": {
+    "desMinutes": 480
+   }
+  },
+  "attenteRelecture": {
+   "minutes": 11,
+   "relectures": 5,
+   "rouge": false,
+   "borne": {
+    "desMinutes": 60
+   }
+  },
+  "etapes": {
+   "lances": 13,
+   "relus": 5,
+   "conformes": 3,
+   "integres": 2,
+   "misEnLigne": 1,
+   "renvois": 2
+  },
+  "parJour": [
+   {
+    "jour": "2026-12-17",
+    "n": null
+   },
+   {
+    "jour": "2026-12-18",
+    "n": null
+   },
+   {
+    "jour": "2026-12-19",
+    "n": null
+   },
+   {
+    "jour": "2026-12-20",
+    "n": null
+   },
+   {
+    "jour": "2026-12-21",
+    "n": null
+   },
+   {
+    "jour": "2026-12-22",
+    "n": null
+   },
+   {
+    "jour": "2026-12-23",
+    "n": null
+   },
+   {
+    "jour": "2026-12-24",
+    "n": null
+   },
+   {
+    "jour": "2026-12-25",
+    "n": null
+   },
+   {
+    "jour": "2026-12-26",
+    "n": null
+   },
+   {
+    "jour": "2026-12-27",
+    "n": null
+   },
+   {
+    "jour": "2026-12-28",
+    "n": null
+   },
+   {
+    "jour": "2026-12-29",
+    "n": 1
+   },
+   {
+    "jour": "2026-12-30",
+    "n": 2
+   }
+  ],
+  "parProjet": {
+   "depuis": "2026-12-29",
+   "projets": [
+    {
+     "projet": "beta",
+     "n": 2
+    },
+    {
+     "projet": "alpha",
+     "n": 1
+    }
+   ]
+  },
+  "enLigne": [
+   {
+    "projet": "alpha",
+    "heure": "2026-12-30T08:20:00.000Z",
+    "sha": "3928a9ef5"
+   }
+  ]
+ },
+ "complement": {
+  "donnees": {
+   "machines": {
+    "nord": {
+     "prises": 4,
+     "places": 3,
+     "temperature": 64
+    },
+    "sud": {
+     "prises": 1,
+     "places": 2,
+     "temperature": 51
+    },
+    "est": {
+     "places": 1
+    }
+   },
+   "questions": [
+    {
+     "texte": "Le rapport du mois part-il à tous les lecteurs, ou aux seuls abonnés ?",
+     "depuis": "2026-12-30T15:30:00.000Z"
+    }
+   ],
+   "file": {
+    "n": 14,
+    "lots": [
+     {
+      "lot": "L201",
+      "projet": "alpha",
+      "titre": "Tri des lignes par date"
+     },
+     {
+      "lot": "L220",
+      "projet": "alpha",
+      "titre": "Export du tableau en CSV"
+     },
+     {
+      "lot": "B40",
+      "projet": "beta",
+      "titre": "Page d'aide"
+     }
+    ]
+   },
+   "travaux": [],
+   "moteur": {
+    "etat": "marche"
+   }
+  },
+  "lu": "2026-12-30T17:00:00.000Z"
+ },
+ "lots": [
+  {
+   "cle": "alpha:L201",
+   "projet": "alpha",
+   "lot": "L201",
+   "titre": "Tri des lignes par date",
+   "titreCourt": "Tri des lignes par date",
+   "regle": "1",
+   "colonne": "code",
+   "actif": true,
+   "depuis": "2026-12-30T16:20:00.000Z",
+   "machine": "nord",
+   "rang": 1
+  },
+  {
+   "cle": "beta:B31",
+   "projet": "beta",
+   "lot": "B31",
+   "titre": "Envoi du courrier du soir",
+   "titreCourt": "Envoi du courrier du soir",
+   "regle": "1",
+   "colonne": "code",
+   "actif": true,
+   "depuis": "2026-12-30T16:50:00.000Z",
+   "machine": "nord",
+   "enTrop": true,
+   "signe": "entrop",
+   "note": "en trop",
+   "rang": 4
+  },
+  {
+   "cle": "alpha:L203",
+   "projet": "alpha",
+   "lot": "L203",
+   "titre": "Légende de la carte sur un téléphone",
+   "titreCourt": "Légende de la carte sur un téléphone",
+   "regle": "1",
+   "colonne": "code",
+   "actif": false,
+   "depuis": "2026-12-30T14:15:00.000Z",
+   "jusqua": "2026-12-30T15:02:00.000Z",
+   "machine": "sud",
+   "signe": "question",
+   "note": "question",
+   "rang": 1
+  },
+  {
+   "cle": "alpha:L210",
+   "projet": "alpha",
+   "lot": "L210 + 2",
+   "titre": "Couleurs du thème sombre",
+   "titreCourt": "Couleurs du thème sombre",
+   "regle": "1",
+   "colonne": "code",
+   "actif": true,
+   "depuis": "2026-12-30T16:00:00.000Z",
+   "machine": "sud",
+   "lots": [
+    "L210",
+    "L211",
+    "L212"
+   ],
+   "rang": 2
+  },
+  {
+   "cle": "alpha:L204",
+   "projet": "alpha",
+   "lot": "L204",
+   "titre": "Recherche sans accents",
+   "titreCourt": "Recherche sans accents",
+   "regle": "1",
+   "colonne": "code",
+   "actif": false,
+   "depuis": "2026-12-30T11:30:00.000Z",
+   "jusqua": "2026-12-30T11:58:00.000Z",
+   "machine": "est",
+   "signe": "lu",
+   "note": "lu à 12 h 58",
+   "rang": 1
+  },
+  {
+   "cle": "alpha:L202",
+   "projet": "alpha",
+   "lot": "L202",
+   "titre": "Import d'un tableau de 100 000 lignes : lecture par morceaux, sans bloquer la page",
+   "titreCourt": "Import d'un tableau de 100 000 lignes",
+   "regle": "3",
+   "colonne": "tests",
+   "actif": true,
+   "depuis": "2026-12-30T16:48:00.000Z",
+   "machine": "nord",
+   "rang": 3
+  },
+  {
+   "cle": "beta:B34",
+   "projet": "beta",
+   "lot": "B34",
+   "titre": "Images plus légères",
+   "titreCourt": "Images plus légères",
+   "regle": "6",
+   "colonne": "relecture",
+   "actif": true,
+   "depuis": "2026-12-30T16:53:00.000Z",
+   "note": "par sonnet"
+  },
+  {
+   "cle": "beta:B32",
+   "projet": "beta",
+   "lot": "B32",
+   "titre": "Le nombre d'abonnés est juste",
+   "titreCourt": "Le nombre d'abonnés est juste",
+   "regle": "2",
+   "colonne": "correction",
+   "actif": true,
+   "depuis": "2026-12-30T16:35:00.000Z",
+   "note": "1 refus",
+   "machine": "nord",
+   "refus": 1,
+   "defauts": 3,
+   "rang": 2
+  },
+  {
+   "cle": "beta:B35",
+   "projet": "beta",
+   "lot": "B35",
+   "titre": "Pied de page",
+   "titreCourt": "Pied de page",
+   "regle": "7a",
+   "colonne": "entree",
+   "actif": false,
+   "depuis": "2026-12-30T13:27:00.000Z",
+   "note": "ratée",
+   "signe": "ratee"
+  },
+  {
+   "cle": "beta:B21",
+   "projet": "beta",
+   "lot": "B21",
+   "titre": "Lien vers les archives",
+   "titreCourt": "Lien vers les archives",
+   "regle": "5",
+   "colonne": "integres",
+   "actif": false,
+   "depuis": "2026-12-30T10:11:00.000Z",
+   "refus": 1
+  },
+  {
+   "cle": "alpha:L190",
+   "projet": "alpha",
+   "lot": "L190",
+   "titre": "Filtre des lignes vides",
+   "titreCourt": "Filtre des lignes vides",
+   "regle": "5",
+   "colonne": "integres",
+   "actif": false,
+   "depuis": "2026-12-30T08:02:00.000Z"
+  }
+ ],
+ "totaux": {
+  "code": 7,
+  "tests": 1,
+  "relecture": 1,
+  "correction": {
+   "n": 1,
+   "enCours": 1,
+   "enFile": 0
+  },
+  "entree": {
+   "n": 1,
+   "ratees": 1
+  },
+  "integres": 2,
+  "machines": {
+   "lots": 9,
+   "places": 5,
+   "texte": "9 lots, 5 places"
+  }
+ },
+ "rivieres": [
+  {
+   "machine": "nord",
+   "lots": 4,
+   "places": 3,
+   "tenues": 4,
+   "libres": 0,
+   "texte": "4 lots, 3 places",
+   "depasse": true,
+   "prises": 4,
+   "temperature": 64
+  },
+  {
+   "machine": "sud",
+   "lots": 4,
+   "places": 2,
+   "tenues": 1,
+   "libres": 1,
+   "texte": "4 lots, 2 places",
+   "depasse": false,
+   "prises": 1,
+   "temperature": 51
+  },
+  {
+   "machine": "est",
+   "lots": 1,
+   "places": null,
+   "tenues": 1,
+   "libres": null,
+   "texte": "1 lot",
+   "depasse": false,
+   "muette": "2026-12-30T11:58:00.000Z"
+  }
+ ],
+ "moyennes": null,
+ "afaire": {
+  "n": 13,
+  "lots": [
+   {
+    "cle": "alpha:L220",
+    "projet": "alpha",
+    "lot": "L220",
+    "titre": "Export du tableau en CSV"
+   },
+   {
+    "cle": "beta:B40",
+    "projet": "beta",
+    "lot": "B40",
+    "titre": "Page d'aide"
+   }
+  ],
+  "entiere": true,
+  "lue": "2026-12-30T17:00:00.000Z"
+ },
+ "phrase": {
+  "etat": "coince",
+  "titre": "Ça coince",
+  "detail": "1 machine muette, le reste avance"
+ },
+ "regarder": [
+  {
+   "niveau": "rouge",
+   "sujet": "est",
+   "depuis": "2026-12-30T11:58:00.000Z",
+   "texte": "ne répond plus depuis 12 h 58, ses lots sont montrés tels qu’à cette heure"
+  },
+  {
+   "niveau": "jaune",
+   "sujet": "L203",
+   "projet": "alpha",
+   "texte": "« La légende reste-t-elle ouverte sur un téléphone ? Ouverte, elle couvre la moitié de la carte ; fermée, il faut un geste pour la lire. Recommandation : fermée, avec un bouton « Légende » toujours visible. »",
+   "depuis": "2026-12-30T15:02:00.000Z"
+  },
+  {
+   "niveau": "jaune",
+   "sujet": "Question",
+   "texte": "Le rapport du mois part-il à tous les lecteurs, ou aux seuls abonnés ?",
+   "depuis": "2026-12-30T15:30:00.000Z"
+  },
+  {
+   "niveau": "jaune",
+   "sujet": "B35",
+   "projet": "beta",
+   "texte": "conforme mais resté dehors, 3 h 33",
+   "depuis": "2026-12-30T13:27:00.000Z"
+  },
+  {
+   "niveau": "jaune",
+   "sujet": "beta",
+   "texte": "mise en ligne bloquée : porte rouge au sha 811b941a0",
+   "depuis": "2026-12-30T15:44:00.000Z"
+  },
+  {
+   "niveau": "jaune",
+   "sujet": "nord",
+   "texte": "4 lots pour 3 places"
+  }
+ ]
+}

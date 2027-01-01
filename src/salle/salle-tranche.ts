@@ -28,7 +28,7 @@ export type LotsDuPlan = Map<string, Lot>;
 const arreteBloque = (r: RunSalle): boolean => r.statut === 'bloque' && !r.raison.startsWith('sans événement') && !r.raison.startsWith(PORTE_MUETTE);
 
 /** L1297 : une question posée (pas un quota). */
-const estQuestion = (r: RunSalle): boolean => r.statut === 'attend' && !r.raison.startsWith('quota');
+export const estQuestion = (r: RunSalle): boolean => r.statut === 'attend' && !r.raison.startsWith('quota');
 
 const jjmm = (d: Day): string => `${d.slice(8, 10)}-${d.slice(5, 7)}`;
 /** La minute d'un instant, en ms (une revue n'a que l'heure HH:MM). */

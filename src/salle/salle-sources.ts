@@ -4,7 +4,9 @@
 import { execFile } from 'node:child_process';
 import { closeSync, openSync, readSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { isCalendarDay } from '../dates.js';
 import type { MachineConfig, SourceConfig } from './salle-config.js';
+import { instantDe, parTableau } from './salle-evenements.js';
 import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 
 const DELAI_MS = 30_000;
@@ -77,6 +79,16 @@ export async function lireMachineDistante(m: MachineConfig): Promise<EtatMachine
   return lireSortie(await lancer('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', m.hote!, distante]), m.nom);
 }
 
+/** L1347 : une ligne datée à plus de 5 min dans le futur n'est pas lue (L1152) ; elle l'est quand son heure vient. */
+const FUTUR_MS = 5 * 60_000;
+
+/** L1347 (L1323) : une heure qui existe, et le jour aussi quand elle en dit un. `Date` reporte un 29 février absent au 1er mars, et 24:00 au lendemain. */
+const heureExiste = (h: string, min: string, s = '0') => Number(h) < 24 && Number(min) < 60 && Number(s) < 60;
+function dateExiste(champ: string): boolean {
+  const d = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(champ);
+  return !d || (isCalendarDay(d[1]) && (d[2] === undefined || heureExiste(d[2], d[3]!, d[4])));
+}
+
 /** Une heure sans date jusqu'à 10 min dans le futur est acceptée telle quelle (horloges de deux machines un peu décalées). */
 const AVANCE_HORLOGE_MS = 10 * 60_000;
 
@@ -88,6 +100,7 @@ const AVANCE_HORLOGE_MS = 10 * 60_000;
 export function heureDe(champ: string, maintenant: Date): string | null {
   const hm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(champ);
   if (hm) {
+    if (!heureExiste(hm[1]!, hm[2]!, hm[3])) return null;
     const d = new Date(maintenant);
     d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
     const demain = new Date(d);
@@ -96,6 +109,7 @@ export function heureDe(champ: string, maintenant: Date): string | null {
     if (d.getTime() - maintenant.getTime() > AVANCE_HORLOGE_MS) d.setDate(d.getDate() - 1);
     return d.toISOString();
   }
+  if (!dateExiste(champ)) return null;
   // la date complète sur la ligne, en heure locale : « 2026-12-10 14:27 » (ou « 14:27:41 »), ce qu'écrit un journal tenu plus d'un jour
   const c = DATE_ET_HEURE.exec(champ);
   if (c) {
@@ -135,7 +149,14 @@ const LIGNE_DE_DATE = /^#?\s*(\d{4})-(\d{2})-(\d{2})\s*$/;
 const HEURE_SEULE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
 /** Une ligne lue, pas encore datée : son champ d'heure et, si une ligne de date la précède dans la partie lue, le minuit local de ce jour et le rang de cette ligne de date. */
-interface LigneLue { h: string; jour?: number; section?: number; champs: string[] }
+interface LigneLue { h: string; jour?: number; section?: number; champs: string[]; brute: string; connue?: LigneConnue }
+
+/**
+ * L1347 : les lignes dont la date est écrite sur la ligne, par leur texte. Une ligne de plus dans un journal ne fait ni redécouper ni redater les
+ * autres, et l'événement d'une ligne reste le même objet : ce qui s'en tire est gardé aussi.
+ */
+interface LigneConnue { ev: Evenement; cle: string }
+type LignesConnues = Map<string, LigneConnue>;
 
 /** L'heure d'une ligne ; `seule` : son jour n'est pas sûr, `heure` ne fait que la placer dans le fil. */
 interface Datee { heure: string | null; seule?: true }
@@ -165,8 +186,9 @@ function dater(lignes: LigneLue[], ref: Date): Datee[] {
   const premier = lignes.find((l) => l.jour !== undefined)?.jour;
   let section: number | undefined, max = -1;
   return lignes.map((l): Datee => {
+    if (l.connue) return { heure: l.connue.ev.heure };
     const hm = HEURE_SEULE.exec(l.h);
-    if (!hm) return { heure: heureDe(l.h, ref) };
+    if (!hm || !heureExiste(hm[1]!, hm[2]!, hm[3])) return { heure: heureDe(l.h, ref) };
     if (l.jour === undefined) return { heure: premier === undefined ? heureDe(l.h, ref) : aLHeure(premier, hm, -1).toISOString(), seule: true };
     if (l.section !== section) { section = l.section; max = -1; }
     const s = Number(hm[1]) * 3600 + Number(hm[2]) * 60 + Number(hm[3] ?? 0);
@@ -176,24 +198,29 @@ function dater(lignes: LigneLue[], ref: Date): Datee[] {
   });
 }
 
-/** Le minuit local d'une ligne de date, ou rien quand la ligne n'en est pas une. */
+/** Le minuit local d'une ligne de date, NaN quand ce jour n'existe pas, ou rien quand la ligne n'en est pas une. */
 function jourDe(ligne: string): number | undefined {
   const date = LIGNE_DE_DATE.exec(ligne.trim());
   if (!date) return undefined;
-  const j = new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
-  return Number.isNaN(j) ? undefined : j;
+  if (!isCalendarDay(date.slice(1, 4).join('-'))) return NaN;
+  return new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
 }
 
 /** Les lignes d'un journal, découpées en champs, chacune avec le jour (et le rang) de la ligne de date qui la précède ; commentaires et lignes vides sautés. */
-function lignesLues(texte: string): LigneLue[] {
+function lignesLues(texte: string, connues?: LignesConnues): LigneLue[] {
   const lues: LigneLue[] = [];
   let jour: number | undefined, section = 0;
+  const sous = () => (jour === undefined || Number.isNaN(jour) ? {} : { jour, section });
   for (const ligne of texte.split('\n')) {
+    const connue = connues?.get(ligne);
+    if (connue) { lues.push({ h: '', champs: [], brute: ligne, connue, ...sous() }); continue; }
     const j = jourDe(ligne);
     if (j !== undefined) { jour = j; section++; }
     if (j !== undefined || !ligne.trim() || ligne.startsWith('#')) continue;
     const champs = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
-    if (champs[0]?.trim()) lues.push({ h: champs[0].trim(), champs, ...(jour === undefined ? {} : { jour, section }) });
+    const h = champs[0]?.trim();
+    if (!h || (Number.isNaN(jour) && HEURE_SEULE.test(h))) continue; // sous une ligne de date impossible, le jour d'une heure seule est inconnu
+    lues.push({ h, champs, brute: ligne, ...sous() });
   }
   return lues;
 }
@@ -204,21 +231,30 @@ function lignesLues(texte: string): LigneLue[] {
  * n-ième ligne identique (n ≥ 2) porte `fois: n`. `modifie` est la date de modification du fichier (`maintenant` à défaut, jamais après lui).
  * Une ligne `HH:MM` dont le jour n'est pas sûr porte `heureSeule` (dater) : visible au fil, hors des compteurs du jour et des accrochages.
  */
-export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date }): Evenement[] {
-  const evs: Evenement[] = [], vues = new Map<string, number>(), lues = lignesLues(texte);
+export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date; connues?: LignesConnues }): Evenement[] {
+  const evs: Evenement[] = [], vues = new Map<string, number>(), lues = lignesLues(texte, o.connues);
   const ref = new Date(Math.min(o.maintenant.getTime(), (o.modifie ?? o.maintenant).getTime()));
   const heures = dater(lues, Number.isNaN(ref.getTime()) ? o.maintenant : ref);
+  o.connues?.clear(); // ne restent que les lignes de ce texte
   lues.forEach((l, i) => {
-    const [, type, machine, lot, ...reste] = l.champs, { heure, seule } = heures[i]!;
-    if (!heure || !vide(type) || reste.length === 0) return;
-    const source = { ...(o.source ? { source: o.source } : {}), ...(seule ? { heureSeule: true as const } : {}) };
-    const ev: Evenement = { heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source };
+    const lue = l.connue ?? ligneDatee(l, heures[i]!, o.source);
+    if (!lue) return;
+    if (!HEURE_SEULE.test(l.h)) o.connues?.set(l.brute, lue);
     // L1126/t4 (revue de t9) : une ligne identique à une ligne déjà lue de ce fichier est un autre événement, elle porte son rang (`fois`)
-    const cle = JSON.stringify([ev.heure, ev.type, ev.machine, ev.lot, ev.texte]), fois = (vues.get(cle) ?? 0) + 1;
-    vues.set(cle, fois);
-    evs.push(fois > 1 ? { ...ev, fois } : ev);
+    const fois = (vues.get(lue.cle) ?? 0) + 1;
+    vues.set(lue.cle, fois);
+    evs.push(fois > 1 ? { ...lue.ev, fois } : lue.ev);
   });
   return evs;
+}
+
+/** L'événement d'une ligne, et sa clé dans son fichier ; null : mal formée. Recopié : un morceau du texte garderait en mémoire tout le Mio dont il vient. */
+function ligneDatee({ champs }: LigneLue, { heure, seule }: Datee, nom: string | undefined): LigneConnue | null {
+  const [, type, machine, lot, ...reste] = champs;
+  if (!heure || !vide(type) || reste.length === 0) return null;
+  const source = { ...(nom ? { source: nom } : {}), ...(seule ? { heureSeule: true as const } : {}) };
+  const ev = JSON.parse(JSON.stringify({ heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source })) as Evenement;
+  return { ev, cle: JSON.stringify([ev.heure, ev.type, ev.machine, ev.lot, ev.texte]) };
 }
 
 /**
@@ -239,7 +275,7 @@ function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date; tr
  * au repos. Leur heure ne dépend que du texte et de la date du fichier quand celle-ci n'est pas après `maintenant` (lireJournal) : seule une
  * source datée du passé est gardée ; la fenêtre de 24 h est appliquée à chaque lecture (dernieres24h).
  */
-export type SourcesLues = Map<string, LectureSource & { cle: string }>;
+export type SourcesLues = Map<string, LectureSource & { cle: string; connues: LignesConnues }>;
 
 /**
  * Les lignes lues d'une source ; `tronque` : le fichier dépasse FIN_JOURNAL, ses premières lignes n'ont pas été lues ;
@@ -248,13 +284,23 @@ export type SourcesLues = Map<string, LectureSource & { cle: string }>;
 export interface LectureSource { evs: Evenement[]; tronque: boolean; cle?: string }
 
 function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): LectureSource {
-  const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = `${source}\t${s.fichier}`, cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;
+  const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = cleDeSource(s), cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;
   const avant = lues?.get(ou), passe = etat.mtimeMs <= maintenant.getTime();
   if (passe && avant?.cle === cle) return avant;
-  const fin = finDe(s.fichier, etat), evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie }), lecture = { cle, evs, tronque: fin.tronque };
+  const fin = finDe(s.fichier, etat), connues: LignesConnues = avant?.connues ?? new Map();
+  const evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie, connues }), lecture = { cle, evs, tronque: fin.tronque, connues };
   if (passe) lues?.set(ou, lecture);
   else lues?.delete(ou);
   return lecture;
+}
+
+const aUneDate = (e: Evenement) => !e.heureSeule && !e.panne;
+const derniereHeure = parTableau((evs) => evs.reduce((max, e) => (aUneDate(e) ? Math.max(max, instantDe(e)) : max), -Infinity));
+
+/** Les lignes sans celles du futur ; le même tableau quand il n'y en a pas (ce qui se calcule dessus reste gardé). Une heure seule n'a pas de jour sûr. */
+export function sansFutur(evs: Evenement[], maintenant: Date): Evenement[] {
+  const limite = maintenant.getTime() + FUTUR_MS;
+  return derniereHeure(evs) <= limite ? evs : evs.filter((e) => !aUneDate(e) || Date.parse(e.heure) <= limite);
 }
 
 /** Une panne en cours : son message et l'heure où il est apparu. */
@@ -271,7 +317,11 @@ export function heurePanne(pannes: Pannes, cle: string, texte: string, maintenan
   return maintenant.toISOString();
 }
 
-interface Lectures { lectures: LectureSource[]; pannes: Evenement[] }
+/** `gardees` (L1347) : les dernières lignes lues de chaque source qui ne se lit plus ; elles placent encore les lots, à côté de sa panne. */
+interface Lectures { lectures: LectureSource[]; pannes: Evenement[]; gardees: Evenement[][] }
+
+/** La clé d'une source dans SourcesLues. */
+const cleDeSource = (s: SourceConfig): string => `${s.nom ?? 'moteur'}\t${s.fichier}`;
 
 /**
  * L1298 : les lignes entières des sources déclarées, plus vieilles que 24 h comprises (les chiffres en comptent 14 jours) ; une source illisible n'a
@@ -279,22 +329,25 @@ interface Lectures { lectures: LectureSource[]; pannes: Evenement[] }
  * l'autre par le serveur ; la clé est la place de la source dans la config).
  */
 export function lireEntieres(sources: SourceConfig[], maintenant: Date, connues: Pannes = new Map(), lues?: SourcesLues): Lectures {
-  const lectures: LectureSource[] = [], pannes: Evenement[] = [];
+  const lectures: LectureSource[] = [], pannes: Evenement[] = [], gardees: Evenement[][] = [];
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      lectures.push(lireUneSource(s, maintenant, lues));
+      const lue = lireUneSource(s, maintenant, lues), evs = sansFutur(lue.evs, maintenant);
+      lectures.push(evs === lue.evs ? lue : { ...lue, evs });
       connues.delete(cle);
     } catch (e) {
+      const derniere = lues?.get(cleDeSource(s));
+      if (derniere) gardees.push(sansFutur(derniere.evs, maintenant));
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;
-      pannes.push({ heure: heurePanne(connues, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, panne: true });
+      pannes.push({ heure: heurePanne(connues, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, source: s.nom ?? 'moteur', panne: true });
     }
   });
-  return { lectures, pannes };
+  return { lectures, pannes, gardees };
 }
 
 /** Ce que le fil et les compteurs prennent d'une lecture : les pannes, puis les lignes des dernières 24 h. */
-export const dernieres24h = (l: Lectures, maintenant: Date): Evenement[] =>
+const dernieres24h = (l: Pick<Lectures, 'lectures' | 'pannes'>, maintenant: Date): Evenement[] =>
   [...l.pannes, ...l.lectures.flatMap((s) => s.evs).filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS)];
 
 /** Les événements des sources déclarées des dernières 24 h, et les pannes de celles qui ne se lisent pas. */

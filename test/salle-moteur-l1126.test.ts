@@ -362,7 +362,7 @@ describe('L1126/t1 (2) et (3) : 0 et 30 runs, et ce que coûte la salle', () => 
   // « 329 ms de processeur en 10 s, 256 ms…, 216 ms… : expected 0.021582286519703845 to be less than 0.02 ») et à 2,07 % (gh run 48866797244), le bruit
   // de vitest et de la machine compris. Ce que coûte le serveur au repos, ce sont ses tâches : il se compte sur une horloge posée (setInterval simulé),
   // tâche par tâche, et ce qui part vers le client branché se compte en octets reçus.
-  it('serveur au repos, un client branché : en 30 s d’horloge, 15 recompositions, 3 relectures des projets, aucun compte de commits, deux veilles et rien d’autre', async () => {
+  it('serveur au repos, un client branché : en 30 s d’horloge, 15 recompositions, 3 relectures des projets, aucun compte de commits, six signes de vie et rien d’autre', async () => {
     const p = dossier(), m = new Date(), projets = trenteRuns(p, m);
     const n = { recompositions: 0, projets: 0, commits: 0 };
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -375,12 +375,14 @@ describe('L1126/t1 (2) et (3) : 0 et 30 runs, et ce que coûte la salle', () => 
     const lire = (async () => { for (;;) { const { done, value } = await lecteur.read(); if (done) return; recu += dec.decode(value); } })().catch(() => {});
     const premier = { ...n };
     await vi.advanceTimersByTimeAsync(30_000);
-    // Les écritures d'un même flux arrivent dans l'ordre : la deuxième veille reçue, tout ce qui l'a précédé l'est aussi (aucune attente au jugé).
-    while ((recu.match(/: veille/g) ?? []).length < 2) await new Promise((ok) => setImmediate(ok));
+    // Les écritures d'un même flux arrivent dans l'ordre : le sixième signe de vie reçu, tout ce qui l'a précédé l'est aussi (aucune attente au jugé).
+    // L1347 : un événement « vie » toutes les 5 s, que la page voit, remplace le commentaire « veille » de toutes les 15 s, qu'elle ne voyait pas.
+    while ((recu.match(/event: vie\ndata: .*\n\n/g) ?? []).length < 6) await new Promise((ok) => setImmediate(ok));
     ctl.abort();
     await lire;
     expect({ recompositions: n.recompositions - premier.recompositions, projets: n.projets - premier.projets, commits: n.commits - premier.commits })
       .toEqual({ recompositions: 15, projets: 3, commits: 0 });
-    expect(recu.replace(/^data: .*\n\n/, ''), 'aucune vue poussée sans rien de neuf').toBe(': veille\n\n: veille\n\n');
+    expect(recu.replace(/^data: .*\n\n/, '').replace(/"maintenant":"[^"]+"/g, '"maintenant":"H"'), 'aucune vue poussée sans rien de neuf')
+      .toBe('event: vie\ndata: {"maintenant":"H"}\n\n'.repeat(6));
   });
 });

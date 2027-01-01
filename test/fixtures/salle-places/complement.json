@@ -1,0 +1,8 @@
+{
+ "machines": { "nord": { "prises": 4, "places": 3, "temperature": 64 }, "sud": { "prises": 1, "places": 2, "temperature": 51 }, "est": { "places": 1 } },
+ "questions": [{ "texte": "Le rapport du mois part-il à tous les lecteurs, ou aux seuls abonnés ?", "depuis": "2026-12-30T15:30:00.000Z" }],
+ "file": { "n": 14, "lots": [{ "lot": "L201", "projet": "alpha", "titre": "Tri des lignes par date" }, { "lot": "L220", "projet": "alpha", "titre": "Export du tableau en CSV" },
+  { "lot": "B40", "projet": "beta", "titre": "Page d'aide" }] },
+ "travaux": [],
+ "moteur": { "etat": "marche" }
+}

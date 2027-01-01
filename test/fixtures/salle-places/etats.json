@@ -1,0 +1,29 @@
+{
+ "maintenant": "2026-12-30T17:00:00.000Z",
+ "muetteDepuis": "2026-12-30T11:58:00.000Z",
+ "machines": {
+  "nord": [
+   { "id": "20261230162000-201", "repo": "/srv/projets/alpha", "lot": "L201", "demande": "Lot L201", "etat": "en-cours", "debut": "2026-12-30T16:20:00.000Z", "modele": "opus", "cout_usd": 1.2,
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T16:20:00.000Z" }] },
+   { "id": "20261230151000-202", "repo": "/srv/projets/alpha", "lot": "L202", "demande": "Lot L202", "etat": "en-cours", "debut": "2026-12-30T15:10:00.000Z", "modele": "opus", "cout_usd": 3.4,
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T15:10:00.000Z" }, { "nom": "porte", "depuis": "2026-12-30T16:05:00.000Z" }, { "nom": "session", "depuis": "2026-12-30T16:20:00.000Z" },
+      { "nom": "porte", "depuis": "2026-12-30T16:48:00.000Z" }] },
+   { "id": "20261230163500-32", "repo": "/srv/projets/beta", "lot": "B32", "demande": "Lot B32", "etat": "en-cours", "debut": "2026-12-30T16:35:00.000Z", "modele": "sonnet",
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T16:35:00.000Z" }] },
+   { "id": "20261230165000-31", "repo": "/srv/projets/beta", "lot": "B31", "demande": "Lot B31", "etat": "en-cours", "debut": "2026-12-30T16:50:00.000Z", "modele": "opus",
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T16:50:00.000Z" }] }
+  ],
+  "sud": [
+   { "id": "20261230160000-210", "repo": "/srv/projets/alpha", "lot": "L210", "lots": ["L210", "L211", "L212"], "demande": "Lots L210, L211, L212", "etat": "en-cours", "debut": "2026-12-30T16:00:00.000Z",
+     "modele": "opus", "etapes": [{ "nom": "session", "depuis": "2026-12-30T16:00:00.000Z" }] },
+   { "id": "20261230141500-203", "repo": "/srv/projets/alpha", "lot": "L203", "demande": "Lot L203", "etat": "attente", "debut": "2026-12-30T14:15:00.000Z", "modele": "opus", "cout_usd": 2.1,
+     "detail": "DÉCISION-LEAD : La légende reste-t-elle ouverte sur un téléphone ? Ouverte, elle couvre la moitié de la carte ; fermée, il faut un geste pour la lire. Recommandation : fermée, avec un bouton « Légende » toujours visible.",
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T14:15:00.000Z" }, { "nom": "fin", "depuis": "2026-12-30T15:02:00.000Z" }],
+     "travail": [{ "debut": "2026-12-30T14:15:00.000Z", "fin": "2026-12-30T15:02:00.000Z" }] }
+  ],
+  "est": [
+   { "id": "20261230113000-204", "repo": "/srv/projets/alpha", "lot": "L204", "demande": "Lot L204", "etat": "en-cours", "debut": "2026-12-30T11:30:00.000Z", "modele": "opus",
+     "etapes": [{ "nom": "session", "depuis": "2026-12-30T11:30:00.000Z" }] }
+  ]
+ }
+}

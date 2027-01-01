@@ -10,15 +10,18 @@ import { suiviDesChiffres, type EntreesChiffres } from './salle-chiffres.js';
 import { complementSansHeure, suiviDuComplement } from './salle-complement.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
-  cleRun, compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
+  auxNomsConnus, cleRun, compteursDuJour, estIntegration, etapesDesSources, filDeBord, instantDe, ligneBrute, livraisonConnue, parTableau, prelectureConnue, projetConnu,
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
-import { suiviDuJour } from './salle-jour.js';
+import { suiviDuJour, type EntreesJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
+import { ARRETE_MS } from './salle-lots.js';
+import { suiviDesLignesDuJour } from './salle-memo.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
+import { suiviDuParcours, type EntreesParcours } from './salle-parcours.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { placesDe, suiviDesPlaces, type PlacesDuMoteur } from './salle-places.js';
-import { dernieres24h, heurePanne, JOUR_MS, lireEntieres, lireMachineDistante, type Pannes, type SourcesLues } from './salle-sources.js';
+import { heurePanne, lireEntieres, lireMachineDistante, sansFutur, type Pannes, type SourcesLues } from './salle-sources.js';
 import { lecteurDePlans, runsTranches, type LotsDuPlan } from './salle-tranche.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
 
@@ -51,6 +54,8 @@ interface EntreesSalle {
   lirePlaces?: () => PlacesDuMoteur;
   /** L1186 : le dossier lead dont l'en-tête compte les lots du jour (le même compte que `cadence lead jour`) ; absent : pas de ligne. */
   dossierJour?: string;
+  /** L1347 : ce que lit le compteur du jour, pour ne le relancer que s'il a changé (salle-jour.ts) ; absent : relu toutes les 30 s. */
+  tracesDuJour?: (projets: readonly string[], lirePlan: (dir: string) => LotsDuPlan | null) => readonly unknown[];
   /** La ligne du compteur de `jour` ; par défaut `cadence lead jour --json` dans un processus à part (salle-jour.ts). Les tests la donnent. */
   lireJour?: (dossier: string, jour: Day, signal: AbortSignal) => Promise<string>;
   /** L1298 : la sortie de la commande de `salle.complement` ; par défaut la commande est lancée (salle-complement.ts). Les tests la donnent. */
@@ -58,6 +63,9 @@ interface EntreesSalle {
   /** L1186 : le journal des ouvertures de la page ; absent : rien n'est noté. `signaler` dit un échec d'écriture, une fois par suite d'échecs. */
   ouvertures?: { fichier: string; signaler: (message: string) => void };
 }
+
+/** L1347 : les lignes d'une machine relue, dans le tableau d'avant quand rien n'y a changé : ce qui en est tiré reste gardé. */
+const memesLignes = (avant: Evenement[] | undefined, lues: Evenement[]): Evenement[] => (avant && JSON.stringify(avant) === JSON.stringify(lues) ? avant : lues);
 
 /** Ce qu'une machine de la salle reprend de sa config. */
 const enTete = (m: MachineConfig) => ({ nom: m.nom, libelle: m.libelle, lire: m.lire, ...(m.creneaux ? { creneaux: m.creneaux } : {}) });
@@ -94,20 +102,32 @@ const noteLe = (r: RunSalle): number => Math.max(...[r.debut, r.fin, r.posee, ..
 const arretee = (r: RunSalle) => r.statut === 'attend' || r.statut === 'bloque';
 const depassee = (r: RunSalle, x: RunSalle): boolean => arretee(r) && (x.statut === 'vol' ? r.dernier < x.dernier : noteLe(r) < noteLe(x));
 
+/**
+ * L1347 : les lignes d'intégration qui rangent un run arrêté, aussi longtemps qu'il reste dans la salle (72 h) : sur 24 h, un lot intégré
+ * redevenait « bloqué » le lendemain.
+ */
+const integrations = parTableau((evs) => evs.filter(estIntegration));
+const integrationsRecentes = (lignes: readonly (readonly Evenement[])[], maintenant: Date): Evenement[] =>
+  lignes.flatMap((evs) => integrations(evs).filter((e) => maintenant.getTime() - instantDe(e) <= ARRETE_MS));
+
+/** Les sources qui ont écrit une ligne. */
+const nomsDeSource = parTableau((evs) => [...new Set(evs.flatMap((e) => (e.source && !e.panne ? [e.source] : [])))]);
+
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
-function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
+function composerVue(machines: (MachineSalle | undefined)[], sources: Evenement[], o: { config: ConfigSalle; projets: string[];
   commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean;
-  worktrees?: ReadonlyMap<string, string>; lirePlan?: (dir: string) => LotsDuPlan | null; places?: PlacesDuMoteur }): VueSalle {
+  worktrees?: ReadonlyMap<string, string>; lirePlan?: (dir: string) => LotsDuPlan | null; places?: PlacesDuMoteur;
+  integrations?: readonly Evenement[] }): VueSalle {
   // spec v3, R1 : le projet d'une ligne ou d'un run est son dépôt, jamais le dossier de travail (« cadence-L1126_t1 ») : un worktree d'un projet
   // du dossier mène à ce projet ; revue de L1126/t3 (majeur 1) : jamais par préfixe. Revue de L1126/t4 (majeur 2) : un worktree retiré mène encore
   // à son projet par son nom, quand il nomme un projet du dossier suivi du lot (projetConnu) — pour les lignes comme pour les runs (une machine
   // distante d'une version plus ancienne rend « atlas-web-Q4_admin-6-lead »).
   const connus = o.projets.map((d) => basename(d));
-  // un journal partagé, lu ici et par d'autres machines : chaque ligne une fois (revue du 10-12 23 h 45). L1126/t9 (revue de t8, majeur 1) : le fil,
+  // `sources` (suiviDesLignesDuJour) : un journal partagé, lu ici et par d'autres machines, chaque ligne une fois (revue du 10-12 23 h 45).
+  // L1126/t9 (revue de t8, majeur 1) : le fil,
   // les compteurs et les étapes ne prennent que les 24 dernières heures (docs/salle.md), à l'horloge de CETTE lecture — les lignes d'une machine
   // distante restent en mémoire quand sa lecture échoue ou que son instantané est figé, elles vieillissent ici. Une panne de source reste tant qu'elle dure.
-  const sources = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus, o.worktrees) } : e)))
-    .filter((e) => e.panne || o.maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS);
+  const auProjet = auxNomsConnus(connus, o.worktrees);
   const leProjet = (r: RunSalle): RunSalle => {
     const p = projetConnu(r.projet, connus, o.worktrees, r.lot);
     return p === r.projet ? r : { ...r, projet: p };
@@ -129,7 +149,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »
   const tous = lues.flatMap((m) => m.runs);
   // L1329 : ou dont le lot est intégré, dit par le plan ou par une ligne INTÉGRÉ d'une source : elle ne fait que ranger le run (`tranche`)
-  const runs = etapesDesSources(runsTranches(tous, o.projets, o.lirePlan ?? (() => null), o.maintenant, sources), sources);
+  const runs = etapesDesSources(runsTranches(tous, o.projets, o.lirePlan ?? (() => null), o.maintenant, (o.integrations ?? []).map(auProjet)), sources);
   let i = 0;
   const vues = lues.map((m): MachineSalle => ({ ...m, runs: m.runs.map(() => runs[i++]!) }));
   return {
@@ -141,7 +161,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
     // les sources déclarées ici, celles des machines distantes (revue du 10-12 23 h 42), celles qui ont écrit une ligne, et la pré-lecture
     // quand une ligne nomme son fichier (spec v3, case « IA locale »)
     sources: [...new Set([...o.config.sources.map((s) => s.nom ?? 'moteur'), ...(o.sourcesDistantes ?? []),
-      ...sources.flatMap((e) => (e.source && !e.panne ? [e.source] : [])), ...(prelectureConnue(sources) ? ['pré-lecture'] : [])])],
+      ...nomsDeSource(sources), ...(prelectureConnue(sources) ? ['pré-lecture'] : [])])],
   };
 }
 
@@ -152,22 +172,36 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
 export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })),
   // L1186 : l'heure de lecture du compteur du jour non plus, sauf quand sa lecture échoue (la page dit alors « lu à HH:MM »)
   jour: v.jour && !v.jour.echec ? { ...v.jour, lu: '' } : v.jour,
-  complement: complementSansHeure(v.complement) }); // L1298 : ni celle du complément
+  complement: complementSansHeure(v.complement), // L1298 : ni celle du complément, d'où vient celle de la file (L1347)
+  ...(v.afaire ? { afaire: { ...v.afaire, lue: '' } } : {}) });
 
 /**
- * Les événements des machines distantes. Leurs pannes de source, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
+ * Les pannes de source que rendent les machines distantes, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
  * (clé : la machine et le message, jamais celle d'une source locale) ; une panne finie est oubliée : revenue plus tard, elle est neuve.
  */
-function evenementsDistants(evsDistants: Map<string, Evenement[]>, pannes: Pannes, maintenant: Date): Evenement[] {
+function pannesDesDistantes(evsDistants: ReadonlyMap<string, Evenement[]>, pannes: Pannes, maintenant: Date): Evenement[] {
   const vues = new Set<string>();
-  const evs = [...evsDistants.entries()].flatMap(([machine, liste]) => liste.map((ev) => {
-    if (!ev.panne) return ev;
+  const evs = [...evsDistants].flatMap(([machine, liste]) => liste.filter((ev) => ev.panne).map((ev) => {
     const cle = `distant ${machine} ${ev.texte}`;
     vues.add(cle);
     return { ...ev, heure: heurePanne(pannes, cle, ev.texte, maintenant) };
   }));
   for (const k of pannes.keys()) if (!vues.has(k)) pannes.delete(k);
   return evs;
+}
+
+/**
+ * Ce que les sources d'ici et d'ailleurs ont écrit, gardé d'une lecture à l'autre : `sources`, les lignes du fil et des compteurs (24 h) ; `lignes`,
+ * toutes celles de chaque lecture, avec les dernières lues des sources qui ne se lisent plus : elles placent encore les lots.
+ */
+function suiviDesSources(declarees: ConfigSalle['sources']) {
+  const pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map(), sourcesLues: SourcesLues = new Map(), duJour = suiviDesLignesDuJour();
+  return (evsDistants: ReadonlyMap<string, Evenement[]>, noms: { connus: readonly string[]; worktrees: ReadonlyMap<string, string> }, maintenant: Date) => {
+    const lues = lireEntieres(declarees, maintenant, pannes, sourcesLues);
+    const lignes = [...lues.lectures.map((l) => l.evs), ...[...evsDistants.values()].map((evs) => sansFutur(evs, maintenant))];
+    const sources = duJour({ ...noms, lignes, maintenant, pannes: [...lues.pannes, ...pannesDesDistantes(evsDistants, pannesDistantes, maintenant)] });
+    return { lectures: lues.lectures, illisibles: lues.pannes.length, sources, lignes: [...lignes, ...lues.gardees] };
+  };
 }
 
 /** Le fichier demandé ; une adresse mal encodée (`/%E0`) n'en nomme aucun : null, rendu 404 (revue L1126 : decodeURIComponent levait et arrêtait le serveur). */
@@ -207,6 +241,13 @@ function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clie
   res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
 }
+
+/**
+ * L1347 (P17) : le signe de vie du flux, toutes les 5 s, pour qu'une page sache que le serveur est encore là ; un commentaire SSE lui est invisible.
+ * L'heure de la dernière composition est dedans : un événement sans donnée n'est pas rendu à la page.
+ */
+const VIE_MS = 5_000;
+export const messageDeVie = ({ maintenant }: Pick<VueSalle, 'maintenant'>): string => `event: vie\ndata: ${JSON.stringify({ maintenant })}\n\n`;
 
 /** Une tâche qui ne se croise pas avec elle-même : appelée pendant qu'elle tourne, elle ne fait rien. */
 function unSeul(tache: () => Promise<void>): () => Promise<void> {
@@ -251,13 +292,16 @@ async function projetsRelus(lire: (() => string[]) | undefined, projets: string[
  * Ce que la vue porte en plus des machines et du fil : le compteur du jour (L1186), les chiffres et le complément (L1298). Les chiffres ne comptent
  * que les sources d'ici, lues entières : les lignes d'une machine distante ne couvrent que 24 h, elles fausseraient les jours passés et les délais.
  */
-function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer: () => void; estFerme: () => boolean }) {
+function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer: () => void; estFerme: () => boolean; traces: EntreesJour['traces'] }) {
   const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, ...o }), chiffres = suiviDesChiffres();
-  const complement = suiviDuComplement({ commande: e.config.complement?.commande, lire: e.lireComplement, env: e.env, ...o });
+  const complement = suiviDuComplement({ commande: e.config.complement?.commande, lire: e.lireComplement, env: e.env, ...o }), parcours = suiviDuParcours();
   const machines = e.config.machines.map((m) => m.nom);
   return {
-    avec: (v: VueSalle, c: EntreesChiffres): VueSalle =>
-      complement.avec(jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils, machines }) }, c.maintenant), c.maintenant),
+    avec: (v: VueSalle, c: EntreesChiffres, p: Omit<EntreesParcours, 'maintenant' | 'noms'>): VueSalle => {
+      const { maintenant } = c, noms = { connus: c.connus, worktrees: c.worktrees, machines };
+      const chiffree = jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils, machines }) }, maintenant);
+      return parcours(complement.avec(chiffree, maintenant), { ...p, noms, maintenant });
+    },
     relireJour: jour.attendre, relireComplement: complement.attendre,
     arreter: () => { jour.arreter(); complement.arreter(); },
   };
@@ -275,30 +319,31 @@ export function serveurSalle(e: EntreesSalle) {
   const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30, lirePlan = e.lirePlan ?? lecteurDePlans();
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>(), sourcesDistantes = new Map<string, string[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
-  const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map(), sourcesLues: SourcesLues = new Map();
+  const memoire = new Map<string, unknown>(), lireLignes = suiviDesSources(e.config.sources);
   /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
   /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>(), suiviPlaces = suiviDesPlaces(e.lirePlaces);
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
-  const ajouts = ajoutsDeLaVue(e, { maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
+  const ajouts = ajoutsDeLaVue(e, { maintenant, recomposer: () => void recomposer(), estFerme: () => ferme, traces: () => e.tracesDuJour?.(projets, lirePlan) });
   const entrees = () => ({ config: e.config, projets, commits, livraisons, lirePlan, erreur: e.erreur,
     worktrees: worktreesDesProjets(projets), places: suiviPlaces.places() });
   let vue = composerVue(e.config.machines.map(() => undefined), [], { ...entrees(), maintenant: maintenant() });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
   const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null }, minuteries: NodeJS.Timeout[] = [];
-
+  const envoyer = (message: string) => { for (const c of clients) c.write(message); };
   function recomposer(): VueSalle {
     if (ferme) return vue;
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
-    const lues = lireEntieres(e.config.sources, t, pannes, sourcesLues), o = entrees();
-    const sources = [...dernieres24h(lues, t), ...evenementsDistants(evsDistants, pannesDistantes, t)];
+    const o = entrees(), noms = { connus: nomsDe(projets), worktrees: o.worktrees }, declarees = [...sourcesDistantes.values()].flat();
+    const { lectures, illisibles, sources, lignes } = lireLignes(evsDistants, noms, t);
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
-    const composee = composerVue(vues, sources, { ...o, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat() });
-    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: nomsDe(projets), worktrees: o.worktrees });
+    const composee = composerVue(vues, sources, { ...o, maintenant: t, integrations: integrationsRecentes(lignes, t), sourcesDistantes: declarees });
+    vue = ajouts.avec(composee, { lectures, illisibles, maintenant: t, ...noms },
+      { lignes, projets, lirePlan, avecSources: e.config.sources.length + declarees.length > 0 });
     const s = sansHeure(vue);
-    if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
+    if (s !== envoyee) { envoyee = s; envoyer(`data: ${JSON.stringify(vue)}\n\n`); }
     return vue;
   }
   const lireUne = async (m: MachineConfig) => {
@@ -311,7 +356,7 @@ export function serveurSalle(e: EntreesSalle) {
       if (retard && avant?.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, ${retard}` });
       if (!retard) {
         retenus.set(m.nom, lu);
-        evsDistants.set(m.nom, (lu.evenements ?? []).map(ligneBrute)); // une machine d'avant le correctif exporte encore « … (source) »
+        evsDistants.set(m.nom, memesLignes(evsDistants.get(m.nom), (lu.evenements ?? []).map(ligneBrute))); // une machine d'avant le correctif exporte encore « … (source) »
         sourcesDistantes.set(m.nom, lu.sources ?? []);
         suivi.set(m.nom, suivreLu(suivi.get(m.nom), lu.lu, maintenant().getTime()));
         machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
@@ -346,17 +391,15 @@ export function serveurSalle(e: EntreesSalle) {
         if (ferme) return ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`); // fermé pendant la lecture : aucune minuterie
         void lireDistantes();
         minuteries.push(setInterval(recomposer, 2_000), setInterval(() => void lireDistantes(), 10_000), setInterval(() => void lireCommits(), 300_000),
-          setInterval(() => void relireProjets(), 10_000), setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
+          setInterval(() => void relireProjets(), 10_000), setInterval(() => envoyer(messageDeVie(vue)), VIE_MS));
         ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`);
       });
     }),
-    relire: recomposer,
-    relireDistantes: lireDistantes,
+    relire: recomposer, relireDistantes: lireDistantes,
     relireCommits: lireCommits, relireProjets, relireJour: ajouts.relireJour, relireComplement: ajouts.relireComplement,
     fermer: (): Promise<void> => new Promise((ok) => {
       ferme = true; ajouts.arreter(); // les lectures en vol (compteur du jour, complément) sont abandonnées : elles n'écrivent plus rien
-      minuteries.forEach(clearInterval);
-      for (const c of clients) c.end();
+      minuteries.forEach(clearInterval); clients.forEach((c) => c.end());
       server.close(() => ok());
     }),
   };

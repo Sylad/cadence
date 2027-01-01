@@ -13,6 +13,23 @@ export const estLivraison = (e: Evenement) => /^livr[ée]$/.test(motDe(e.type));
 /** L1298 : la seule définition d'une ligne d'intégration (en-tête et chiffres) ; « INTÉGRÉ-ÉCHEC » et « INTÉGRATION » n'en sont pas. */
 export const estIntegration = (e: Evenement) => /^int[ée]gr[ée]e?s?$/.test(motDe(e.type));
 
+/** L1347 : une valeur tirée d'une ligne ou d'un tableau de lignes, gardée tant que le même objet revient (il n'est jamais modifié sur place). */
+function garde<K extends object, T>(calcul: (k: K) => T): (k: K) => T {
+  const gardees = new WeakMap<K, { v: T }>();
+  return (k) => {
+    const avant = gardees.get(k);
+    if (avant) return avant.v;
+    const v = calcul(k);
+    gardees.set(k, { v });
+    return v;
+  };
+}
+export const parLigne = <T>(calcul: (e: Evenement) => T) => garde(calcul);
+export const parTableau = <T>(calcul: (evs: readonly Evenement[]) => T) => garde(calcul);
+
+/** L'instant d'une ligne, en millisecondes. */
+export const instantDe = parLigne((e) => Date.parse(e.heure));
+
 /** « projet:lot », ou le projet seul pour un run sans lot. */
 const cleLot = (r: Pick<RunSalle, 'projet' | 'lot'>): string => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
 
@@ -75,16 +92,18 @@ function runDeLEtape(runs: RunSalle[], e: Evenement): RunSalle | undefined {
     .sort((a, b) => b.debut.localeCompare(a.debut) || b.id.localeCompare(a.id))[0];
 }
 
+// une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
+// revue du 11-12 20 h 14 : une ligne d'heure seule (jour pas sûr) ne s'accroche à aucun run
+const etapesDeclarees = parTableau((evs) => evs.filter((e) => !e.heureSeule)
+  .flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[motDe(e.type)] ? [{ ...e, texte: ETAPE_DE_TYPE[motDe(e.type)]! }] : [])));
+
 /**
  * Les étapes que déclarent les sources (type « etape », le texte nomme l'étape) entrent dans la chaîne d'un seul run : celui de même machine et
  * même lot qu'elles suivent (runDeLEtape), à leur heure. Un run sans ligne de source garde sa chaîne : une étape « pré-lecture » n'apparaît que si
  * une source la déclare.
  */
 export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[] {
-  // une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
-  // revue du 11-12 20 h 14 : une ligne d'heure seule (jour pas sûr) ne s'accroche à aucun run
-  const decl = evs.filter((e) => !e.heureSeule)
-    .flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[motDe(e.type)] ? [{ ...e, texte: ETAPE_DE_TYPE[motDe(e.type)]! }] : []));
+  const decl = etapesDeclarees(evs);
   if (!decl.length) return runs;
   const proprietaire = new Map(decl.map((e) => [e, runDeLEtape(runs, e)]));
   return runs.map((r) => {
@@ -102,12 +121,16 @@ export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[]
  */
 export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number, max = FIL_MAX): Evenement[] {
   // revue du 11-12 18 h 07 (majeur 1) : « (source) » se dit une fois — une ligne qui le porte déjà ne le reçoit pas une seconde fois
-  return trier([...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
-    ...sources.map((e) => (e.type === 'etape' && !e.texte.endsWith(SUFFIXE_SOURCE) ? { ...e, texte: `${e.texte}${SUFFIXE_SOURCE}` } : e))], max);
+  return trier([...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)), ...(max === FIL_MAX ? sourcesDuFil(sources) : avecSuffixe(sources))], max);
 }
 
 /** Ce que le fil ajoute au texte d'une étape déclarée par une source, à l'affichage seulement. */
 const SUFFIXE_SOURCE = ' (source)';
+
+const avecSuffixe = (sources: readonly Evenement[]): Evenement[] =>
+  sources.map((e) => (e.type === 'etape' && !e.texte.endsWith(SUFFIXE_SOURCE) ? { ...e, texte: `${e.texte}${SUFFIXE_SOURCE}` } : e));
+/** L1347 : les seules lignes des sources qui peuvent entrer dans le fil, quoi que disent les runs : ses 200 plus récentes. */
+const sourcesDuFil = parTableau((sources) => trier(avecSuffixe(sources), FIL_MAX));
 
 /** Pannes d'abord, puis du plus récent au plus ancien, sans doublon, `max` au plus. */
 function trier(tous: Evenement[], max: number): Evenement[] {
@@ -155,7 +178,7 @@ function jourLocal(maintenant: Date): (iso: string) => boolean {
  * `LANCÉ` du même lot, même machine, même minute, même texte sont deux lignes du journal, donc deux lancements ; chaque lecteur du fichier leur
  * donne les mêmes rangs, et la n-ième d'un lecteur est la n-ième d'un autre.
  */
-const cleLigne = (e: Evenement) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.fois ?? 1]);
+const cleLigne = parLigne((e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.fois ?? 1]));
 
 /**
  * Les lignes des sources, chacune une fois (revue du 10-12 23 h 45 : un journal partagé, lu ici et exporté par `cadence salle --etat` de deux
@@ -172,6 +195,10 @@ const uniques = (runs: RunSalle[]) => [...new Map(runs.map((r) => [cleRun(r), r]
 /** Pour compter : la ligne est-elle du lot de ce run, sur quelque machine que ce soit (le nom de machine d'un journal n'est pas toujours celui de la config). */
 const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot && e.lot === r.lot);
 
+/** Les seules lignes que comptent les compteurs du jour. */
+const lignesACompter = parTableau((sources) => dedoublonner([...sources])
+  .filter((e) => !e.panne && !e.heureSeule && (estLance(e) || estIntegration(e) || estRevue(e))));
+
 /**
  * Les compteurs du jour, minuit local (revue du 10-12 23 h 45) : chaque run une fois, même vu par plusieurs machines ; chaque ligne une fois, même
  * lue dans plusieurs sources ; rien d'hier, et aucune ligne d'heure seule (`heureSeule` : son jour n'est pas sûr, revue du 11-12 20 h 14).
@@ -185,7 +212,7 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
   const memeJour = jourLocal(maintenant);
-  const lignes = dedoublonner(sources).filter((e) => !e.panne && !e.heureSeule && memeJour(e.heure)), tous = uniques(runs);
+  const lignes = lignesACompter(sources).filter((e) => memeJour(e.heure)), tous = uniques(runs);
   const lances = tous.filter((r) => memeJour(r.debut));
   const lancees = lignes.filter(estLance), prises = new Set<Evenement>();
   const sansLigne = lances.filter((r) => {
@@ -215,8 +242,9 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
 }
 
 /** Une livraison est-elle connue : une ligne LIVRÉ d'une source, ou une étape de run rangée « En prod » (QA après livraison). */
+const livraisonEcrite = parTableau((evs) => evs.some(estLivraison));
 export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean =>
-  sources.some(estLivraison) || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
+  livraisonEcrite(sources) || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
 
 /**
  * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un projet du dossier tel quel, un dossier de travail (worktree) par le projet
@@ -239,8 +267,22 @@ export function lotConnu(lot: string, connus: readonly string[], worktrees: Read
   return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees, lot.slice(i + 1))}${lot.slice(i)}`;
 }
 
+const nommees = new WeakMap<Evenement, { cle: string; e: Evenement }>();
+/** Les lignes avec leur lot au nom de son projet (lotConnu) ; la même ligne et les mêmes noms rendent le même objet, ce qui s'en tire reste gardé. */
+export function auxNomsConnus(connus: readonly string[], worktrees?: ReadonlyMap<string, string>): (e: Evenement) => Evenement {
+  const cle = JSON.stringify([connus, [...(worktrees ?? [])]]);
+  return (e) => {
+    if (!e.lot) return e;
+    const avant = nommees.get(e);
+    if (avant?.cle === cle) return avant.e;
+    const lot = lotConnu(e.lot, connus, worktrees), neuve = lot === e.lot ? e : { ...e, lot };
+    nommees.set(e, { cle, e: neuve });
+    return neuve;
+  };
+}
+
 /**
  * Une pré-lecture est-elle connue (spec v3, case « IA locale ») : une source déclarée « pré-lecture », ou une ligne qui nomme le fichier d'une
  * pré-lecture (« FINI … (pré-lecture <outil> : <dossier>/diff-….md) »).
  */
-export const prelectureConnue = (lignes: Evenement[]): boolean => lignes.some((e) => !e.panne && /pr[ée]-?lecture[^:()]*:\s*\S/i.test(e.texte));
+export const prelectureConnue = parTableau((lignes) => lignes.some((e) => !e.panne && /pr[ée]-?lecture[^:()]*:\s*\S/i.test(e.texte)));

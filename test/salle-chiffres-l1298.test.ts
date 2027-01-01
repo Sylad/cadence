@@ -240,7 +240,7 @@ describe('L1298 : le verdict se lit à sa place', () => {
   it.each([
     [': conforme → f.md', 1, 1], ['(tour/L1 d4b45c23b) : conforme → f.md', 1, 1], [': conforme : revue auto a047413ad → f.md', 1, 1],
     [': non conforme → conforme.md', 0, 1], [': non conforme (second avis) → f.md', 0, 1], ['(tour/conforme d4b45c23b) : non conforme → f.md', 0, 1],
-    [': indécis (rien de conforme) → f.md', 0, 1],
+    [': indécis (rien de conforme) → f.md', 0, 0], // L1347 : « indécis » n'est pas un verdict
     ['(feat(x) d4b45c23b) : conforme → f.md', 1, 1], ['(cadence/x d4b45c23b) conforme → f.md', 1, 1], ['(feat(conforme) d4b45c23b) : non conforme → f.md', 0, 1],
     [': relu, tout est conforme', 0, 0], ['(tour/L1 d4b45c23b) sans verdict', 0, 0],
   ])('« REVUE a:L1 %s » : %i sur %i', (texte, n, sur) => { expect(premier(texte)).toMatchObject({ n, sur }); });

@@ -1,0 +1,14 @@
+{
+ "alpha": [
+  { "id": "L190", "title": "Filtre des lignes vides", "status": "done" }, { "id": "L201", "title": "Tri des lignes par date", "status": "doing" },
+  { "id": "L202", "title": "Import d'un tableau de 100 000 lignes : lecture par morceaux, sans bloquer la page", "status": "doing" },
+  { "id": "L203", "title": "Légende de la carte sur un téléphone", "status": "doing" }, { "id": "L204", "title": "Recherche sans accents", "status": "doing" },
+  { "id": "L210", "title": "Couleurs du thème sombre", "status": "doing" }, { "id": "L211", "title": "Contraste des boutons", "status": "doing" },
+  { "id": "L212", "title": "Bordure du champ actif", "status": "doing" }, { "id": "L220", "title": "Export du tableau en CSV", "status": "todo" }
+ ],
+ "beta": [
+  { "id": "B20", "title": "Page d'accueil", "status": "done" }, { "id": "B21", "title": "Lien vers les archives", "status": "done" },
+  { "id": "B31", "title": "Envoi du courrier du soir", "status": "doing" }, { "id": "B32", "title": "Compteur des abonnés", "status": "doing", "public": "Le nombre d'abonnés est juste" },
+  { "id": "B34", "title": "Images plus légères", "status": "doing" }, { "id": "B35", "title": "Pied de page", "status": "doing" }, { "id": "B40", "title": "Page d'aide", "status": "todo" }
+ ]
+}

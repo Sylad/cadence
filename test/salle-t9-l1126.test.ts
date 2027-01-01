@@ -248,6 +248,7 @@ describe('L1126/t9 (6) un répertoire d’états local illisible est une machine
     expect(err[0]).toMatch(/^cadence salle : .*\.cadence-run illisible : ENOTDIR/);
     // l'autre côté : le dossier redevenu lisible, la commande répond
     rmSync(join(d, '.cadence-run'));
+    mkdirSync(join(d, '.cadence-run')); // L1347 : sans dossier d'états du tout, la commande échoue aussi (test/salle-local.test.ts)
     expect(await cmdSalle(['--etat'], io as never)).toBe(0);
     expect(JSON.parse(out[0]!).runs).toEqual([]);
   });

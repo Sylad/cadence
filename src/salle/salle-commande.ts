@@ -1,11 +1,13 @@
 // L1126 : `cadence salle [--port n]` ouvre la salle des machines sur 127.0.0.1 ; `cadence salle --etat` imprime les runs de cette machine
 // (ce qu'une autre salle lit par ssh, fichier ou commande). Méthode et configuration : docs/salle.md.
-import { dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gitRoot } from '../git.js';
 import type { Io } from '../cli/context.js';
 import { trouverSalle, type ConfigSalle } from './salle-config.js';
 import { lignesBrutes } from './salle-evenements.js';
+import { tracesDuJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
 import { fichierOuvertures, rapportOuvertures } from './salle-ouvertures.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
@@ -19,8 +21,13 @@ const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat | caden
 /**
  * Les runs de cette machine (la vérité de la salle qui la lit : ce que lit `cadence run --liste`) et les lignes de ses sources des dernières
  * 24 h, toutes (pas 200 au plus : la salle qui les lit en tire son fil et ses compteurs du jour, rien d'autre — L1126/t8).
+ * L1347 (L1158) : aucun des dossiers lus n'a d'états de run — la salle lit cette machine au mauvais endroit, ou rien n'y a jamais tourné. Lève : elle
+ * affichait « aucun run » d'une machine dont les runs tournaient ailleurs.
  */
 export function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
+  if (dossiers.length && !dossiers.some((d) => existsSync(join(d, '.cadence-run')))) {
+    throw new Error(`aucun dossier d'états (.cadence-run) dans ${dossiers.join(' ni ')} : aucun run n'y a été lancé, ou la machine est lue dans un autre dossier`);
+  }
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
   const lignes = lireSources(config.sources, maintenant);
   return { lu: maintenant.toISOString(), runs, evenements: lignesBrutes(lignes),
@@ -74,7 +81,7 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}),
     // revue de L1297 : le moteur du dépôt d'où la salle est lancée passe avant celui du dossier des projets
     lirePlaces: lecteurDesPlaces(() => placesDuMoteur(racine, dossierProjets), () => placesDesReleves(racine, dossierProjets), io.err),
-    dossierJour: dossierProjets,
+    dossierJour: dossierProjets, tracesDuJour,
     ouvertures: { fichier: fichierOuvertures(io.env), signaler: io.err } });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }

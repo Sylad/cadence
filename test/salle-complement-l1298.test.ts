@@ -131,7 +131,7 @@ describe('L1298 : le complément dans la vue', () => {
     let finir!: (s: string) => void;
     const { s, appels, horloge } = salle(() => new Promise((ok) => { finir = ok; }));
     expect(s.relire().complement).toBeUndefined();
-    horloge(a('10:05:00'));
+    horloge(a('10:02:00')); // L1347 : au-delà de 2 min 30, la valeur lue à 10:00 ne serait plus montrée
     s.relire();
     expect(appels).toHaveLength(1);
     finir('{"reste":1}');

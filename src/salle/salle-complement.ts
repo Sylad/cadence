@@ -7,20 +7,27 @@ import { isCalendarDay } from '../dates.js';
 import type { DonneesComplement, VueSalle } from './salle-types.js';
 
 const RELU_MS = 30_000;
+/** L1347 : en échec, une valeur reste 4 relectures ; sans échec (une lecture qui n'en finit pas), 30 s de plus. Au-delà elle est absente. */
+const PERIME_EN_ECHEC_MS = 120_000, PERIME_MS = 150_000;
 const DELAI_MS = 20_000;
 const SORTIE_MAX = 1024 * 1024;
 
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-][\d:]+)?)?$/;
-type Genre = 'nombre' | 'texte' | 'date ISO';
+type Genre = 'nombre' | 'texte' | 'date ISO' | 'code, tests, relecture ou correction' | 'marche ou arrete';
 const EST: Record<Genre, (v: unknown) => boolean> = {
   nombre: (v) => typeof v === 'number' && Number.isFinite(v),
   texte: (v) => typeof v === 'string',
   // `Date.parse` accepte un 29, 30 ou 31 qui n'existe pas et le reporte sur le mois suivant : le jour se vérifie au calendrier
   'date ISO': (v) => typeof v === 'string' && ISO.test(v) && isCalendarDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v)),
+  'code, tests, relecture ou correction': (v) => ['code', 'tests', 'relecture', 'correction'].includes(v as string),
+  'marche ou arrete': (v) => v === 'marche' || v === 'arrete',
 };
 const MACHINE = { prises: 'nombre', places: 'nombre', temperature: 'nombre', ecartee: 'texte' } as const;
 const SUIVI = { titre: 'texte', lot: 'texte', etat: 'texte' } as const;
 const QUESTION = { texte: 'texte', depuis: 'date ISO' } as const;
+const DE_FILE = { lot: 'texte', projet: 'texte', titre: 'texte' } as const;
+const TRAVAIL = { nom: 'texte', detail: 'texte', machine: 'texte', debut: 'date ISO', colonne: 'code, tests, relecture ou correction', places: 'nombre' } as const;
+const MOTEUR = { etat: 'marche ou arrete', depuis: 'date ISO', raison: 'texte' } as const;
 
 /**
  * Le JSON imprimé par la commande : les champs connus du bon type (`donnees`), et le chemin de ceux du mauvais type (`ecartes`). Un champ inconnu est
@@ -56,8 +63,15 @@ export function lireComplement(sortie: string): { donnees: DonneesComplement; ec
     ecartes.push('reste : nombre attendu');
     return undefined;
   };
+  const file = (x: unknown) => {
+    const total = table(x, 'file', { n: 'nombre' });
+    const lots = total && isObject(x) && x.lots != null ? liste(x.lots, 'file.lots', DE_FILE) : undefined;
+    return total ? { ...total, ...(lots ? { lots } : {}) } : undefined;
+  };
   const lus = { machines: v.machines == null ? undefined : machines(v.machines), suivre: v.suivre == null ? undefined : liste(v.suivre, 'suivre', SUIVI),
-    reste: v.reste == null ? undefined : reste(v.reste), questions: v.questions == null ? undefined : liste(v.questions, 'questions', QUESTION) };
+    reste: v.reste == null ? undefined : reste(v.reste), questions: v.questions == null ? undefined : liste(v.questions, 'questions', QUESTION),
+    file: v.file == null ? undefined : file(v.file), travaux: v.travaux == null ? undefined : liste(v.travaux, 'travaux', TRAVAIL),
+    moteur: v.moteur == null ? undefined : table(v.moteur, 'moteur', MOTEUR) ?? undefined };
   return { donnees: Object.fromEntries(Object.entries(lus).filter(([, x]) => x !== undefined)) as DonneesComplement, ecartes };
 }
 
@@ -116,6 +130,11 @@ type EntreesComplement = {
  */
 export const complementSansHeure = (c: VueSalle['complement']): VueSalle['complement'] => (c && !c.echec ? { ...c, lu: '' } : c);
 
+/** Le complément à l'instant `t` : trop vieux, ses valeurs ne sont plus montrées comme actuelles ; son heure et sa raison d'échec restent. */
+function aLInstant(c: NonNullable<VueSalle['complement']>, t: Date): NonNullable<VueSalle['complement']> {
+  return c.lu && t.getTime() - Date.parse(c.lu) > (c.echec ? PERIME_EN_ECHEC_MS : PERIME_MS) ? { ...c, donnees: null } : c;
+}
+
 /** Le complément de la vue, relu au plus toutes les 30 s ; sans commande, rien n'est lu et la vue n'en a pas. */
 export function suiviDuComplement(o: EntreesComplement) {
   const { commande } = o, lire = o.lire ?? ((c: string, signal: AbortSignal) => lireComplementParCommande(c, o.env, signal));
@@ -146,7 +165,7 @@ export function suiviDuComplement(o: EntreesComplement) {
   if (commande) void relire(o.maintenant());
   return {
     /** La vue avec la dernière lecture finie, s'il y en a une ; demande une relecture si c'est l'heure. */
-    avec: (v: VueSalle, t: Date): VueSalle => { void relire(t); return complement ? { ...v, complement } : v; },
+    avec: (v: VueSalle, t: Date): VueSalle => { void relire(t); return complement ? { ...v, complement: aLInstant(complement, t) } : v; },
     /** La lecture en cours, attendue ; aucune : tout de suite. */
     attendre: async (): Promise<void> => { await enVol; },
     arreter: () => arret.abort(),

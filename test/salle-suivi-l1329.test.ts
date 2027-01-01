@@ -85,12 +85,13 @@ describe('L1329, C1 et C5 — un run arrêté dont le lot est intégré n’est 
     expect(await cas('en_cours', cle)).toBeUndefined();
   });
 
-  it('la raison dure autant que le run : dite encore à 09:18 le lendemain, le run sort de la salle 24 h après sa fin, avant la ligne qui l’intègre', async () => {
+  it('la raison dure autant que le run : dite encore à 09:18 le lendemain, et le run, arrêté en route, sort de la salle 72 h après sa fin (L1347 ; 24 h avant), avant la ligne qui l’intègre', async () => {
     const p = realpathSync(tempDir()), d = maritime(p, 'teste');
     porteRouge(p, d);
-    const demain = (m: number) => new Date(2027, 0, 1, 9, m);
+    const demain = (m: number) => new Date(2027, 0, 1, 9, m), a72h = (m: number) => new Date(2027, 0, 3, 9, m);
     expect(seul(await (await salle(p, [d], demain(18), `${INTEGRE}\n`)).vue()).tranche).toBe('lot intégré le 31-12 à 09:27');
-    expect((await (await salle(p, [d], demain(20), `${INTEGRE}\n`)).vue()).machines[0]!.runs).toEqual([]);
+    expect(seul(await (await salle(p, [d], a72h(18), `${INTEGRE}\n`)).vue()).tranche).toBe('lot intégré le 31-12 à 09:27');
+    expect((await (await salle(p, [d], a72h(20), `${INTEGRE}\n`)).vue()).machines[0]!.runs).toEqual([]);
   });
 
   it('le journal ne crée aucun run : une intégration d’un lot sans run laisse la salle vide', async () => {

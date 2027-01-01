@@ -2,9 +2,11 @@
 // commande que la bande cadence-hud, donc les mêmes chiffres. Le compte lit le plan et Git de chaque projet (4,7 s pour 27 projets mesurés le
 // 16-12) : lu dans le serveur, il figerait la page et le flux pendant ce temps.
 import { execFile } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { toDay, type Day } from '../dates.js';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
+import { dossierGitCommun } from './salle-projets.js';
 import type { VueSalle } from './salle-types.js';
 
 /** Au-delà, la lecture est abandonnée et dite en échec (la ligne du jour reste, « lu à HH:MM »). */
@@ -41,10 +43,38 @@ export function ligneLue(stdout: string, jour: Day): string {
 
 /** Le compteur est relu au plus toutes les 30 s (et tout de suite quand le jour de l'horloge change ou qu'elle recule). */
 const JOUR_RELU_MS = 30_000;
+/** L1347 : sans aucune trace de changement, il l'est quand même toutes les 10 min, au cas où une trace manquerait. */
+const JOUR_SURETE_MS = 10 * 60_000;
+
+/** Un fichier de Git : ce qu'il contient, ou rien. */
+const contenu = (f: string): string => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
+/** L'état d'un fichier qui peut être gros : sa place, sa taille, sa date. */
+const etatDe = (f: string): string => { try { const e = statSync(f); return `${e.ino}:${e.size}:${e.mtimeMs}`; } catch { return ''; } };
+
+/** Les références que lit le compteur dans un dépôt (src/lead/jour.ts) : la branche courante, la principale, celles du distant et leur historique. */
+function refsDuJour(dir: string): string[] {
+  const commun = dossierGitCommun(dir);
+  if (!commun) return [];
+  const distant = join('refs', 'remotes', 'origin'), tete = contenu(join(commun, 'HEAD')), branche = /^ref: (\S+)/.exec(tete)?.[1];
+  let distantes: string[] = [];
+  try { distantes = readdirSync(join(commun, distant)).sort(); } catch { /* aucune, ou toutes dans packed-refs */ }
+  const refs = [branche ?? '', 'refs/heads/main', 'refs/heads/master', ...distantes.map((n) => join(distant, n))].filter(Boolean);
+  return [tete, etatDe(join(commun, 'packed-refs')), ...refs.map((r) => `${r} ${contenu(join(commun, r))}`),
+    ...['main', 'master'].map((n) => etatDe(join(commun, 'logs', distant, n)))];
+}
+
+/**
+ * L1347 : ce que le compteur lit, sans le lancer (le plan et les références Git de chaque projet, aucun processus) : tant que chaque trace est la
+ * même, son résultat l'est aussi. Le lancer coûte 0,5 s de processeur pour deux projets, 5 s pour 27 : toutes les 30 s, plus que tout le reste.
+ */
+export const tracesDuJour = (projets: readonly string[], lirePlan: (dir: string) => unknown): unknown[] =>
+  projets.flatMap((d) => [d, lirePlan(d), ...refsDuJour(d)]);
 
 type LireJour = (dossier: string, jour: Day, signal: AbortSignal) => Promise<string>;
-type EntreesJour = {
+export type EntreesJour = {
   dossier?: string | undefined; lire?: LireJour | undefined; env: NodeJS.ProcessEnv; maintenant: () => Date; recomposer: () => void; estFerme: () => boolean;
+  /** Ce que lit le compteur (tracesDuJour) ; sans elles, il est relu toutes les 30 s. */
+  traces?: (() => readonly unknown[] | undefined) | undefined;
 };
 
 /**
@@ -55,7 +85,7 @@ type EntreesJour = {
  */
 export function suiviDuJour(o: EntreesJour) {
   const lire = o.lire ?? ((d: string, j: Day, signal: AbortSignal) => lireJourParCli(d, j, o.env, signal));
-  let jour: VueSalle['jour'], jourMs = 0, enVol: Promise<void> | null = null;
+  let jour: VueSalle['jour'], jourMs = 0, verifieMs = 0, traces: readonly unknown[] = [], enVol: Promise<void> | null = null;
   const arret = new AbortController();
   const garder = (r: { ligne: string } | { echec: string }, j: Day, t: Date) => {
     enVol = null;
@@ -65,12 +95,22 @@ export function suiviDuJour(o: EntreesJour) {
       : jour?.jour === j && jour.ligne !== null ? { ...jour, echec: r.echec } : { ligne: null, jour: j, lu: '', echec: r.echec };
     o.recomposer();
   };
+  /** Les traces d'une lecture à lancer ; null : rien à relire à cette heure. */
+  const aRelire = (j: Day, t: Date, ecart: number): readonly unknown[] | null => {
+    const courante = jour?.jour === j && ecart >= 0, depuis = t.getTime() - verifieMs;
+    if (courante && depuis >= 0 && depuis < JOUR_RELU_MS) return null;
+    verifieMs = t.getTime();
+    const neuves = o.traces?.(), memes = neuves?.length === traces.length && neuves.every((x, i) => x === traces[i]);
+    return courante && memes && !jour?.echec && ecart < JOUR_SURETE_MS ? null : neuves ?? [];
+  };
   const relire = (t: Date): Promise<void> | null => {
     if (!o.dossier || o.estFerme()) return null;
     if (enVol) return enVol;
     const j = toDay(t), ecart = t.getTime() - jourMs;
-    if (jour?.jour === j && ecart >= 0 && ecart < JOUR_RELU_MS) return null;
-    jourMs = t.getTime();
+    const neuves = aRelire(j, t, ecart);
+    if (!neuves) return null;
+    traces = neuves; // prises avant de lire : un changement pendant la lecture est vu à la suivante
+    jourMs = verifieMs = t.getTime();
     enVol = lire(o.dossier, j, arret.signal)
       .then((ligne) => ({ ligne }), (x: unknown) => ({ echec: (x instanceof Error ? x.message : String(x)).split('\n')[0]! }))
       .then((r) => garder(r, j, t));

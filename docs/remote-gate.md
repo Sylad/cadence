@@ -200,8 +200,10 @@ gathers several suites and exits 1 counts as such when its last summary says eve
 followed by `<name> : ÉCHEC — N suite(s) rouge(s) …`, same name and same N (the form of maritime's `porte-tests.sh`). On such a red:
 
 - `cadence run` ends `porte-rouge` **without a correction session** and without a verdict. The commands after it still play: a real red among
-  them opens its correction as usual. Once the environment is repaired,
-  `cadence run --reponse <id> "environnement préparé"` plays `gate.install` again, then the gate;
+  them opens its correction as usual. When the install failed, once the environment is repaired,
+  `cadence run --reponse <id> "environnement préparé"` plays `gate.install` again, then the gate. When it succeeded, the environment is not accused: the line quotes
+  what the shell did not find (`outil introuvable (code 127) : « sh: 1: gerp: not found » …`, a misnamed gate command or a tool the install does not bring) and the
+  suggested answer names it, `cadence run --reponse <id> "outil introuvable : gerp"`;
 - `cadence verify --gate` exits with code 2, no verdict recorded.
 
 Any other red keeps its correction and its verdict. Without the key nothing changes: a code 127 is a red like any other.

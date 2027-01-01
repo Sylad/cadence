@@ -564,11 +564,14 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 /** Le code à juger de chaque commande d'une étape : un par partie, ou le seul. */
 const codesDe = (r: Awaited<ReturnType<typeof runGate>>): number[] => (r.parts ?? [r]).map((p) => codeDeLaPorte(p.code, p.output)!);
 
-/** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` : ceux des commandes de ces étapes. */
-function verdictDesEtapes(red: number, total: number, codes: number[], o: { short: string; relire: GateCtx['relire']; preparation?: Preparation }): { code: number; summary: string } {
-  const { short, relire, preparation } = o;
-  const absent = ligneSansOutil(preparation, codes);
-  if (absent) return { code: 2, summary: `verify --gate ${short} : ${absent} — aucun verdict noté, la rejouer une fois l'environnement réparé : cadence verify --gate --sha ${short}` };
+/** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` et `sorties` : ceux des commandes de ces étapes. */
+function verdictDesEtapes(red: number, total: number, codes: number[], o: { short: string; relire: GateCtx['relire']; preparation?: Preparation; sorties: string[] }): { code: number; summary: string } {
+  const { short, relire, preparation, sorties } = o;
+  const absent = ligneSansOutil(preparation, codes, sorties);
+  if (absent) {
+    const apres = preparation?.cause ? "une fois l'environnement réparé" : "la commande corrigée ou l'outil posé";
+    return { code: 2, summary: `verify --gate ${short} : ${absent} — aucun verdict noté, la rejouer ${apres} : cadence verify --gate --sha ${short}` };
+  }
   if (red > 0) return { code: 1, summary: `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${total})` };
   const perdue = relire?.() ?? null; // L1354 : lue avant de dire « vert », qu'une preuve perdue rendrait faux
   return perdue === null ? { code: 0, summary: `verify --gate ${short} : vert` }
@@ -580,7 +583,7 @@ async function runSteps(
   { short, detail, horloge, relire, preparation }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire']; preparation?: Preparation },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
-  const codes: number[] = []; // un par commande des étapes rouges, parties comprises (L1377) ; une étape excusée au rejeu n'en est pas une
+  const codes: number[] = [], sorties: string[] = []; // un code par commande des étapes rouges, parties comprises (L1377) ; une étape excusée au rejeu n'en est pas une
   const delais: string[] = []; // L1331 : dites à la fin, après les lignes des étapes et avant le verdict
   for (const step of steps) {
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
@@ -615,7 +618,7 @@ async function runSteps(
       continue;
     }
     red++;
-    codes.push(...codesDe(r));
+    codes.push(...codesDe(r)); sorties.push(r.output);
     out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond, depasse) || ditCoupee(gateCoupee(r))}`);
     if (r.parts) out(`  parties rouges : ${r.parts.filter((p) => p.code !== 0).map((p) => `${p.part.dir} (code ${p.code})`).join(', ')}`);
     for (const n of still) out(`  - ${n}`);
@@ -628,5 +631,5 @@ async function runSteps(
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   for (const l of delais) out(l);
-  return verdictDesEtapes(red, steps.length, codes, { short, relire, preparation });
+  return verdictDesEtapes(red, steps.length, codes, { short, relire, preparation, sorties });
 }

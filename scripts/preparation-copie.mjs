@@ -252,19 +252,36 @@ export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   e.preparation = { ...fait, empreinte, ...(construit ? { arbre } : {}) };
 }
 
-/** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). */
-export const ligneSansOutil = (preparation, codes) => (preparation && sansOutil(codes)
-  ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi${preparation.reprises ? ' sur les dépendances reprises de l\'arbre principal (les y réinstaller)' : ''}`}` : null);
+/** La dernière ligne où un shell dit ce qu'il n'a pas trouvé, secrets masqués ; undefined sans elle. */
+const PAS_TROUVE = /: (?:not found|command not found|commande introuvable|No such file or directory|Aucun fichier ou dossier de ce type)$/;
+const ligneDuShell = (sorties) => sansSecrets(sorties.join('\n')).split('\n').map((l) => l.trim()).findLast((l) => PAS_TROUVE.test(l));
+
+/** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). Installation réussie, `sorties`
+ * (celles des commandes rouges) disent ce qui manque : ce n'est pas l'environnement qui est accusé. */
+export function ligneSansOutil(preparation, codes, sorties = []) {
+  if (!preparation || !sansOutil(codes)) return null;
+  if (preparation.cause) return `environnement non préparé : ${preparation.cause}`;
+  const ligne = ligneDuShell(sorties), reprises = preparation.reprises ? ' sur les dépendances reprises de l\'arbre principal (les y réinstaller)' : '';
+  return `outil introuvable (code ${INTROUVABLE})${ligne ? ` : « ${ligne} »` : ''} alors que porte.gate.install (« ${preparation.commande} ») a réussi${reprises} : `
+    + 'commande de la porte mal nommée, ou outil qu\'elle ne pose pas';
+}
+
+/** Le geste d'un run arrêté faute d'outil. Le nom de l'outil est recopié sans rien qu'un shell interpréterait entre guillemets. */
+function geste(id, preparation, sortie) {
+  if (preparation.cause) return `une fois l'environnement réparé : cadence run --reponse ${id} "environnement préparé"`;
+  const nom = ligneDuShell([sortie])?.split(': ').at(-2)?.replace(/[^\w./@+=-]/g, '');
+  return `la commande corrigée ou l'outil posé : cadence run --reponse ${id} "outil introuvable${nom ? ` : ${nom}` : ''}"`;
+}
 
 /**
  * Ce que la porte d'un run rend (`p` : ok, sortie, signal, et `code`, celui de sa commande rouge) et pourquoi son verdict ne se note pas (`excuses`). Rouge
  * faute d'outil : la cause en tête de la sortie, et `signal` à 127, le chemin sans correction de L932. Son empreinte est oubliée : la reprise la rejoue.
  */
 export function excuserSansOutil(e, { code, ...p }, excuses, out) {
-  const l = p.ok ? null : ligneSansOutil(e.preparation, [code]);
+  const l = p.ok ? null : ligneSansOutil(e.preparation, [code], [p.sortie]);
   if (!l) return { rendu: p, excuses };
+  const dit = `porte du run : ${l} — aucune passe de correction (L1377) ; ${geste(e.id, e.preparation, p.sortie)}`;
   delete e.preparation.empreinte; // la reprise la rejoue, de rien
-  const dit = `porte du run : ${l} — aucune passe de correction (L1377) ; une fois l'environnement réparé : cadence run --reponse ${e.id} "environnement préparé"`;
   out(dit);
   return { rendu: { ok: false, sortie: `${dit}\n${p.sortie}`, signal: INTROUVABLE }, excuses: [...excuses, `un outil de la porte est introuvable (code ${INTROUVABLE})`] };
 }

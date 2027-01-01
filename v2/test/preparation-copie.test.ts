@@ -86,7 +86,9 @@ describe('porte.gate.install dans un cadence run (L1377)', () => {
   it('installation réussie qui ne pose pas l\'outil : la ligne ne parle pas d\'un échec de l\'installation', () => {
     const { e, appels } = jouer(projet('true'), [commite('fait.txt')]);
     expect(appels).toHaveLength(1);
-    expect(e.detail).toContain('environnement non préparé : outil introuvable (code 127) alors que porte.gate.install (« true ») a réussi');
+    expect(e.detail).toContain('porte du run : outil introuvable (code 127)');
+    expect(e.detail).toContain('alors que porte.gate.install (« true ») a réussi');
+    expect(e.detail).not.toContain('environnement non préparé');
     expect(e.detail).not.toContain('en échec');
   });
 
@@ -181,7 +183,7 @@ describe('porte.gate.install dans un cadence run (L1377)', () => {
       const { e, appels } = jouer(repo, [commite('fait.txt'), commite('corrige.txt'), commite('de-trop.txt')]);
       expect(appels).toHaveLength(2);
       expect(e.corrections).toHaveLength(1);
-      expect(e.detail).toContain('environnement non préparé : outil introuvable (code 127)');
+      expect(e.detail).toContain('porte du run : outil introuvable (code 127)');
     });
 
   it('un fichier suivi réécrit par l\'installation est remis au commit, et dit : la cible qui avance n\'est pas un conflit', () => {

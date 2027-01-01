@@ -838,7 +838,7 @@ describe('verifyGate : porte.gate.install dans la copie jetable (L1377)', () => 
     git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', 'porte réunie');
     const sha = git(repo, 'rev-parse', 'HEAD').trim(), r = await gate(repo, sha);
     expect(r.code).toBe(2);
-    expect(r.text.split('\n').at(-1)).toContain('environnement non préparé');
+    expect(r.text.split('\n').at(-1)).toContain('outil introuvable (code 127) alors que porte.gate.install (« true ») a réussi');
     expect(verdictFor(repo, sha)).toBeNull();
   });
 

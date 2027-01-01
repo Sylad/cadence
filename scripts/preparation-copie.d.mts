@@ -11,7 +11,7 @@ export function preparerRun(e: AvecPreparation & { worktree: string; repo: strin
 /** Après une coupure pendant l'installation : les dépendances d'avant remises dans la copie ; rend les fichiers suivis remis au commit, ceux que la commande
  * avait écrits. `out` nomme les autres fichiers suivis changés, gardés. */
 export function remettreDependances(racine: string, out?: (l: string) => void): string[];
-export function ligneSansOutil(preparation: Preparation | undefined, codes: number[]): string | null;
+export function ligneSansOutil(preparation: Preparation | undefined, codes: number[], sorties?: string[]): string | null;
 /** Une porte de run : ce qu'elle rend, `signal` posé quand aucune correction n'est à ouvrir, et ce qui interdit de noter son verdict. */
 export interface PorteRendue { ok: boolean; sortie: string; signal?: number }
 export function excuserSansOutil(e: AvecPreparation & { id: string }, p: PorteRendue & { code?: number | null }, excuses: string[], out: (l: string) => void): { rendu: PorteRendue; excuses: string[] };

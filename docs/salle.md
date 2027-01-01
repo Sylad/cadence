@@ -136,7 +136,8 @@ that works writes, so a quiet hour of coding is not « bloqué ». A gate writes
 machine): a run in its gate is « bloqué » only after 1 h 30 without a sign of life, or as soon as its process dies. On a loaded machine the gate gives its
 commands up to four times longer (fewer test workers, L812) and notes that delay in the run's state when it starts (`delai_ms` on its « porte »
 step): the room then waits that long — a run quiet for 95 min under a 2 h delay is in flight, « bloqué » from 2 h on (L1214). A finished or
-stopped run stays on the page 24 h after its last sign of life; a closed one (`cadence run --clore`) leaves it.
+stopped run stays on the page 24 h after its last sign of life, 72 h when it stopped on the way (its lot still waits for someone, L1347); a closed
+one (`cadence run --clore`) leaves it.
 
 A run handed back to the lead (red gate, conflict, failed session…) that no process holds any more stays red in the sky for 12 h after
 its end. Then it is a stopped run: out of the sky, in the folded line « runs arrêtés » (L1297). A run whose process is alive never is.
@@ -146,7 +147,8 @@ its end. Then it is a stopped run: out of the sky, in the folded line « runs ar
 A source is a log file, of which the room reads the last megabyte (1 MiB). **One line = time, type, machine, lot, text**, separated by tabs,
 or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot text` (the word in capitals is the type; `REVUE` and
 `LIVRÉ` lines feed the `Revue` and `En prod` columns and the counters of the day);
-`#` starts a comment, and a malformed line is skipped:
+`#` starts a comment, and a malformed line is skipped; so is a line whose day or hour does not exist (`2027-02-29`, `24:00`), and a line dated more
+than 5 min ahead, until its time comes (L1347):
 
 ```
 2026-12-10T14:27:41+01:00	lance	tour	atlas-web:L212	launched by the engine
@@ -156,7 +158,7 @@ or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot 
 - **heure**: the full date, ISO 8601 or `YYYY-MM-DD HH:MM[:SS]` in local time; `HH:MM[:SS]` alone is read too, but counts only
   when a date line dates it (below). Lines older than 24 h are left out of the page's log and
   of the counters of the day; only the figures (below, « Figures ») count them.
-- **type**: free (`lance`, `question`…). The type `etape` declares a step named by the text: it enters the chain of the run with the
+- **type**: free (`lance`, `question`…); those that say where a lot is are below (« Line types »). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
 - **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
   running on one machine writes the lines of all of them).
@@ -214,8 +216,8 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 | `enLigne` | the last `LIVRÉ` line of the day of each project: `projet`, `heure`, `sha` |
 | `depuis` | the time of the first line read |
 
-The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not « conforme », and a
-line without a verdict there is out of `premierCoup`. The lot field names a project by what comes before its `:` (`project:lot`), or, without
+The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not a verdict (L1347), and a
+line without a verdict there is out of `premierCoup`. A lot that one source writes alone (`L1`) and another with its project counts once. The lot field names a project by what comes before its `:` (`project:lot`), or, without
 `:`, when it is a project of the folder or one of its worktrees; a lot written alone names none, and no project is made up from it (the lot is
 still counted). A `LIVRÉ` line names its project by its lot field, or by its first word (after a declared
 machine) when that is a project of the folder; a `LIVRÉ` line of the day that names none makes `misEnLigne` `null`, and `enLigne` too when no
@@ -250,16 +252,100 @@ when a source or the minute has changed. Tested by `test/salle-chiffres-l1298.te
 { "machines": { "tour": { "prises": 3, "places": 3, "temperature": 86, "ecartee": "too hot" } },
   "suivre": [ { "titre": "Sort", "lot": "atlas-web:L212", "etat": "in review" } ],
   "reste": 37,
-  "questions": [ { "texte": "Which port?", "depuis": "2026-12-30T09:00:00+01:00" } ] }
+  "questions": [ { "texte": "Which port?", "depuis": "2026-12-30T09:00:00+01:00" } ],
+  "file": { "n": 12, "lots": [ { "lot": "L213", "projet": "atlas-web", "titre": "Filter" } ] },
+  "travaux": [ { "nom": "Release", "machine": "tour", "colonne": "tests", "places": 1, "debut": "2026-12-30T09:10:00+01:00" } ],
+  "moteur": { "etat": "arrete", "depuis": "2026-12-30T20:00:00+01:00", "raison": "night" } }
 ```
+
+`file` is the queue, in the order it will be taken; `travaux`, work that holds a machine without being a lot (`colonne`: `code`, `tests`, `relecture` or
+`correction`; without it, its places count but it has no card); `moteur`, a wanted stop of the engine (`marche` or `arrete`). A missing field means
+« not measured »: nothing is deduced from it.
 
 The view carries it as `complement`: `donnees` (the fields above), `lu` (when it was read), and `ecartes`, the fields of the wrong type,
 left out and named by their path (`machines.tour.prises : nombre attendu`; a `depuis` whose day is not on the calendar, `2026-02-29`, is one
 of them); an unknown field is ignored. The command runs outside the
 server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children, and it stops by
 itself a second later if the room was killed. When it fails or prints something else than a JSON object, the last good
-value stays with its time, and `echec` says why (`code 3 : …`, the last line of
-its error output); a reason that differs from the last one by a single character is pushed to the page. Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts`.
+value stays with its time for 2 min (2 min 30 while the reads succeed), then `donnees` is `null`; `echec` says why (`code 3 : …`, the last line of
+its error output); a reason that differs from the last one by a single character is pushed to the page. Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts` and
+`test/salle-complement.test.ts`.
+
+## Places: where each lot is
+
+The view says, for every lot, the one place it is in (L1347, page to come: the current page does not draw it yet). One pure function decides,
+`placeDuLot`; the columns, the totals, the sentence of state and « À regarder » all use its answer. The first rule that is true wins:
+
+| Rule | Condition | Column |
+|---|---|---|
+| 1 | live run, in its code step, lot not refused when the run was launched | `code` |
+| 2 | the same run, lot refused when it was launched | `correction`, active |
+| 3 | live run, in its tests (or its gate) | `tests` |
+| 4 | live run, in its review | `relecture`, active |
+| 5 | the lot is integrated, and its first `INTÉGRÉ` is of today; with no declared source, a run integrated today on the main branch | `integres` |
+| 6 | last telling line `RELECTURE` | `relecture`, active |
+| 7a | last telling line: a missed entry (below) | `entree`, « ratée » |
+| 7b | last telling line: a `REVUE` that is « conforme » | `entree`, « conforme » |
+| 8a | last telling line `CORRECTION-SUR-PLACE` whose text starts with « lancée », « conflit seul » or « reprise » | `correction`, active |
+| 8b | last telling line: a `REVUE` that is not « conforme », `CODEX-PROUVÉ`, `CORRECTION`, another `CORRECTION-SUR-PLACE`, `CORRECTION-SUR-PLACE-ÉCHEC` | `correction`, « en file » |
+| 9a | last telling line: a `REVUE` without a verdict, `REVUE-ÉCHEC`, `REVUE-VIDE` | `relecture`, « relu sans verdict » |
+| 9b | last telling line `FINI`, `A_REVOIR`, `RE-REVUE`, `REVUE-PERDUE`, `RÉPONDU`, `CORRIGÉ-SUR-PLACE` | `relecture`, « attend un relecteur » |
+| 9c | last telling line `QUESTION` | `relecture`, « question » |
+| 10 | the lot is in the queue (`file` of the complement, below) | `afaire`: counted, never a card |
+
+- **Telling line**: a line that says something of the lot, knowing the ones before it. After an integration, only `LANCÉ` and `RELECTURE` open the lot
+  again. A missed entry is `INTÉGRÉ-ÉCHEC` or `SUITE-ÉCHEC` of a lot whose last verdict is « conforme »; without that verdict, the line tells
+  nothing. Neither does a `FINI` whose `rc=` is neither `integre` nor `0`, nor a `REVUE-PERDUE` right after a correction line.
+- **Live run**: a line never ends one, and a line of the same minute as the run does not place the lot: which came first is unknown, the run stays.
+  A stopped run that nothing took up (no later line, no later run, not in the queue, not settled by the plan) is said in « À regarder » for 72 h.
+- **Age**: 72 h for rules 7a and 9c, 24 h for 6, 7b, 8a, 8b, 9a and 9b; beyond, the lot has no place. A lot that its plan says `done` or `dropped`
+  has none either by these rules. A line without a sure day places no lot.
+- **Several lots in one run**: one card, at the place of the first lot, named « L1 + 2 »; it counts as all its lots in the totals and as one place on the
+  machine. A carried lot with its own later line or run has its own card.
+
+The view carries:
+
+| Field | What it holds |
+|---|---|
+| `lots` | the cards, sorted: `cle` (`project:lot`), names, `colonne`, `regle`, `actif`, `depuis`, `jusqua` (its time stops there), `machine`, `rang`, one `signe` and its `note`, `enTrop`, `refus` and `defauts` |
+| `totaux` | lots per column; the sum of the cards, those the page hides included, is each total |
+| `rivieres` | per machine: its lots, places, places held and free, and the line to write (« 4 lots, 3 places », « 2 lots, fermée », « lots inconnus ») |
+| `afaire` | the queue without the lots already placed; `n` is `null` when nobody measured it |
+| `phrase` | the sentence of state: `etat` (`lecture`, `arrete`, `coince`, `avance`, `arret`), `titre`, `detail` |
+| `regarder` | what a human must look at, red first, whole texts: blocked or stopped lots, unread machines and sources, questions, missed entries… |
+| `moyennes` | `null`: nobody computes them yet, so no card is « lent » |
+
+A run also carries `passages`, each stay in a step in the order the run wrote them (`etapes` keeps the first of each step), and a log event its `phrase`,
+in plain words, when its type has one. `questionEntiere`, the whole question up to 4,000 characters, is in `--etat` and in `regarder`, not in the
+runs of the view.
+
+« En trop »: when the runs in flight on a machine hold more places than it has, the last launched are marked; never with places unknown or at 0.
+A machine that has not answered for 30 s keeps its cards, marked « lu à HH h MM », and its places leave the total.
+
+### Line types
+
+Every type is optional: without them, the places come from the runs alone. An unknown type places no lot and has no sentence. Accents, case and the
+suffix `-AUTO` do not matter.
+
+| Type | Meaning |
+|---|---|
+| `LANCÉ`, `RELANCE` | a run of the lot starts; it is given up and will start again |
+| `QUESTION`, `RÉPONDU` | the run waits for an answer; it is given |
+| `FINI`, `A_REVOIR` | the run has handed its work back (`rc=` says whether it succeeded) |
+| `VIDE`, `ARRÊT`, `ARRÊTÉ` | the run ends without a commit; it is stopped by hand |
+| `RELECTURE`, `REVUE` | a review starts; its verdict, at the start of the text or right after `(branch sha) :` |
+| `RE-REVUE` | the lot will be reviewed again |
+| `REVUE-ÉCHEC`, `REVUE-VIDE`, `REVUE-PERDUE` | the review could not be done; it ends without a verdict; it vanished and will be done again |
+| `CODEX-PROUVÉ` | a defect is proved by a command played again, before or without the verdict; the lot goes to correction |
+| `CORRECTION` | the lot waits for a run to correct it |
+| `CORRECTION-SUR-PLACE`, `CORRIGÉ-SUR-PLACE`, `CORRECTION-SUR-PLACE-ÉCHEC` | a correction without a new run: started or waiting; done; failed |
+| `INTÉGRÉ`, `INTÉGRÉ-ÉCHEC`, `SUITE-ÉCHEC` | the lot is on the main branch; the entry failed; a step after the verdict failed |
+| `LIVRÉ`, `LIVRAISON-PARTIELLE`, `LIVRAISON-BLOQUÉE` | a project is put online; in part; not at all |
+| `REFUS`, `BLOQUÉ` | a launch is refused; a machine or a lot is blocked |
+
+Tested by `test/salle-lots.test.ts`, `test/salle-phrases.test.ts` and `test/salle-parcours.test.ts`. The last one composes a frozen room,
+`test/fixtures/salle-places/`, with the real server; `serveurDeVues()` (`test/salle-navigateur.ts`) serves it to a page under test, with the sign of
+life and frozen answers of `/histoire`, a route the room itself does not have yet.
 
 ## A machine that cannot be read
 
@@ -280,7 +366,8 @@ guesses nothing:
 - A machine that has not answered its first read yet (« lecture… » in its margin) counts as unread: until it answers, the page
   says « runs en vol (machines lues) » and never a bare « Aucun run en vol ».
 - A local machine whose state folder (`.cadence-run`) cannot be read (no right to read, not a folder) is unread too, « lecture :
-  … illisible », instead of a fresh empty list; `cadence salle --etat` then fails with that line. A missing folder is no run.
+  … illisible », instead of a fresh empty list; `cadence salle --etat` then fails with that line. In the room, a
+  missing folder is no run; `--etat` fails when none of the folders it reads has one (L1347): a wrong `dossier` must not say « no run ».
 - A machine never read has an empty sky that says « runs inconnus : machine non lue » (on a phone, the same words in its card). No
   plane is drawn from the log, and the banner ends with « runs inconnus ».
 - A machine read before keeps the runs of its last good read, marked: outline planes with a dotted halo, labelled « lue à HH:MM »
@@ -329,7 +416,8 @@ machines are two lines: a line read through several machines counts once only wh
   midnight; a run or a line seen by two machines or two sources counts once.
   Under the subtitle, the day's counter of the projects folder (L1186, D-70): the line of [`cadence lead jour`](lead.md#lead-jour),
   the same as the cadence-hud band, run in a child process (counting 27 projects takes about 5 s of git, the page is never held
-  up meanwhile). It is read every 30 s, and at once when the day changes. A failed reading keeps the line of the
+  up meanwhile). It is read again when a plan or a Git reference it counts from has changed, at most every 30 s (L1347: a
+  process each time), every 10 min in any case, and at once when the day changes. A failed reading keeps the line of the
   same day with « lu à HH:MM »; yesterday's line is never shown as today's. Each of its numbers counts lots, and the line says so
   (« en lots », L1329): « poussés sur le distant » is the closed lots, whatever the day they were closed, whose work reached the remote
   branch today. The figure `misEnLigne` (above) counts projects put online: the two numbers are not comparable.
@@ -430,6 +518,10 @@ The room reads the state files and the sources every 2 s:
 - With 0 runs, the page explains how to launch one; with 30 runs, every one is on the map, labels apart.
 - Measured by `test/salle-moteur-l1126.test.ts` outside any browser: one read of 30 runs and a 2,000-line source under 200 ms;
   the server, idle with a page connected, under 2 % of one core.
+- A line of a log is cut and dated once; what is drawn from the lines is kept until they change (L1347). Measured on 2027-01-01 (node 22, 40 s after
+  60 s of run, 3 machines, 5 runs, an 8 MiB log that gains two lines meanwhile, one client, load 6 to 11 on 32 cores), the server and its
+  children took 1.57, 1.93 and 1.85 % of one core; 4.95, 4.27 and 5.50 % before.
+- Every 5 s the stream sends the event `vie`, with the time of the last view: a page tells a quiet room from a dead server.
 - Measured in headless Chrome by `test/salle-mouvement-l1126.test.ts`: 300 views in a row (runs that advance, leave and arrive)
   leave the page with the same number of DOM nodes and the same kept state as after 50, and a heap that grew by less than 1 MB.
 

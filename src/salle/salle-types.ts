@@ -153,13 +153,14 @@ export interface ChiffresSalle {
   enLigne: MiseEnLigne[] | null;
 }
 
-/** L1298 : ce que la commande de `salle.complement` imprime (salle-complement.ts) ; tout champ est facultatif. */
+/** L1347 : les colonnes du travail, celles qu'un run ou un travail hors lot peut occuper. */
 export type ColonneTravail = 'code' | 'tests' | 'relecture' | 'correction';
 /** L1347 : un lot de la file, dans l'ordre où il sera pris. */
 export interface LotDeFile { lot?: string; projet?: string; titre?: string }
 /** L1347 : un travail hors lot (publication, banc, maintenance) : il occupe une machine sans être un lot. */
 export interface TravailHorsLot { nom?: string; detail?: string; machine?: string; debut?: string; colonne?: ColonneTravail; places?: number }
 
+/** L1298 : ce que la commande de `salle.complement` imprime (salle-complement.ts) ; tout champ est facultatif. */
 export interface DonneesComplement {
   machines?: Record<string, { prises?: number; places?: number; temperature?: number; ecartee?: string }>;
   suivre?: { titre?: string; lot?: string; etat?: string }[];

@@ -1559,3 +1559,10 @@
 - Commit de confirmation seul = commit de plan (`isDocsReleaseFile`, `src/plan/plan-side.ts` ; `isPlanOnly`, `src/plan/audit.ts`).
 - Piège : confirmer en dernier. `src/cli.ts` et `v2/src/run/**` sont sources de plusieurs documents ; une correction faite après annule la confirmation.
 - Tests : `test/docs-release.test.ts`, `test/docsync.test.ts`.
+## Salle des machines : la place de chaque lot (L1347, côté serveur ; page neuve en L1349)
+
+- `placeDuLot` (src/salle/salle-lots.ts) décide seule de la place d'un lot, règles 1 à 10 ; les lignes sont classées une fois par lot dans salle-lignes.ts (`indexerLignes`, `verdictConforme`), les textes dans salle-phrases.ts et salle-textes.ts (`raisonCourte`), le branchement et ce qui se garde dans salle-parcours.ts. `moyennes` reste null jusqu'à L1382 : ni barre ni « lent ». Doc : docs/salle.md, « Places » et « Line types ».
+- Même minute qu'un run : on ne sait pas qui précède, le run reste. Une heure seule ne place aucun lot. Le verdict se lit en tête du texte ou après `(branche sha) :` seulement ; « indécis » n'est pas un verdict.
+- Coût : les événements d'un journal gardent leur objet d'une lecture à l'autre (`connues`, salle-sources.ts), donc ce qui s'en tire se garde par `parLigne` / `parTableau` (salle-evenements.ts). Ne jamais modifier un événement ni un tableau de lignes sur place. Le compteur du jour n'est relancé que si `tracesDuJour` (salle-jour.ts) a changé : une source de plus lue par `cadence lead jour` s'y ajoute aussi.
+- `--etat` échoue quand aucun des dossiers lus n'a de `.cadence-run` ; la salle locale, elle, reste vide.
+- Jeu figé : test/fixtures/salle-places (LISEZMOI.md), composé par le vrai serveur ; `vue.json` se réécrit par `npx vitest run test/salle-parcours.test.ts -u`, différence relue. `serveurDeVues()` sert `vie` et `/histoire`, que la vraie salle n'a pas encore (L1382).

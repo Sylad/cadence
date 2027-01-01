@@ -9332,11 +9332,14 @@ lots:
       - { date: 2027-01-01, text: "la suite passe de 980 à 758 s, pas à la moitié ; ouvrir un lot de suite pour les fichiers 31 à 100, classés sans mutation (67 « protège », 3 « texte ou configuration », aucun doublon vu) ? Recommandation : oui, pour les éprouver par mutation et accélérer les plus lents ; en attendre peu de retraits." }
   - id: L1373
     title: "Lot à part de l'arbitrage de L1294 (.cadence/revues/cadence-L1294.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1294.md" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 90fc6cd7e583e5908dbcbfd8d936676d29175619 (.cadence/revues/cadence-L1373.md), reporté sur main e519e35ff", commit: e519e35ffa4a54747f93c393914dfa3ba055b197, time: "11:50", instant: "2027-01-01T10:50:21.980Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1374
     title: "CI GitHub passée à Ubuntu 26.04 : les tests de L1280 et L1345 rendent le même code avec le timeout d'uutils et sans rg"
     status: done

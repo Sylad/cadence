@@ -9346,6 +9346,11 @@ lots:
       - { date: 2027-01-01, text: "fichiers : test/hook-pipe-corrige-l1280.test.ts, test/porte-coupee-delai-l1345.test.ts" }
     review: { date: 2027-01-01, verdict: "conforme : revue auto 6df8667b21129d5f3009b7da1d7558a14eb7325f (.cadence/revues/cadence-L1374.md), reporté sur main 91462edbb", commit: 91462edbb580413d3c8e2cec9b11c3653f32259c, time: "11:33", instant: "2027-01-01T10:33:23.943Z" }
     finished: 2027-01-01
+  - id: L1375
+    title: GitHub joue d'abord les tests changés depuis la dernière version et s'arrête au 3e rouge (publication 3.6.0 refusée après 43 min, run 53119150830)
+    status: todo
+    estimate: 0.25
+    created: 2027-01-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

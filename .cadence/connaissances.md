@@ -1,5 +1,4 @@
 # Connaissances du projet
-- dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
 - `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
 - Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)
 - Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
@@ -42,3 +41,4 @@
 - Le job `tests` de Cadence apparaît sous le nom `tests (24)` dans la réponse réelle de `gh run view --json jobs`. (L1354, 2026-12-31)
 - Le test moteur L1251 s’arrête ici avant `raf done` sur `spawnSync sh EPERM`. Les 81 tests de maquette et couverture passent. (L1251, 2026-12-31)
 - une publication faite pendant qu'un lot attend rend `v2/test/budget.test.ts` rouge pour toute hausse absente du commit de publication : sa `version` doit devenir la version publiée. (L1294, 2026-12-31)
+- Le run 52754249040 indique une tentative 2 pour les deux jobs, mais Node 22 a démarré 41 minutes avant la relance de Node 24. (L1368, 2027-01-01)

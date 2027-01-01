@@ -53,7 +53,7 @@ export const motNu = (e: Pick<Evenement, 'type'>): string => motDe(e.type).norma
 
 /** Un FINI dont le `rc=` n'est ni `integre` ni `0` : le run n'a pas rendu son travail. */
 export function finiRate(e: Evenement): boolean {
-  const rc = motNu(e) === 'fini' ? /(?:^|\s)rc=(\S+)/.exec(e.texte)?.[1] : undefined;
+  const rc = motNu(e) === 'fini' ? /(?:^|[\s(])rc=([^\s,;)]+)/.exec(e.texte)?.[1] : undefined;
   return rc !== undefined && rc !== 'integre' && rc !== '0';
 }
 
@@ -113,10 +113,12 @@ function rangDuDernier<T>(liste: readonly T[], test: (x: T) => boolean): number 
   return i;
 }
 
+/** Un nombre seul, ou derrière une parenthèse : « r2 » n'en est pas un. */
+const NOMBRE = /^\(?(\d{1,9})$/;
 /** Le nombre écrit devant « défaut ». */
 function nombreDeDefauts(e: Evenement | undefined): number | undefined {
-  const mots = (e?.texte ?? '').split(/\s+/), i = mots.findIndex((m, k) => k > 0 && /^défaut/i.test(m) && /\d$/.test(mots[k - 1]!));
-  return i < 0 ? undefined : Number(/\d{1,9}$/.exec(mots[i - 1]!)![0]);
+  const mots = (e?.texte ?? '').split(/\s+/), i = mots.findIndex((m, k) => k > 0 && /^défaut/i.test(m) && NOMBRE.test(mots[k - 1]!));
+  return i < 0 ? undefined : Number(NOMBRE.exec(mots[i - 1]!)![1]);
 }
 
 /** P14 : les refus d'un lot et les défauts du dernier, lus dans ses lignes parlantes. */

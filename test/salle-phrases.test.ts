@@ -39,6 +39,9 @@ describe('la phrase : la première vraie', () => {
     const vide = { lu: undefined, enLecture: true } as Partial<MachineSalle>;
     expect(phrase({ machines: [machine([], vide), machine([], { ...vide, nom: 'portable' })] })).toEqual(['lecture', 'Lecture en cours', '2 machines']);
     expect(phrase({ machines: [machine([], vide), machine([], { nom: 'portable' })] })[0]).toBe('arret'); // une machine lue suffit
+    const ratee = (ms: number) => machine([], { lu: undefined, erreur: 'ssh : code 255', erreurDepuis: new Date(T.getTime() - ms).toISOString() });
+    expect(phrase({ machines: [ratee(5000)] })).toEqual(['lecture', 'Lecture en cours', '1 machine']); // une première lecture ratée n'est pas un arrêt
+    expect(phrase({ machines: [ratee(60_000)] })[0]).toBe('coince');
   });
   it('2. ça coince : chaque panne, termes nuls omis, avant le moteur arrêté ; « le reste avance » s’il reste une carte active', () => {
     const tout = { machines: [machine([bloque(1), arrete(2), run(3)]), machine([], { ...MUETTE, nom: 'portable' })], pannes: [panne('moteur')], complement: { moteur: { etat: 'arrete' as const } } };
@@ -85,6 +88,10 @@ describe('à regarder : chaque cas et son texte', () => {
     ['question non lue', { machines: [machine([question(1)])] }, [['jaune', 'L1', 'attend une réponse, question non lue']]],
     ['un quota n’est pas une question', { machines: [machine([question(1, { raison: 'quota' })])] }, []],
     ['question au journal', { lignes: ['17:30 QUESTION tour alpha:L1 : décision du lead avant la revue (branche tour/L1) : DÉCISION-LEAD : quel port ?'] }, [['jaune', 'L1', '« quel port ? »']]],
+    ['question d’un run non lue, dite par le journal', { machines: [machine([question(1)])], lignes: ['17:55 QUESTION tour alpha:L1 : décision du lead (branche tour/L1) : quel port ?'] },
+      [['jaune', 'L1', '« quel port ? »']]],
+    ['question d’un run non lue, le journal n’en a qu’une d’avant ce run', { machines: [machine([question(1)])], lignes: ['10:00 QUESTION tour alpha:L1 : décision du lead (branche tour/L1) : quel port ?'] },
+      [['jaune', 'L1', 'attend une réponse, question non lue']]],
     ['question au journal sans son texte', { lignes: ['17:30 QUESTION tour alpha:L1 : décision du lead avant la revue'] }, [['jaune', 'L1', 'attend une réponse, question non lue']]],
     ['question du complément', { complement: { questions: [{ texte: 'Garder le port ?' }, {}] } }, [['jaune', 'Question', 'Garder le port ?']]],
     ['une entrée ratée', { lignes: ratee(1, '14:27') }, [['jaune', 'L1', 'conforme mais resté dehors, 3 h 33']]],
@@ -108,6 +115,10 @@ describe('à regarder : chaque cas et son texte', () => {
     const o = { machines: [machine([question(1), bloque(2, { fin: iso('17:40') }), bloque(3, { fin: iso('17:30') }), arrete(4)], { creneaux: 9 })], pannes: [panne('moteur')], echec: 'code 1' };
     expect(regarder(o).map((e) => e[1])).toEqual(['L3', 'L2', 'L4', 'moteur', 'L1', 'Relevé des places']);
     expect(aRegarder(entrees(o))[0]).toMatchObject({ projet: 'alpha', depuis: iso('17:30') });
+  });
+  it('deux questions du complément se rangent par instant, quel que soit leur décalage horaire', () => {
+    const q = (texte: string, depuis: string) => ({ texte, depuis });
+    expect(regarder({ complement: { questions: [q('b', '2026-12-30T16:50:00.000Z'), q('a', '2026-12-30T17:30:00+01:00')] } }).map((e) => e[2])).toEqual(['a', 'b']);
   });
   it('sur une machine muette, une question et un blocage déjà lus restent', () => {
     expect(regarder({ machines: [machine([question(1, { posee: iso('12:00') }), bloque(2, { fin: iso('12:00') })], MUETTE)] }).map((e) => e[1])).toEqual(['L2', 'tour', 'L1']);

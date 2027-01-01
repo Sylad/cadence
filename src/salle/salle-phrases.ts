@@ -1,7 +1,7 @@
 // L1347 : les phrases de la salle (docs/salle.md, « Places ») : la phrase d'état (P2), « À regarder » (P3) et celle de chaque événement. Tout vient des
 // places (salle-lots.ts), des machines, des lignes et du complément ; rien n'est compté ici une seconde fois. Textes entiers : la page coupe.
 import { correctionLancee, finiRate, livraisonDe, motNu, relecteurDe, verdictConforme, type Journal, type NomsConnus } from './salle-lignes.js';
-import { dureeDeCarte, estMuette, type LotsSalle } from './salle-lots.js';
+import { dureeDeCarte, ecart, estMuette, type LotsSalle } from './salle-lots.js';
 import { compte, dureeDite, heureDite, raisonCourte, typo } from './salle-textes.js';
 import { estQuestion } from './salle-tranche.js';
 import type {
@@ -49,7 +49,7 @@ const AUCUN = 'aucun lot en cours';
 
 /** P2 : la phrase d'état, la première vraie. Une panne passe avant un moteur arrêté : elle ne se cache pas. */
 export function phraseDe(o: EntreesTextes): PhraseSalle {
-  if (o.machines.every((m) => !m.lu && !m.erreur)) return { etat: 'lecture', titre: 'Lecture en cours', detail: compte(o.machines.length, 'machine') };
+  if (o.machines.every((m) => !m.lu && !estMuette(m, o.maintenant))) return { etat: 'lecture', titre: 'Lecture en cours', detail: compte(o.machines.length, 'machine') };
   const actives = o.lots.lots.filter((l) => l.actif), pannes = pannesDe(o), termes = termesDe(o.lots), moteur = o.complement?.donnees?.moteur;
   if (pannes.length) return { etat: 'coince', titre: 'Ça coince', detail: [...pannes, ...(actives.length ? ['le reste avance'] : [])].join(', ') };
   if (moteur?.etat === 'arrete') {
@@ -71,9 +71,15 @@ function questionDite(r: RunSalle | undefined, ligne: Evenement | undefined): st
   return question ? `«\u00a0${typo(question)}\u00a0»` : NON_LUE;
 }
 
+/** La dernière ligne QUESTION du lot ; pour un run, pas avant la minute de son lancement : ce serait la question d'un autre. */
+function ligneDeQuestion(o: EntreesTextes, cle: string, r: RunSalle | undefined): Evenement | undefined {
+  const des = r ? Math.floor(Date.parse(r.debut) / 60_000) * 60_000 : -Infinity;
+  return o.journal.lots.get(cle)?.parlantes.filter((p) => p.sens === '9c' && p.t >= des).at(-1)?.e;
+}
+
 /** Les lots conformes restés dehors : une entrée pour un lot, une seule pour tous à partir de deux. */
 function entreesRatees(lots: readonly PlaceLot[], maintenant: Date): ARegarder[] {
-  const ratees = lots.filter((l) => l.regle === '7a').sort((a, b) => a.depuis.localeCompare(b.depuis)), une = ratees[0];
+  const ratees = lots.filter((l) => l.regle === '7a').sort((a, b) => ecart(a.depuis, b.depuis)), une = ratees[0];
   if (!une) return [];
   const duree = dureeDeCarte(une, maintenant), reste = ratees.length - 3;
   if (ratees.length === 1) return [{ niveau: 'jaune', sujet: une.lot, projet: une.projet, texte: `conforme mais resté dehors, ${duree}`, depuis: une.depuis }];
@@ -126,8 +132,7 @@ function lotsARegarder(o: EntreesTextes): Record<'bloques' | 'arretes' | 'questi
     questions: lots.flatMap((l) => {
       const r = runs.get(l.cle);
       if (l.regle !== '9c' && !(r && estQuestion(r))) return [];
-      const ligne = l.regle === '9c' ? o.journal.lots.get(l.cle)?.parlantes.at(-1)?.e : undefined;
-      return [{ niveau: 'jaune', ...du(l), texte: questionDite(r, ligne), depuis: l.jusqua ?? l.depuis }];
+      return [{ niveau: 'jaune', ...du(l), texte: questionDite(r, ligneDeQuestion(o, l.cle, r)), depuis: l.jusqua ?? l.depuis }];
     }),
     lents: lots.filter((l) => l.signe === 'lent').map((l) => ({ niveau: 'jaune', ...du(l), depuis: l.depuis,
       texte: `${dureeDeCarte(l, o.maintenant)} de ${l.colonne}, ${l.note} que la moyenne` })),
@@ -150,7 +155,7 @@ export function aRegarder(o: EntreesTextes): ARegarder[] {
       ? [{ niveau: 'jaune', sujet: 'Relecture', texte: `un lot attend son relecteur ${dureeDite(attente.minutes * 60_000)}, seuil ${dureeDite(attente.borne.desMinutes * 60_000)}` }] : [],
     c?.echec ? [{ niveau: 'jaune', sujet: 'Relevé des places', texte: `ne répond plus : ${raisonCourte(c.echec)}` }] : [],
   ];
-  return cas.flatMap((entrees) => entrees.sort((a, b) => (a.depuis ?? '').localeCompare(b.depuis ?? '')).map((e) => ({ ...e, texte: typo(e.texte) })));
+  return cas.flatMap((entrees) => entrees.sort((a, b) => ecart(a.depuis, b.depuis)).map((e) => ({ ...e, texte: typo(e.texte) })));
 }
 
 type Phrase = NonNullable<Evenement['phrase']>;

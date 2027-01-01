@@ -3,7 +3,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { lireEntieres, lireJournal, type SourcesLues } from '../src/salle/salle-sources.js';
+import { lireEntieres, lireJournal, sansFutur, type SourcesLues } from '../src/salle/salle-sources.js';
 import { tempDir } from './helpers.js';
 
 process.env.TZ = 'Europe/Paris';
@@ -37,6 +37,13 @@ describe('lireEntieres', () => {
     const lus = (t: Date) => lireEntieres([{ fichier }], t, new Map(), lues).lectures[0]!.evs.map((e) => e.texte);
     expect(lus(T)).toEqual(['à 5 min']);
     expect(lus(new Date('2027-03-02T12:01:00'))).toEqual(['à 5 min', 'à 6 min']);
+  });
+  it('avec une ligne future, le même tableau revient tant que les mêmes lignes sont retenues, puis un autre quand son heure vient', () => {
+    const evs = lireJournal('2026-12-30 17:00 FINI tour alpha:L1 : x\n2026-12-30 19:00 FINI tour alpha:L2 : x\n', { maintenant: new Date('2026-12-30T18:00:00') });
+    const a = (h: string) => sansFutur(evs, new Date(`2026-12-30T${h}:00`));
+    expect(a('18:00').map((e) => e.lot)).toEqual(['alpha:L1']);
+    expect(a('18:30')).toBe(a('18:00'));
+    expect([a('18:54').length, a('18:55').length, a('16:00').length, a('18:00').length]).toEqual([1, 2, 0, 1]);
   });
   it('sans ligne future, un fichier inchangé rend le même tableau (rien n’est recompté)', () => {
     const fichier = source('2027-03-02 11:00 FINI tour alpha:L1 : x\n'), lues: SourcesLues = new Map();

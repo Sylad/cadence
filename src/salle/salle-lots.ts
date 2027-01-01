@@ -108,12 +108,12 @@ function nomDeTravail(cle: string): boolean {
 function placeDesLignes(d: DonneesDuLot, j: JournalDuLot): Place | null {
   const fin = j.parlantes.at(-1);
   if (!fin || fin.sens === 'lance') return null;
+  if (fin.sens !== '6' && !d.auPlan && nomDeTravail(d.cle)) return null;
   if (fin.sens === '5') {
     return toDay(new Date(j.integre!)) === toDay(d.maintenant) ? { regle: '5', colonne: 'integres', actif: false, depuis: j.integre! } : null;
   }
   if (d.maintenant.getTime() - fin.t >= (LONGUES.includes(fin.sens) ? AGE_LONG_MS : AGE_MS)) return null;
   if (d.statutPlan === 'done' || d.statutPlan === 'dropped') return null;
-  if (fin.sens !== '6' && !d.auPlan && nomDeTravail(d.cle)) return null;
   const note = noteDeLigne(fin.sens, j);
   return { regle: fin.sens, colonne: COLONNE_DE_LIGNE[fin.sens]!, actif: fin.sens === '6' || fin.sens === '8a', depuis: depuisQuand(j).heure,
     ...(note ? { note } : {}) };
@@ -223,7 +223,7 @@ function portesDe(runs: ReadonlyMap<string, RunLu>): Map<string, { porteur: stri
 /** La file du complément (`file`, sinon `suivre`), chaque lot avec sa clé ; un lot que rien ne nomme garde son titre. */
 function fileDe(c: DonneesComplement | null): AFaire['lots'] {
   return (c?.file ? c.file.lots ?? [] : c?.suivre ?? []).map((l): AFaire['lots'][number] => {
-    const lot = l.lot ?? '', cle = 'projet' in l && l.projet ? `${l.projet}:${lot}` : lot, entiere = !!lot && cle.indexOf(':') > 0;
+    const lot = l.lot ?? '', prefixe = 'projet' in l && l.projet ? `${l.projet}:` : '', cle = lot.startsWith(prefixe) ? lot : prefixe + lot, entiere = !!lot && cle.indexOf(':') > 0;
     return { cle: entiere ? cle : '', projet: entiere ? projetDe(cle) : '', lot: entiere ? lotDe(cle) : lot, titre: l.titre ?? '' };
   });
 }
@@ -258,7 +258,9 @@ function groupeDe(l: PlaceLot, r: RunSalle | undefined): number {
   if (r?.statut === 'attend') return 3;
   return l.enTrop ? 4 : 2;
 }
-const parAnciennete = (a: PlaceLot, b: PlaceLot): number => a.depuis.localeCompare(b.depuis) || a.cle.localeCompare(b.cle);
+/** L'écart de deux heures en instants : un complément écrit les siennes avec leur décalage horaire. Sans heure : d'abord. */
+export const ecart = (a: string | undefined, b: string | undefined): number => (Date.parse(a ?? '') || 0) - (Date.parse(b ?? '') || 0);
+const parAnciennete = (a: PlaceLot, b: PlaceLot): number => ecart(a.depuis, b.depuis) || a.cle.localeCompare(b.cle);
 
 /** « 4 lots, 3 places », « 2 lots, fermée », « 4 lots », ou « lots inconnus » d'une machine dont on n'a rien lu. */
 function texteDeRiviere(lots: number, places: number | null, inconnus: boolean): string {

@@ -157,7 +157,7 @@ than 5 min ahead, until its time comes (L1347):
 
 - **heure**: the full date, ISO 8601 or `YYYY-MM-DD HH:MM[:SS]` in local time; `HH:MM[:SS]` alone is read too, but counts only
   when a date line dates it (below). Lines older than 24 h are left out of the page's log and
-  of the counters of the day; only the figures (below, « Figures ») count them.
+  of the counters of the day; the figures (below, « Figures ») and the places (below, « Places ») still read them.
 - **type**: free (`lance`, `question`…); those that say where a lot is are below (« Line types »). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
 - **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
@@ -296,10 +296,11 @@ The view says, for every lot, the one place it is in (L1347, page to come: the c
 - **Telling line**: a line that says something of the lot, knowing the ones before it. After an integration, only `LANCÉ` and `RELECTURE` open the lot
   again. A missed entry is `INTÉGRÉ-ÉCHEC` or `SUITE-ÉCHEC` of a lot whose last verdict is « conforme »; without that verdict, the line tells
   nothing. Neither does a `FINI` whose `rc=` is neither `integre` nor `0`, nor a `REVUE-PERDUE` right after a correction line.
-- **Live run**: a line never ends one, and a line of the same minute as the run does not place the lot: which came first is unknown, the run stays.
+- **Live run**: a line never ends a run in flight on a machine that answers. A line written later ends a run that is blocked or waiting, and a run in
+  flight on a machine that is mute or frozen. A line of the same minute does not: which came first is unknown, the run stays.
   A stopped run that nothing took up (no later line, no later run, not in the queue, not settled by the plan) is said in « À regarder » for 72 h.
 - **Age**: 72 h for rules 7a and 9c, 24 h for 6, 7b, 8a, 8b, 9a and 9b; beyond, the lot has no place. A lot that its plan says `done` or `dropped`
-  has none either by these rules. A line without a sure day places no lot.
+  has none either by these rules. A line without a sure day, or whose lot names no project, places no lot.
 - **Several lots in one run**: one card, at the place of the first lot, named « L1 + 2 »; it counts as all its lots in the totals and as one place on the
   machine. A carried lot with its own later line or run has its own card.
 

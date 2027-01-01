@@ -170,12 +170,15 @@ describe('critère 1 : cas nommés', () => {
     expect(regle({ cle, lignes: v('RELECTURE') })).toBe('6');
     expect(regle({ cle, lignes: v('REVUE') })).toBeNull();
     expect(regle({ cle, lignes: v('FINI') })).toBeNull();
+    expect(regle({ cle, lignes: v('INTÉGRÉ') })).toBeNull(); // « INTÉGRÉ alpha:VERSION » : du travail sur le dépôt, pas un lot intégré
+    expect(regle({ cle, lignes: v('INTÉGRÉ'), statut: 'doing' })).toBe('5');
     expect(regle({ cle, lignes: v('FINI'), statut: 'doing' })).toBe('9b');
     expect(regle({ lignes: ['17:20 FINI alpha:L1 : x'] })).toBe('9b');
   });
 
   it('FINI : rc=integre et rc=0 parlent, un autre rc non', () => {
     expect(['rc=integre', 'rc=0', 'rc=1', 'rc=porte-rouge', 'rc=01'].map((rc) => regle({ lignes: [`17:20 FINI tour alpha:L1 fini ${rc} → x`] }))).toEqual(['9b', '9b', null, null, null]);
+    expect(['(rc=integre)', 'rc=0, rendu', 'rc=0)', '(rc=1)', 'rc=porte-rouge,'].map((rc) => regle({ lignes: [`17:20 FINI tour alpha:L1 fini ${rc}`] }))).toEqual(['9b', '9b', '9b', null, null]);
   });
 
   it('REVUE-PERDUE après une ligne de correction : le lot garde sa place ; après autre chose, il attend un relecteur', () => {
@@ -298,6 +301,8 @@ describe('P14 : refus et défauts', () => {
     expect(de(LANCE, revue, '16:40 CORRECTION-SUR-PLACE alpha:L1 : lancée, 3 défaut(s)', '16:50 CODEX-PROUVÉ alpha:L1 : 1 défaut')!.defauts).toBe(3);
     expect(de(LANCE, revue, '16:40 CORRECTION-SUR-PLACE alpha:L1 : lancée')!.defauts).toBe(4);
     expect(de(LANCE, REFUS)!.defauts).toBeUndefined();
+    expect(de(LANCE, REFUS, '16:40 CODEX-PROUVÉ alpha:L1 : r2 défaut prouvé')!.defauts).toBeUndefined(); // « r2 » n'est pas un nombre
+    expect(de(LANCE, REFUS, '16:40 CODEX-PROUVÉ alpha:L1 : (12 défaut(s) prouvés)')!.defauts).toBe(12);
     expect(de(LANCE, '15:00 CODEX-PROUVÉ alpha:L1 : 7 défauts', REFUS)!.defauts).toBeUndefined(); // avant ce refus
   });
 });
@@ -390,6 +395,10 @@ describe('les lots de la salle', () => {
 });
 
 describe('critère 4 : les places', () => {
+  it('l’ancienneté compare des instants, pas des textes : une heure avec son décalage passe à sa place', () => {
+    const travaux = [{ nom: 'Audit', colonne: 'relecture' as const, debut: '2026-12-30T17:30:00+01:00' }];
+    expect(salle({ lignes: ['17:50 RELECTURE alpha:L1 : opus', '17:10 RELECTURE alpha:L2 : opus'], complement: { travaux } }).lots.map((l) => l.lot)).toEqual(['L2', 'Audit', 'L1']);
+  });
   const trop = (s: ReturnType<typeof salle>) => s.lots.filter((l) => l.enTrop).map((l) => l.lot);
   it('4 en vol pour 3 places : le dernier lancé est en trop ; 3 en vol et une question : aucun', () => {
     const quatre = salle({ machines: [machine([r(4), r(1), r(3), r(2)], { creneaux: 3 })] });
@@ -440,6 +449,8 @@ describe('P11 : à faire', () => {
   });
   it('sans file : les suivants sans place, plus le reste ; sans reste le total n’est pas mesuré ; sans rien, null', () => {
     const suivre = [{ titre: 'Un', lot: 'alpha:L1' }, { titre: 'Deux', lot: 'alpha:L2' }];
+    const places = salle({ machines: [machine([r(1)])], complement: { file: { n: 2, lots: [{ projet: 'alpha', lot: 'alpha:L1', titre: 'x' }, { projet: 'alpha', lot: 'L2', titre: 'y' }] } } });
+    expect([places.afaire.n, places.afaire.lots.map((l) => l.cle)]).toEqual([1, ['alpha:L2']]); // le nom entier dans `lot` ne double pas son projet
     const s = (complement: EntreesLots['complement']) => { const a = salle({ machines: [machine([r(1)])], complement }).afaire; return [a.n, a.lots.map((l) => l.cle), a.entiere]; };
     expect(s({ suivre, reste: 37 })).toEqual([38, ['alpha:L2'], false]);
     expect(s({ reste: 0 })).toEqual([0, [], false]);

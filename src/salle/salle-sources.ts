@@ -296,11 +296,21 @@ function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): L
 
 const aUneDate = (e: Evenement) => !e.heureSeule && !e.panne;
 const derniereHeure = parTableau((evs) => evs.reduce((max, e) => (aUneDate(e) ? Math.max(max, instantDe(e)) : max), -Infinity));
+/** Le dernier tri d'un tableau qui a des lignes futures : il vaut de la dernière heure retenue (`de`) à la première écartée (`avant`). */
+const triees = new WeakMap<Evenement[], { lues: Evenement[]; de: number; avant: number }>();
 
-/** Les lignes sans celles du futur ; le même tableau quand il n'y en a pas (ce qui se calcule dessus reste gardé). Une heure seule n'a pas de jour sûr. */
+/**
+ * Les lignes sans celles du futur. Le même tableau revient d'une fois à l'autre tant que les mêmes lignes sont retenues : ce qui se calcule dessus
+ * reste gardé. Une heure seule n'a pas de jour sûr.
+ */
 export function sansFutur(evs: Evenement[], maintenant: Date): Evenement[] {
-  const limite = maintenant.getTime() + FUTUR_MS;
-  return derniereHeure(evs) <= limite ? evs : evs.filter((e) => !aUneDate(e) || Date.parse(e.heure) <= limite);
+  const limite = maintenant.getTime() + FUTUR_MS, deja = triees.get(evs);
+  if (derniereHeure(evs) <= limite) return evs;
+  if (deja && limite >= deja.de && limite < deja.avant) return deja.lues;
+  const lues = evs.filter((e) => !aUneDate(e) || instantDe(e) <= limite);
+  const avant = evs.reduce((min, e) => (aUneDate(e) && instantDe(e) > limite ? Math.min(min, instantDe(e)) : min), Infinity);
+  triees.set(evs, { lues, de: derniereHeure(lues), avant });
+  return lues;
 }
 
 /** Une panne en cours : son message et l'heure où il est apparu. */

@@ -9252,12 +9252,15 @@ lots:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1304.md" }
   - id: L1363
     title: "Inquisition dans cadence : faits, juge isolé, registre et guet, indépendants de toute session (D-150, D-151)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-inquisition.md (à joindre par --piece)" }
       - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : oui, le contrôle écrit par le juge est borné, dans le lot du bourreau et avant toute exécution automatique (recommandation du run) ; rien à changer dans L1363, à relire tel quel." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 9f5b3a8b51e0d2b247cd2031f317d543b2ecb28f (.cadence/revues/cadence-L1363.md), reporté sur main 782fbe813", commit: 782fbe8134ef79ad5ffb9670d4d6f1d8c5d378e6, time: "12:21", instant: "2027-01-01T11:21:28.287Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1364
     title: "Une version ne part pas avec une doc ou un schéma périmé : liste à confirmer avant toute porte (D-153)"
     status: todo

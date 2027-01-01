@@ -5,8 +5,8 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Lignes du grep qui ne sont pas des commandes (« la `cadence en service` », « `raf start en attente` ») : écartées par le test de couverture. */
-export const CITATIONS_HORS_COMMANDE = ['cadence en service', 'raf start en'];
+/** Lignes du grep qui ne sont pas des commandes (« la `cadence en service` », « `raf start en attente` », « `raf next` » des notes de la 3.6.0) : écartées par le test de couverture. */
+export const CITATIONS_HORS_COMMANDE = ['cadence en service', 'raf start en', 'raf next'];
 
 const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 

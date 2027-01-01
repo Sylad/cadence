@@ -175,32 +175,54 @@ export function fileAt(cwd: string, rev: string, file: string): string | null {
 }
 
 /**
- * Le contenu de plusieurs blobs en un seul `git cat-file --batch` (un `git show` par version coûterait un processus
- * chacun) ; un id inconnu est absent du résultat.
+ * Les objets que désignent `noms` (`<id>`, `<sha>:<fichier>`, `<sha>^:<fichier>`), dans leur ordre, d'un seul `git cat-file --batch` (un `git show`
+ * par version coûterait un processus chacun) ; `undefined` pour un nom absent, ambigu ou qui n'est pas un blob. null : git n'a pas répondu en entier.
  */
-export function blobs(cwd: string, ids: string[]): Map<string, string> {
-  const out = new Map<string, string>();
-  if (ids.length === 0) return out;
+function catFile(cwd: string, noms: string[]): ({ id: string; texte: string } | undefined)[] | null {
   let buf: Buffer;
   try {
-    buf = gitSync(['cat-file', '--batch'], { cwd, input: `${ids.join('\n')}\n`, stdio: ['pipe', 'pipe', 'pipe'] });
+    buf = gitSync(['cat-file', '--batch'], { cwd, input: `${noms.join('\n')}\n`, stdio: ['pipe', 'pipe', 'pipe'] });
   } catch {
-    return out;
+    return null;
   }
-  // Format : `<id> blob <taille>\n<contenu>\n`, ou `<id> missing\n` ; la taille est en octets, le découpage se fait sur le Buffer.
-  let pos = 0;
-  while (pos < buf.length) {
+  // Format : `<id> blob <taille>\n<contenu>\n`, ou `<nom> missing\n` ; la taille est en octets, le découpage se fait sur le Buffer.
+  const out: ({ id: string; texte: string } | undefined)[] = [];
+  for (let pos = 0; pos < buf.length;) {
     const nl = buf.indexOf(10, pos);
     if (nl < 0) break;
-    const [id, kind, size] = buf.subarray(pos, nl).toString('utf8').split(' ');
+    const head = /^([0-9a-f]{40,64}) ([a-z]+) (\d+)$/.exec(buf.subarray(pos, nl).toString('utf8'));
     pos = nl + 1;
-    if (kind === 'missing') continue;
     // Un objet d'un autre type (arbre, commit) a lui aussi un contenu à enjamber : seul un blob est retenu.
-    const n = Number(size);
-    if (kind === 'blob') out.set(id, buf.subarray(pos, pos + n).toString('utf8'));
-    pos += n + 1;
+    const n = Number(head?.[3]);
+    out.push(head?.[2] === 'blob' ? { id: head[1]!, texte: buf.subarray(pos, pos + n).toString('utf8') } : undefined);
+    if (head) pos += n + 1;
   }
-  return out;
+  return out.length === noms.length ? out : null;
+}
+
+/** Le contenu de plusieurs blobs, d'un seul appel git ; un id inconnu est absent du résultat. */
+export function blobs(cwd: string, ids: string[]): Map<string, string> {
+  return new Map(ids.length ? (catFile(cwd, ids) ?? []).flatMap((o) => (o ? [[o.id, o.texte] as const] : [])) : []);
+}
+
+/** Versions de fichiers lues par appel git : au-delà, un autre appel (500 versions d'un package-lock.json tiennent alors en mémoire). */
+const VERSIONS_PAR_APPEL = 500;
+
+/**
+ * L1337 : un `fileAt` qui a déjà lu les `versions` (`[révision, fichier]`) en un `git cat-file --batch`, au lieu d'un `git show` chacune (5 000
+ * processus pour un tour). Une version hors de la liste, un nom de fichier à saut de ligne, ou un lot que git n'a pas rendu en entier : lus un à un.
+ */
+export function filesAt(cwd: string, versions: [rev: string, file: string][]): (rev: string, file: string) => string | null {
+  const noms = [...new Set(versions.map(([rev, file]) => `${rev}:${file}`))].filter((n) => !n.includes('\n'));
+  const lus = new Map<string, string | null>();
+  for (let i = 0; i < noms.length; i += VERSIONS_PAR_APPEL) {
+    const part = noms.slice(i, i + VERSIONS_PAR_APPEL);
+    catFile(cwd, part)?.forEach((o, k) => lus.set(part[k]!, o?.texte ?? null));
+  }
+  return (rev, file) => {
+    const lu = lus.get(`${rev}:${file}`);
+    return lu === undefined ? fileAt(cwd, rev, file) : lu;
+  };
 }
 
 export function tryGit(cwd: string, args: string[]): string | null {

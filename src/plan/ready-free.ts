@@ -19,6 +19,16 @@ export interface FreeLot {
 /** Le dépôt d'un projet : sa racine git, ou son chemin absolu hors de git. */
 const repoOf = (dir: string): string => gitRoot(dir) ?? resolve(dir);
 
+/** L1337 : `repoOf` retenu par dossier, le temps d'une lecture (`Taken`) — il était relu par git à chaque lot jugé, 879 fois pour un tour. */
+function repoUneFois(): (dir: string) => string {
+  const vus = new Map<string, string>();
+  return (dir) => {
+    const repo = vus.get(dir) ?? repoOf(dir);
+    vus.set(dir, repo);
+    return repo;
+  };
+}
+
 /** Un lot se reconnaît à son dépôt et à son id, pas au nom du projet : deux projets de même nom de deux dossiers sont deux dépôts. */
 const lotAt = (repo: string, lot: string): string => `${repo}:${lot}`;
 
@@ -66,6 +76,8 @@ export interface Taken {
   /** ressource → les lots qui la tiennent (`dépôt:lot`). */
   resources: Map<string, Set<string>>;
   running: Set<string>;
+  /** Le dépôt d'un dossier, demandé à git une seule fois par lecture. */
+  repo: (dir: string) => string;
 }
 
 /**
@@ -73,14 +85,14 @@ export interface Taken {
  * de `readyFree`, rejouée par le tirage sur le plan relu quand la ligne du tour a été lue plus tôt.
  */
 export const takenLot = (t: Taken, dir: string, lot: Pick<Lot, 'id' | 'uses'>): boolean =>
-  t.running.has(lotAt(repoOf(dir), lot.id)) || ressourceTenue(t, dir, lot) !== null;
+  t.running.has(lotAt(t.repo(dir), lot.id)) || ressourceTenue(t, dir, lot) !== null;
 
 /**
  * L1211 : la première ressource du lot tenue par un AUTRE lot (un lot `doing`, un run vivant, un run vu ailleurs), ou null. Le lot lui-même ne
  * se bloque pas : la correction d'un lot en cours au plan reprend sa propre ressource.
  */
 export function ressourceTenue(t: Taken, dir: string, lot: Pick<Lot, 'id' | 'uses'>): { ressource: string; par: string } | null {
-  const soi = lotAt(repoOf(dir), lot.id);
+  const soi = lotAt(t.repo(dir), lot.id);
   for (const r of lot.uses ?? []) {
     const par = [...(t.resources.get(r) ?? [])].find((x) => x !== soi);
     if (par !== undefined) return { ressource: r, par: par.slice(par.lastIndexOf(':') + 1) };
@@ -104,7 +116,7 @@ export function taken(dirs: string[], home: string, ailleurs?: ReadonlyMap<strin
     for (const [r, par] of own.uses) resources.set(r, (resources.get(r) ?? new Set()).add(par));
     for (const l of own.started) running.add(l);
   }
-  return { resources, running };
+  return { resources, running, repo: repoUneFois() };
 }
 
 /**

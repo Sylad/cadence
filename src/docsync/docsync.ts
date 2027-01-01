@@ -48,7 +48,10 @@ function docSyncCommits(root: string, commits: Commit[]): Commit[] {
 
 /** Les écarts d'un lot : les fichiers de `paths` viennent des commits qui comptent, mais un document écrit dans un refactor reste écrit. */
 export function lotDocSyncGaps(rules: DocSyncRule[], root: string, commits: Commit[]): DocSyncGap[] {
-  return docSyncGaps(rules, filesOf(root, docSyncCommits(root, commits)), filesOf(root, commits));
+  const tous = filesOf(root, commits);
+  // L1337 : sans écart sur tous les commits, il n'y en a pas sur une partie ; le diff de chaque correction (un appel git) n'est lu qu'au besoin
+  if (!docSyncGaps(rules, tous, tous).length) return [];
+  return docSyncGaps(rules, filesOf(root, docSyncCommits(root, commits)), tous);
 }
 
 /** Une paire de la clé `docs.sync` de cadence.yaml : si des commits touchent `paths`, ils touchent aussi un des `docs`. */

@@ -4,7 +4,7 @@ import { check } from './check.js';
 import { toDay, type Day } from '../dates.js';
 import { apresState, headOf, type Head } from './apres.js';
 import { parse } from 'yaml';
-import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, tryGit, type Commit } from '../git.js';
+import { changedFiles, fileAt, filesAt, isAncestor, preloadChangedFiles, readCommits, tryGit, type Commit } from '../git.js';
 import { linkCommits, type Linked } from './link.js';
 import { PLAN_DEFAULT, PLAN_LEGACY } from './plan-config.js';
 import { readDocsConfig } from '../docsync/docs-config.js';
@@ -57,10 +57,13 @@ function withoutPlanKey(text: string | null): string | null {
   }
 }
 
+/** Le contenu d'un fichier à une révision, null s'il n'y est pas : `fileAt`, ou un lot de versions déjà lues (`filesAt`). */
+type Lire = (rev: string, file: string) => string | null;
+
 /** Le commit ne change de la configuration que la clé `plan:` ? Un fichier illisible avant ou après compte comme du travail. */
-function onlyPlanKeyChanged(root: string, sha: string, file: string): boolean {
-  const before = withoutPlanKey(fileAt(root, `${sha}^`, file));
-  const after = withoutPlanKey(fileAt(root, sha, file));
+function onlyPlanKeyChanged(lire: Lire, sha: string, file: string): boolean {
+  const before = withoutPlanKey(lire(`${sha}^`, file));
+  const after = withoutPlanKey(lire(sha, file));
   return before !== null && before === after;
 }
 
@@ -72,9 +75,9 @@ function gitignoreLines(text: string | null): string[] {
 }
 
 /** Le commit ne change de .gitignore que les lignes de `raf init` ? Rien n'est retiré, aucune autre ligne n'est ajoutée. */
-function onlyInitGitignore(root: string, sha: string, file: string): boolean {
-  const before = gitignoreLines(fileAt(root, `${sha}^`, file));
-  const added = gitignoreLines(fileAt(root, sha, file));
+function onlyInitGitignore(lire: Lire, sha: string, file: string): boolean {
+  const before = gitignoreLines(lire(`${sha}^`, file));
+  const added = gitignoreLines(lire(sha, file));
   const kept = added.filter((l) => !INIT_GITIGNORE.includes(l) || before.includes(l));
   return before.every((l) => added.includes(l)) && kept.length === before.length;
 }
@@ -99,6 +102,9 @@ export function planCommits(plan: Plan, root: string, opts: { since?: string; ra
   return patterns.length ? commits.filter((c) => !patterns.some((re) => re.test(c.subject))) : commits;
 }
 
+/** Le nom de ce fichier permet-il un commit d'entretien du plan ? Son contenu décide ensuite, pour la configuration et `.gitignore` (`isPlanOnly`). */
+const nomDuPlan = (own: ReadonlySet<string>, f: string): boolean => f === '.gitignore' || own.has(f) || isRequestFile(f) || isKnowledgeFile(f) || isDocsReleaseFile(f);
+
 /**
  * Commit d'entretien du plan : TOUS ses fichiers sont des fichiers du plan (le plan, sa page Gantt, plan.files — son
  * plan publié par exemple —, les attendus QA et la configuration lue, mais celle-ci seulement quand la clé `plan:` est
@@ -109,14 +115,15 @@ export function planCommits(plan: Plan, root: string, opts: { since?: string; ra
  * (`.cadence/connaissances.md`, L1016), que le lead commite avec le plan après `raf done`. Les fichiers décident, jamais le sujet : «
  * chore(plan): … » qui touche un fichier source est un commit comme un autre.
  */
-export function isPlanOnly(sha: string, plan: Plan, root: string): boolean {
+export function isPlanOnly(sha: string, plan: Plan, root: string, lire: Lire = (rev, f) => fileAt(root, rev, f)): boolean {
   const own = ownFiles(plan, root);
   const config = configRel(plan, root);
   const files = changedFiles(root, sha);
-  const created = (f: string) => fileAt(root, `${sha}^`, f) === null && onlyInitKeys(fileAt(root, sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit
-  const initScaffold = (f: string) => f === '.gitignore' && onlyInitGitignore(root, sha, f);
-  const ownFile = (f: string) => own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(root, sha, f));
-  return files.length > 0 && files.every((f) => initScaffold(f) || isRequestFile(f) || isKnowledgeFile(f) || isDocsReleaseFile(f) || ownFile(f));
+  const created = (f: string) => lire(`${sha}^`, f) === null && onlyInitKeys(lire(sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit
+  const initScaffold = (f: string) => f === '.gitignore' && onlyInitGitignore(lire, sha, f);
+  const ownFile = (f: string) => own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(lire, sha, f));
+  // Les noms d'abord : un fichier de travail refuse le commit sans qu'aucun contenu ne soit lu (L1337).
+  return files.length > 0 && files.every((f) => nomDuPlan(own, f)) && files.every((f) => initScaffold(f) || isRequestFile(f) || isKnowledgeFile(f) || isDocsReleaseFile(f) || ownFile(f));
 }
 
 /**
@@ -152,11 +159,29 @@ function withoutWhatsNew(text: string | null): string {
  * après sa revue : l'exiger relu rouvrirait la porte à chaque release. Les fichiers décident, jamais le sujet.
  * Un fragment de changelog.d/ (hors mode d'emploi) y est permis s'il est retiré : la release l'assemble dans CHANGELOG.md.
  */
-export function isReleaseOnly(sha: string, root: string): boolean {
+export function isReleaseOnly(sha: string, root: string, lire: Lire = (rev, f) => fileAt(root, rev, f)): boolean {
   const files = changedFiles(root, sha);
   // Les noms d'abord : un fichier hors version refuse le commit sans qu'aucun contenu ne soit lu.
-  if (!files.length || !files.every((f) => CHANGELOG.test(f) || WHATS_NEW.test(f) || README.test(f) || VERSION_JSON.test(f) || isFragmentPath(f))) return false;
-  return files.every((f) => isReleaseChange(f, () => fileAt(root, `${sha}^`, f), () => fileAt(root, sha, f)));
+  if (!files.length || !files.every(isReleaseFile)) return false;
+  return files.every((f) => isReleaseChange(f, () => lire(`${sha}^`, f), () => lire(sha, f)));
+}
+
+const isReleaseFile = (f: string): boolean => CHANGELOG.test(f) || WHATS_NEW.test(f) || README.test(f) || VERSION_JSON.test(f) || isFragmentPath(f);
+
+/**
+ * L1337 : de quoi juger `isPlanOnly` et `isReleaseOnly` sur tous ces commits : leurs fichiers d'un seul `git log`, puis les versions que ces deux
+ * règles liront d'un seul `git cat-file` (`filesAt`). Les noms seuls en écartent la plupart : un commit qui touche une source ne fait rien lire.
+ */
+function lecteurDesCommits(plan: Plan, root: string, shas: string[]): Lire {
+  preloadChangedFiles(root, shas);
+  const config = configRel(plan, root);
+  const own = ownFiles(plan, root);
+  return filesAt(root, shas.flatMap((sha) => {
+    const files = changedFiles(root, sha);
+    const lus = files.every(isReleaseFile) ? files.filter((f) => !CHANGELOG.test(f) && !WHATS_NEW.test(f))
+      : files.every((f) => nomDuPlan(own, f)) ? files.filter((f) => f === config || f === '.gitignore') : [];
+    return lus.flatMap((f): [string, string][] => [[`${sha}^`, f], [sha, f]]);
+  }));
 }
 
 /** Ce que `cadence release` change dans ce fichier, et rien d'autre ; `avant` et `apres` : son texte, null s'il est absent, lu seulement au besoin. */
@@ -183,9 +208,8 @@ export function exemptPlanOnly(linked: Linked, plan: Plan, root: string): Linked
   const { patterns } = plan.ignore;
   const acked = (c: Commit) => isAcknowledged(plan, c);
   const candidates = linked.orphans.filter((c) => !patterns.some((re) => re.test(c.subject)) && !acked(c));
-  // Les fichiers des orphelins restants se lisent d'un seul git log, pas d'un diff-tree par commit.
-  preloadChangedFiles(root, candidates.map((c) => c.sha));
-  const orphans = candidates.filter((c) => !isPlanOnly(c.sha, plan, root) && !isReleaseOnly(c.sha, root));
+  const lire = lecteurDesCommits(plan, root, candidates.map((c) => c.sha));
+  const orphans = candidates.filter((c) => !isPlanOnly(c.sha, plan, root, lire) && !isReleaseOnly(c.sha, root, lire));
   return { ...linked, orphans, unknown: linked.unknown.filter((u) => !acked(u.commit)) };
 }
 
@@ -212,28 +236,36 @@ function missingPublicTitles(lots: Lot[], entries: Entry[]): AuditIssue[] {
     .map((l) => ({ message: `${l.id} : lot visible sans titre public — raf public ${l.id} "…"`, warning: true as const }));
 }
 
-/** Écarts entre le plan, l'historique et les Nouveautés — ce que `raf check` affiche. */
-export function audit(plan: Plan, root: string, newsDir: string, today: Day, opts: { since?: string; idle?: number } = {}): AuditIssue[] {
+/**
+ * Les clés `news:` et `docs:` que lit l'audit ; l'une d'elles mal écrite lève. L1337 : le tirage, qui saute l'audit, les lit aussi — un projet que
+ * le tour dit en erreur n'est pas tiré.
+ */
+export function reglagesAudit(plan: Plan, root: string): { news: ReturnType<typeof readNewsConfig>; docs: ReturnType<typeof readDocsConfig> } {
+  const fichier = plan.configFile ?? join(root, 'cadence.yaml');
+  return { news: readNewsConfig(fichier), docs: readDocsConfig(fichier) };
+}
+
+/** Écarts entre le plan, l'historique et les Nouveautés — ce que `raf check` affiche. `commits` : tout l'historique (`planCommits`), s'il est déjà lu. */
+export function audit(plan: Plan, root: string, newsDir: string, today: Day, opts: { since?: string; idle?: number; commits?: Commit[] } = {}): AuditIssue[] {
   const lots = plan.lots();
   const linked = exemptPlanOnly(linkCommits(lots, planCommits(plan, root, { since: auditSince(plan, opts.since) }), plan.refs), plan, root);
   // L'inactivité se mesure sur tout l'historique, pas seulement la fenêtre --since.
-  const all = linkCommits(lots, planCommits(plan, root), plan.refs);
+  const all = linkCommits(lots, opts.commits ?? planCommits(plan, root), plan.refs);
   preloadChangedFiles(root, [...all.byLot.values()].flatMap((cs) => cs.map((c) => c.sha)));
   // Un commit acquitté (`raf ignore`) qui cite des lots connus ne compte pour aucun : ni commencé, ni actif, ni à relire.
   for (const [id, cs] of all.byLot) all.byLot.set(id, cs.filter((c) => !isAcknowledged(plan, c)));
   // Planifier un lot (commit qui ne touche que le plan) n'est pas y travailler : un lot « todo »
   // cité seulement par de tels commits n'a pas à être démarré. Ni par des commits antérieurs à
   // l'adoption du plan : citer un identifiant n'engageait alors à rien.
-  for (const l of lots) {
-    const cs = all.byLot.get(l.id);
-    if (l.status === 'todo' && cs) all.byLot.set(l.id, workCommits(plan, root, cs));
-  }
+  const aFaire = new Set(lots.filter((l) => l.status === 'todo').map((l) => l.id));
+  for (const [id, cs] of workByLot(plan, root, all, [...aFaire])) all.byLot.set(id, cs);
   // Un plan en lecture seule ne reçoit aucun verdict de raf : les deux portes n'y valent pas, même si
   // uxSince ou reviewSince y sont écrits à la main — l'écart ne pourrait jamais être levé.
   const gates = plan.readonly ? [] : [...uxIssues(plan), ...reviewIssues(plan, root, all.byLot)];
   // Un titre public trop long fait échouer le build du site : signalé dès ici, avec 80 caractères sans clé déclarée
   // — mais seulement si le projet publie des Nouveautés ; sans site, aucune limite ne s'applique.
-  const max = readNewsConfig(plan.configFile ?? join(root, 'cadence.yaml')).publicTitleMax ?? (existsSync(newsDir) ? PUBLIC_TITLE_DEFAULT : Infinity);
+  const reglages = reglagesAudit(plan, root);
+  const max = reglages.news.publicTitleMax ?? (existsSync(newsDir) ? PUBLIC_TITLE_DEFAULT : Infinity);
   // Sans public:, le site reprend le titre de la Nouveauté la plus récente du lot terminé.
   const entries = loadEntries(newsDir);
   const titles = lots.flatMap((l) => {
@@ -244,7 +276,7 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
   const issues: AuditIssue[] = [
     ...check(lots, { ...linked, byLot: all.byLot }, today, opts.idle ?? 7, { readonly: plan.readonly, hasVisibleField: plan.hasVisibleField }),
     ...newsIssues(lots, entries, newsDir, hypothesesOf(root, plan.configFile ?? join(root, 'cadence.yaml'), plan.refs)),
-    ...titles, ...gates, ...docSyncIssues(plan, root, all.byLot), ...resourceIssues(lots, root), ...windowIssues(lots),
+    ...titles, ...gates, ...docSyncIssues(plan, root, all.byLot, reglages.docs), ...resourceIssues(lots, root), ...windowIssues(lots),
     ...(plan.hasPublicField ? missingPublicTitles(lots, entries) : []),
     ...plan.ignore.invalid.map((src) => ({ message: `ignore : motif invalide « ${src} »` }))];
   // Un plan en lecture seule se corrige avec l'outil du projet : ne pas conseiller une commande raf qui refuserait.
@@ -275,28 +307,42 @@ export function hypothesesOf(root: string, configFile: string, refsOf?: (text: s
  * travail touchent des chemins sans toucher le document que la règle désigne. Les commits de plan ne comptent pas.
  * Un lot dont l'écart est acquitté et motivé (`raf docs-ok`) n'est pas compté.
  */
-function docSyncIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): AuditIssue[] {
-  const { sync, since } = readDocsConfig(plan.configFile ?? join(root, 'cadence.yaml'));
+function docSyncIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>, { sync, since }: ReturnType<typeof readDocsConfig>): AuditIssue[] {
   if (!sync.length) return [];
-  return plan
+  const suivis = plan
     .lots()
     .filter((l) => !l.docsOk)
-    .filter((l) => l.status === 'doing' || (l.status === 'done' && !!since && !!l.finished && l.finished >= since))
-    .flatMap((l) => lotDocSyncGaps(sync, root, workCommits(plan, root, byLot.get(l.id) ?? [])).map((g) => ({ message: gapMessage(l.id, g) })));
+    .filter((l) => l.status === 'doing' || (l.status === 'done' && !!since && !!l.finished && l.finished >= since));
+  const travail = workCommitsParLot(plan, root, new Map(suivis.map((l) => [l.id, byLot.get(l.id) ?? []])));
+  return suivis
+    .flatMap((l) => lotDocSyncGaps(sync, root, travail.get(l.id) ?? []).map((g) => ({ message: gapMessage(l.id, g) })));
 }
 
 /** Commits qui portent du travail sur un lot : ni antérieurs à l'adoption du plan, ni acquittés (`raf ignore`), ni réduits au plan, ni une simple version. */
 export function workCommits(plan: Plan, root: string, commits: Commit[]): Commit[] {
   const adopted = plan.since;
-  // Les fichiers de tous ces commits d'un seul `git log` : le filtre ci-dessous les lit un à un (un `git diff-tree` par commit coûtait 89 % de `raf check`).
-  preloadChangedFiles(root, commits.map((c) => c.sha));
-  return commits.filter((c) => (!adopted || c.day >= adopted) && !isAcknowledged(plan, c) && !isPlanOnly(c.sha, plan, root) && !isReleaseOnly(c.sha, root));
+  const juges = commits.filter((c) => (!adopted || c.day >= adopted) && !isAcknowledged(plan, c));
+  const lire = lecteurDesCommits(plan, root, juges.map((c) => c.sha));
+  return juges.filter((c) => !isPlanOnly(c.sha, plan, root, lire) && !isReleaseOnly(c.sha, root, lire));
+}
+
+/** L1337 : `workCommits` de chaque liste, ses commits lus ensemble : autant d'appels git pour mille lots que pour un. */
+export function workCommitsParLot(plan: Plan, root: string, listes: Map<string, Commit[]>): Map<string, Commit[]> {
+  const tous = new Map([...listes.values()].flat().map((c) => [c.sha, c]));
+  const travail = new Set(workCommits(plan, root, [...tous.values()]).map((c) => c.sha));
+  return new Map([...listes].map(([id, cs]) => [id, cs.filter((c) => travail.has(c.sha))]));
 }
 
 /** Commits liés à un lot, du plus récent au plus ancien, avant tout tri : commits de plan et d'avant l'adoption compris. */
 function lotCommits(plan: Plan, root: string, lotId: string): Commit[] {
+  return commitsDesLots(plan, root, [lotId]).get(lotId) ?? [];
+}
+
+/** `lotCommits` de plusieurs lots nommés, d'un seul `git log` (L1337). */
+function commitsDesLots(plan: Plan, root: string, ids: string[]): Map<string, Commit[]> {
+  const nommes = new Set(ids);
   // Un geste qui nomme un lot récurrent pas encore rouvert lit tout ce qui suit sa dernière clôture (`unopenedPass`, L1290).
-  return linkCommits(plan.lots().map((l) => (l.id === lotId ? unopenedPass(l) : l)), planCommits(plan, root), plan.refs).byLot.get(lotId) ?? [];
+  return linkCommits(plan.lots().map((l) => (nommes.has(l.id) ? unopenedPass(l) : l)), planCommits(plan, root), plan.refs).byLot;
 }
 
 /**
@@ -305,9 +351,7 @@ function lotCommits(plan: Plan, root: string, lotId: string): Commit[] {
  */
 export function workByLot(plan: Plan, root: string, linked: Linked, ids?: string[]): Map<string, Commit[]> {
   const wanted = ids ? new Set(ids) : null;
-  const shown = [...linked.byLot].filter(([id]) => !wanted || wanted.has(id));
-  preloadChangedFiles(root, shown.flatMap(([, commits]) => commits.map((c) => c.sha)));
-  return new Map(shown.map(([id, commits]) => [id, workCommits(plan, root, commits)]));
+  return workCommitsParLot(plan, root, new Map([...linked.byLot].filter(([id]) => !wanted || wanted.has(id))));
 }
 
 /** Commits à relire d'un lot, du plus récent au plus ancien — ce que compte la porte de revue de code et que liste `raf commits`. */
@@ -321,21 +365,26 @@ export function lotRunWork(plan: Plan, root: string, lotId: string): Commit[] {
   return workCommits(plan, root, linkCommits(plan.lots(), commits, plan.refs).byLot.get(lotId) ?? []);
 }
 
+/** Commits à relire que la revue de code d'un lot ne couvre pas, parmi ses commits liés (`aRelire`), du plus récent au plus ancien. */
+function unreviewed(plan: Plan, root: string, lotId: string, review: Verdict | undefined, linked: Commit[]): Commit[] {
+  return workCommits(plan, root, aRelire(plan, root, lotId, review, linked));
+}
+
 /**
- * Commits à relire que la revue de code d'un lot ne couvre pas, parmi ses commits liés (du plus récent
+ * Les commits d'un lot que sa revue de code ne couvre pas, avant le tri de `workCommits`, parmi ses commits liés (du plus récent
  * au plus ancien) : tous sans verdict ; aucun pour un verdict qui ne dit pas quel commit il a relu
  * (écrit à la main) ; sinon ceux qui suivent le commit relu — tous quand il n'y en avait aucun, ou
  * quand il n'est plus parmi ceux du lot (historique réécrit) : la revue ne se rattache alors à rien.
  */
-function unreviewed(plan: Plan, root: string, lotId: string, review: Verdict | undefined, linked: Commit[]): Commit[] {
-  if (!review) return workCommits(plan, root, linked);
+function aRelire(plan: Plan, root: string, lotId: string, review: Verdict | undefined, linked: Commit[]): Commit[] {
+  if (!review) return linked;
   const reviewed = review.commit;
   if (reviewed === undefined) return [];
   const at = reviewed === null ? -1 : linked.findIndex((c) => c.sha === reviewed);
   // Seuls les commits postérieurs sont examinés : un lot relu à son dernier commit ne coûte aucun appel git.
-  if (at >= 0 || reviewed === null || tryGit(root, ['cat-file', '-e', `${reviewed}^{commit}`]) === null) return workCommits(plan, root, at < 0 ? linked : linked.slice(0, at));
+  if (at >= 0 || reviewed === null || tryGit(root, ['cat-file', '-e', `${reviewed}^{commit}`]) === null) return at < 0 ? linked : linked.slice(0, at);
   const covered = rebasedReview(plan, root, lotId, reviewed, linked);
-  return workCommits(plan, root, linked.filter((c) => !covered.has(c.sha)));
+  return linked.filter((c) => !covered.has(c.sha));
 }
 
 /**
@@ -411,8 +460,12 @@ export function unreviewedWork(plan: Plan, root: string, lotId: string): number 
 
 /** Les commits du lot que sa revue de code ne couvre pas encore (ceux que `unreviewedWork` compte) : ce que mesure la revue conseillée du tour. */
 export function unreviewedCommits(plan: Plan, root: string, lotId: string): Commit[] {
-  const lot = plan.lots().find((l) => l.id === lotId);
-  return lot ? unreviewed(plan, root, lotId, lot.review, lotCommits(plan, root, lotId)) : [];
+  return unreviewedOfLots(plan, root, [lotId]).get(lotId) ?? [];
+}
+
+/** L1337 : `unreviewedCommits` de chaque lot de `ids`, d'un seul `git log` (le tour en rejouait un par lot en cours, 116 pour un plan). */
+export function unreviewedOfLots(plan: Plan, root: string, ids: string[]): Map<string, Commit[]> {
+  return ids.length ? unreviewedByLot(plan, root, ids, commitsDesLots(plan, root, ids)) : new Map();
 }
 
 /**
@@ -423,10 +476,10 @@ export function unreviewedByLot(
   plan: Plan, root: string, ids: string[], byLot = linkCommits(plan.lots(), planCommits(plan, root), plan.refs).byLot,
 ): Map<string, Commit[]> {
   const lots = new Map(plan.lots().map((l) => [l.id, l]));
-  return new Map(ids.flatMap((id) => {
+  return workCommitsParLot(plan, root, new Map(ids.flatMap((id) => {
     const lot = lots.get(id);
-    return lot ? [[id, unreviewed(plan, root, id, lot.review, byLot.get(id) ?? [])] as const] : [];
-  }));
+    return lot ? [[id, aRelire(plan, root, id, lot.review, byLot.get(id) ?? [])] as const] : [];
+  })));
 }
 
 /**
@@ -451,10 +504,10 @@ function uxIssues(plan: Plan): { message: string }[] {
 function reviewIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): { message: string }[] {
   const since = plan.reviewSince;
   if (!since) return [];
-  return plan
-    .lots()
-    .filter((l) => l.status === 'done' && (!l.finished || l.finished > since))
-    .map((l) => ({ id: l.id, reviewed: !!l.review, commits: unreviewed(plan, root, l.id, l.review, byLot.get(l.id) ?? []).length }))
+  const clos = plan.lots().filter((l) => l.status === 'done' && (!l.finished || l.finished > since));
+  const nonRevus = unreviewedByLot(plan, root, clos.map((l) => l.id), byLot);
+  return clos
+    .map((l) => ({ id: l.id, reviewed: !!l.review, commits: nonRevus.get(l.id)?.length ?? 0 }))
     .filter((l) => l.commits > 0)
     .map((l) => ({
       message: l.reviewed

@@ -21,7 +21,7 @@ import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js
 import { startedElsewhere } from '../plan/started-elsewhere.js';
 import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
-import { planCommits, workCommits } from '../plan/audit.js';
+import { planCommits, workByLot } from '../plan/audit.js';
 import { enRevueIntegre, inReview, nonRevus } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
@@ -109,7 +109,8 @@ function doingLots(x: OpenRepo, home: string, now: Date): { resume: Lot[]; waiti
   const candidates = enCours;
   if (!candidates.length) return { resume: [], waiting: elsewhere };
   const runs = runsOf(x, root);
-  const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
+  const sansRun = candidates.filter((l) => !runs.has(l.id));
+  const commits = sansRun.length ? workByLotId(x.plan, root, sansRun.map((l) => l.id)) : new Map<string, unknown[]>();
   // seconde revue L1231 (défaut 2) : un correctif commité après la revue d'un lot au run intégré attend la sienne
   const integres = candidates.filter((l) => { const r = runs.get(l.id); return r?.etat === 'integre' && !r.clos && !r.sansSession; });
   const nonRevu = nonRevus(x.plan, root, integres.map((l) => l.id));
@@ -153,11 +154,10 @@ function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: 
   return commits ? `${id} attend la revue (${commits} commit${commits > 1 ? 's' : ''}, sans run)` : null;
 }
 
-/** Les commits de travail de chaque lot (ni plan seul, ni version, ni acquittés), d'un seul `git log` ; git illisible : aucun. */
-function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
+/** Les commits de travail des lots `ids` (ni plan seul, ni version, ni acquittés), d'un seul `git log` ; git illisible : aucun. */
+function workByLotId(plan: Plan, root: string, ids: string[]): Map<string, unknown[]> {
   try {
-    const linked = linkCommits(plan.lots(), planCommits(plan, root), plan.refs);
-    return new Map([...linked.byLot].map(([id, cs]) => [id, workCommits(plan, root, cs)]));
+    return workByLot(plan, root, linkCommits(plan.lots(), planCommits(plan, root), plan.refs), ids);
   } catch {
     return new Map();
   }
@@ -188,7 +188,7 @@ export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJ
  * illisible empêche de proposer un lot à reprendre. Sans la clé : le tirage seul, au plafond par défaut.
  */
 function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'>): Suivant {
-  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth, 'tirage');
   const parDepot = parDepotDepuis(parent);
   const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
   if (!d) return prochainLot(parent, today, { ...o, entries, parDepot });
@@ -234,7 +234,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const home = cadenceHome();
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
-  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth, 'tirage');
   const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir }] : []));
   if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order } };
   if (free <= 0) return { done: { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order } };
@@ -315,7 +315,7 @@ const TOUS_VERSION = 1;
  * La machine (clé `lancement:`) n'est pas choisie : la liste dit quoi lancer, pas où. Rien n'est écrit ; c'est un instantané, à relire après un lancement.
  */
 export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'> & { project?: string }): Tous {
-  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth, 'tirage');
   const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
   const f = d ? filtreDistant(d) : null;
   const t = ouvrir(parent, today, { ...o, entries, parDepot: parDepotDepuis(parent), ...(d && f ? { ailleurs: d.ailleurs, ecarte: f.ecarte } : {}) });

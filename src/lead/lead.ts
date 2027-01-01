@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { audit, gateWaiting, isNonConformingVerdict, nextUp, planCommits, workByLot } from '../plan/audit.js';
+import { audit, reglagesAudit, gateWaiting, isNonConformingVerdict, nextUp, planCommits, workByLot } from '../plan/audit.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { diffDays, type Day } from '../dates.js';
 import { localRepoNotes } from '../repo/local-task.js';
@@ -391,14 +391,29 @@ export function planFacts(lots: Lot[], today: Day): Pick<TourRow, 'progress' | '
   return { progress, lots: openLots(lots), ...(closed.length ? { closed } : {}) };
 }
 
+/**
+ * L1337 : ce que le tour calcule. `tour` : tous les champs, pour l'affichage. `tirage` : les seuls que lit un tirage (`cadence suivant`, moteur de
+ * lots) — `error`, `enRevue`, `next`, `head`, puis `free` et `prets` (`withFree`) ; les autres restent vides, une telle ligne ne s'affiche pas.
+ * L'audit de dérive, l'avis de revue et l'état du dépôt coûtaient 40 s des 57 s de `cadence suivant`, qui n'en lisait rien.
+ */
+type Portee = 'tour' | 'tirage';
+
+/** L'état du dépôt que dit la ligne : non commité, non poussé, livraison en cours, tâche locale du lead. */
+function repoField(root: string): string[] {
+  const s = repoStatus(root);
+  return [
+    ...(s.dirty || s.untracked ? ['non commité'] : []), ...(s.ahead ? ['non poussé'] : []),
+    ...(lockStatus(sharedStateDir(root))?.live ? ['livraison en cours'] : []), ...localRepoNotes(root, new Date()),
+  ];
+}
+
 /** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */
-export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir)): TourRow {
+export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir), portee: Portee = 'tour'): TourRow {
   const row = empty(name);
   try {
     const root = gitRoot(dir) ?? dir;
     const plan = planLoader(root)();
     const lots = plan.lots();
-    const all = linkCommits(lots, planCommits(plan, root), plan.refs);
     // Un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
     const known = withStarted(lots, startedElsewhere(root, cadenceHome()));
     const up = nextUp(known, today);
@@ -406,6 +421,15 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     // L1231 (#90) : un lot dont le dernier run attend le lead n'est ni « prochain » ni tirable ; le tour le dit en revue
     const { champ, ready } = horsRevue(root, doing, up.ready);
     Object.assign(row, champ);
+    if (portee === 'tirage') {
+      // Ce que les champs sautés refusent met aussi cette ligne en erreur : clé `docs:` ou `news:` mal écrite, projet hors de git, dépôt que git ne lit plus
+      reglagesAudit(plan, root);
+      stateDir(root);
+      repoStatus(root);
+      return Object.assign(row, headFields(lots, ready, today));
+    }
+    const commits = planCommits(plan, root);
+    const all = linkCommits(lots, commits, plan.refs);
     const work = workByLot(plan, root, all, doing.map((l) => l.id));
 
     row.doing = doing.map((l) => {
@@ -416,7 +440,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
       return days > idle ? { id: l.id, commits: count, silentDays: days } : { id: l.id, commits: count };
     });
     row.drift = [
-      ...audit(plan, root, join(root, 'docs/nouveautes'), today).map((i) => `${i.warning ? '⚠' : '✗'} ${i.message}`),
+      ...audit(plan, root, join(root, 'docs/nouveautes'), today, { commits }).map((i) => `${i.warning ? '⚠' : '✗'} ${i.message}`),
       // L1251 : une maquette close dont un élément a perdu son lot de construction (abandonné, retitré, clôture forcée)
       ...maquettesClosesSansLot({ root, plan, env: process.env }).map((l) => `⚠ ${l}`),
     ];
@@ -428,11 +452,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     if (waiting.length) row.waiting = waiting;
     Object.assign(row, headFields(lots, ready, today));
 
-    const s = repoStatus(root);
-    if (s.dirty || s.untracked) row.repo.push('non commité');
-    if (s.ahead) row.repo.push('non poussé');
-    if (lockStatus(sharedStateDir(root))?.live) row.repo.push('livraison en cours');
-    row.repo.push(...localRepoNotes(root, new Date()));
+    row.repo = repoField(root);
     const kept = keptTrees(root);
     if (kept.length) row.worktrees = kept;
     Object.assign(row, branchGestures(root, kept));
@@ -474,12 +494,12 @@ export interface TourEntry {
 
 /**
  * `leadTour` avec le dossier de chaque projet, dans le même ordre : un seul calcul de l'ordre et des lots tirables aux ressources libres, partagé par
- * le tour et `cadence suivant`.
+ * le tour et `cadence suivant`. L1337 : `portee: 'tirage'` saute les champs qu'un tirage ne lit pas (`Portee`).
  */
-export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number): TourEntry[] {
+export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number, portee: Portee = 'tour'): TourEntry[] {
   const { errors, projects } = tourProjects(parent, depth);
   const problems = errors.map((error): TourEntry => ({ row: { ...empty('cadence.yaml'), error } }));
-  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name) })), today)];
+  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name, portee) })), today)];
 }
 
 /**

@@ -8,7 +8,7 @@ import { toDay } from '../dates.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import type { Verdict } from '../plan/plan-types.js';
 import { linkCommits } from '../plan/link.js';
-import { isNonConformingVerdict, planCommits, unreviewedByLot, workCommits } from '../plan/audit.js';
+import { isNonConformingVerdict, planCommits, unreviewedByLot, workCommitsParLot } from '../plan/audit.js';
 import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
 import { runsOfThisPass } from '../plan/recurring.js';
 import { patchIds } from '../review/review-copy.js';
@@ -105,11 +105,12 @@ function branchWork(plan: Plan, root: string, ids: string[], o: { tip: string; h
   const aside = linkCommits(plan.lots(), planCommits(plan, root, { range: ['--branches', '--not', o.tip] }), plan.refs).byLot;
   const under = (c: Commit, tips: string[]): boolean => tips.some((t) => tryGit(root, ['merge-base', '--is-ancestor', c.sha, t]) !== null);
   const out = new Map<string, BranchWork>();
-  for (const id of ids) {
-    const work = workCommits(plan, root, aside.get(id) ?? []);
-    if (!work.length) continue;
+  const travail = new Map([...workCommitsParLot(plan, root, new Map(ids.map((id) => [id, aside.get(id) ?? []])))].filter(([, work]) => work.length));
+  // L1337 : les empreintes de tous les lots en une lecture ; trop grosse pour git (rien n'est rendu), elle se refait lot par lot
+  const deTous = patchIds(root, [...new Set([...travail].flatMap(([id, work]) => [...work, ...(head.get(id) ?? [])].map((c) => c.sha)))]);
+  for (const [id, work] of travail) {
     const inHead = head.get(id) ?? [];
-    const pids = patchIds(root, [...work, ...inHead].map((c) => c.sha));
+    const pids = deTous.size ? deTous : patchIds(root, [...work, ...inHead].map((c) => c.sha));
     const copied = new Set(inHead.map((c) => pids.get(c.sha)).filter((x) => x !== undefined));
     const lot = lots.get(id);
     const verdicts = [...(lot?.priorReviews ?? []), ...(lot?.review ? [lot.review] : [])];

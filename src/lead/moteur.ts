@@ -511,7 +511,7 @@ export function passage(
   try {
     const p: Passage = {
       parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
-      entries: leadTourEntries(parent, today, undefined, o.depth),
+      entries: leadTourEntries(parent, today, undefined, o.depth, 'tirage'),
       lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), debutsFinis: new Map(), refusesIci: new Map(),
       attend: new Map(), ecartes: new Map(), identite: o.identite,
     };
@@ -533,7 +533,7 @@ export function passage(
       if (integrations({ ...p, murCourant, dirDe: (projet) => dirDe(p, projet), cli: o.cli, corrige: cfg.machines.some((m) => m.corriger) }) > 0) {
         // les tests ciblés ont pu tenir des minutes : l'heure, le plan et les places sont relus avant tout lancement
         p.now = o.horloge();
-        p.entries = leadTourEntries(parent, today, undefined, o.depth);
+        p.entries = leadTourEntries(parent, today, undefined, o.depth, 'tirage');
         vues = lireMachines(p);
         nommerRuns(p, vues);
         recupererFinis(p, vues);

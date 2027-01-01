@@ -9404,9 +9404,12 @@ lots:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1373.md" }
   - id: L1377
     title: "cadence run joue porte.gate.install dans sa copie de travail avant la porte, en local aussi : un outil introuvable (code 127) n'ouvre plus de passe de correction (vécu 01-01 : maritime UXW-58 et Q-QC1/a-part-1, porte rouge sans rapport avec le lot)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2027-01-01
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 54f42338f5559e6632c20a5bc495754807db84fb (.cadence/revues/cadence-L1377.md), reporté sur main 519228704", commit: 0b8d06320d013eb5a824c47cc95bebc9fa93f156, time: "16:34", instant: "2027-01-01T15:34:19.632Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1378
     title: "Bourreau de l'Inquisition : rejouer seul la preuve d'une faute corrigée, avec le contrôle écrit par le juge borné (durée, dossier, aucune écriture ni réseau) avant toute exécution automatique (suite de L1363, D-150, D-151)"
     status: todo

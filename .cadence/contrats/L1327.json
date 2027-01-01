@@ -12,7 +12,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:60"
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -24,7 +24,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:60"
+        "preuve": "test/options-run.test.ts:9"
       }
     },
     {
@@ -36,7 +36,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:60"
+        "preuve": "test/session-claude-launch.test.ts:259"
       }
     },
     {
@@ -46,7 +46,10 @@
       "ou": "",
       "citation": "pour deux vraies causes, et elles seules",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 5,
@@ -55,7 +58,10 @@
       "ou": "",
       "citation": "Reprendre la branche mini-blue/L1327",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 6,
@@ -64,7 +70,10 @@
       "ou": "",
       "citation": "la reporter sur main",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 7,
@@ -73,7 +82,10 @@
       "ou": "",
       "citation": "sans changer le comportement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/options-run.test.ts:9"
+      }
     },
     {
       "n": 8,
@@ -82,7 +94,10 @@
       "ou": "",
       "citation": "prouver par « node scripts/qualite.mjs --contre main »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 9,
@@ -91,7 +106,10 @@
       "ou": "",
       "citation": "et les tests ciblés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 10,
@@ -100,7 +118,10 @@
       "ou": "",
       "citation": "Les longueurs de ligne signalées ne refusent rien : ne pas y toucher",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 11,
@@ -109,7 +130,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
+      }
     },
     {
       "n": 12,
@@ -118,7 +142,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1489"
+      }
     },
     {
       "n": 13,
@@ -129,7 +156,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1339"
+        "preuve": ".cadence/carte.md:1497"
       }
     },
     {
@@ -141,7 +168,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1333"
+        "preuve": ".cadence/carte.md:1489"
       }
     },
     {
@@ -153,7 +180,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+        "preuve": "test/spec-pret-l1327.test.ts:14"
       }
     },
     {
@@ -165,7 +192,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+        "preuve": "test/spec-pret-l1327.test.ts:14"
       }
     },
     {
@@ -188,8 +215,8 @@
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+        "fait": false,
+        "raison": "sans objet : aucune sonde d'écran dans ce lot"
       }
     },
     {
@@ -201,7 +228,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:177"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:200"
       }
     },
     {
@@ -213,7 +240,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:177"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:200"
       }
     },
     {
@@ -237,7 +264,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:81"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:84"
       }
     },
     {
@@ -249,7 +276,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD ; les hypothèses sont dans les commits"
+        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD"
       }
     },
     {
@@ -261,7 +288,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD ; les hypothèses sont dans les commits"
+        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD"
       }
     },
     {
@@ -273,7 +300,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+        "raison": "sans objet : aucun gain de durée annoncé ; l'essai sur la regex (6,7 s avant, quelques ms après, un tirage) vérifie une complexité, pas une durée de porte"
       }
     },
     {
@@ -285,7 +312,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+        "raison": "sans objet : aucun gain de durée annoncé ; l'essai sur la regex (6,7 s avant, quelques ms après, un tirage) vérifie une complexité, pas une durée de porte"
       }
     },
     {
@@ -297,7 +324,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+        "raison": "sans objet : aucun gain de durée annoncé ; l'essai sur la regex (6,7 s avant, quelques ms après, un tirage) vérifie une complexité, pas une durée de porte"
       }
     },
     {
@@ -309,7 +336,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+        "raison": "sans objet : aucun gain de durée annoncé ; l'essai sur la regex (6,7 s avant, quelques ms après, un tirage) vérifie une complexité, pas une durée de porte"
       }
     },
     {
@@ -321,7 +348,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+        "raison": "sans objet : aucun gain de durée annoncé ; l'essai sur la regex (6,7 s avant, quelques ms après, un tirage) vérifie une complexité, pas une durée de porte"
       }
     },
     {
@@ -333,7 +360,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -345,7 +372,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -357,7 +384,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -368,8 +395,8 @@
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "fait": false,
+        "raison": "sans objet : aucun rouge de porte à comprendre, la suite entière n'a pas été jouée"
       }
     },
     {
@@ -380,8 +407,8 @@
       "citation": "trois passages et 25 min au plus",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "test/spec-prete-l1327.test.ts:166"
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
       }
     },
     {
@@ -392,8 +419,8 @@
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "scripts/options-run.mjs:43"
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
       }
     },
     {
@@ -405,7 +432,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "scripts/options-run.mjs:43"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -415,7 +442,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:14"
+      }
     },
     {
       "n": 38,
@@ -426,7 +456,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:69"
+        "preuve": "docs/spec.md:74"
       }
     },
     {
@@ -438,7 +468,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:69"
+        "preuve": "docs/spec.md:74"
       }
     },
     {
@@ -448,7 +478,10 @@
       "ou": "",
       "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/options-run.mjs:8"
+      }
     },
     {
       "n": 41,
@@ -457,7 +490,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:274"
+      }
     },
     {
       "n": 42,
@@ -468,7 +504,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:165"
+        "preuve": "test/spec-pret-l1327.test.ts:274"
       }
     },
     {
@@ -480,7 +516,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "test/spec-pret-l1327.test.ts:233"
       }
     },
     {
@@ -492,7 +528,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:51"
+        "preuve": "test/spec-pret-l1327.test.ts:291"
       }
     },
     {
@@ -504,7 +540,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:51"
+        "preuve": "test/spec-pret-l1327.test.ts:97"
       }
     },
     {
@@ -528,7 +564,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-prete-l1327.test.ts:130"
+        "preuve": "test/spec-prete-l1327.test.ts:137"
       }
     },
     {
@@ -540,7 +576,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:202"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:93"
       }
     },
     {
@@ -552,7 +588,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:202"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:100"
       }
     },
     {
@@ -564,7 +600,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:90"
+        "preuve": "test/spec-pret-l1327.test.ts:14"
       }
     },
     {
@@ -576,7 +612,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:90"
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -587,8 +623,8 @@
       "citation": "vérifier qu'il tourne avant l'arrivée sur main",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : aucun critère n'est retiré de la note du lot"
+        "fait": true,
+        "preuve": ".cadence/carte.md:1495"
       }
     },
     {
@@ -600,7 +636,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:246"
+        "preuve": "changelog.d/L1327.md:3"
       }
     },
     {
@@ -612,7 +648,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -624,7 +660,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -636,7 +672,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -648,7 +684,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -660,7 +696,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": "test/spec-pret-l1327.test.ts:274"
       }
     },
     {
@@ -672,7 +708,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": "test/spec-pret-l1327.test.ts:274"
       }
     },
     {
@@ -683,8 +719,8 @@
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce run n'est pas une correction de revue"
+        "fait": true,
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -696,7 +732,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -708,7 +744,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1338"
+        "preuve": ".cadence/carte.md:1496"
       }
     },
     {
@@ -756,7 +792,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:60"
+        "preuve": "test/spec-pret-l1327.test.ts:191"
       }
     },
     {
@@ -768,7 +804,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:44"
       }
     },
     {
@@ -780,7 +816,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:44"
       }
     },
     {
@@ -816,7 +852,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:60"
+        "preuve": "docs/spec.md:74"
       }
     },
     {
@@ -840,7 +876,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "templates/fiche.yaml:45"
+        "preuve": "test/spec-prete-l1327.test.ts:46"
       }
     },
     {
@@ -864,7 +900,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:356"
       }
     },
     {
@@ -876,7 +912,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:109"
+        "preuve": "docs/spec.md:74"
       }
     },
     {
@@ -1044,7 +1080,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "src/spec-formulations.ts:16"
+        "preuve": "test/spec-prete-l1327.test.ts:118"
       }
     },
     {
@@ -1104,7 +1140,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:304"
+        "preuve": "test/spec-pret-l1327.test.ts:357"
       }
     },
     {
@@ -1152,7 +1188,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:214"
+        "preuve": "test/spec-pret-l1327.test.ts:60"
       }
     },
     {
@@ -1164,7 +1200,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:201"
+        "preuve": "test/spec-pret-l1327.test.ts:214"
       }
     },
     {
@@ -1248,7 +1284,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:44"
       }
     },
     {
@@ -1260,7 +1296,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:44"
       }
     },
     {
@@ -1272,7 +1308,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:84"
       }
     },
     {
@@ -1284,7 +1320,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:115"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:134"
       }
     },
     {
@@ -1296,7 +1332,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:137"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:156"
       }
     },
     {
@@ -1308,7 +1344,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:137"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:156"
       }
     },
     {
@@ -1320,7 +1356,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:59"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:62"
       }
     },
     {
@@ -1332,7 +1368,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:356"
       }
     },
     {
@@ -1344,7 +1380,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:356"
       }
     },
     {
@@ -1356,7 +1392,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:69"
+        "preuve": "docs/spec.md:74"
       }
     },
     {
@@ -1368,7 +1404,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/lead.md:28"
+        "preuve": "docs/lead.md:29"
       }
     },
     {
@@ -1380,7 +1416,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/v2/2026-11-09-cadence-run.md:202"
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:215"
       }
     },
     {
@@ -1392,7 +1428,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "templates/fiche.yaml:45"
+        "preuve": "templates/fiche.en.yaml:47"
       }
     },
     {
@@ -1416,7 +1452,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-garde-spec-l1327.test.ts:40"
+        "preuve": ".cadence/carte.md:1497"
       }
     },
     {
@@ -1440,7 +1476,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-pret-l1327.test.ts:274"
+        "preuve": "test/spec-pret-l1327.test.ts:291"
       }
     },
     {
@@ -1464,7 +1500,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-prete-l1327.test.ts:166"
+        "preuve": "test/spec-prete-l1327.test.ts:98"
       }
     },
     {
@@ -1476,7 +1512,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:69"
+        "preuve": ".cadence/carte.md:1497"
       }
     },
     {
@@ -1488,7 +1524,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1339"
+        "preuve": ".cadence/carte.md:1497"
       }
     },
     {
@@ -1500,7 +1536,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/spec-prete-l1327.test.ts:45"
+        "preuve": ".cadence/carte.md:1497"
       }
     },
     {
@@ -1536,7 +1572,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/spec.md:77"
+        "preuve": "docs/spec.md:83"
       }
     },
     {
@@ -1548,7 +1584,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible dans docs/spec.md, « Measure »"
       }
     },
     {
@@ -1560,7 +1596,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible dans docs/spec.md, « Measure »"
       }
     },
     {
@@ -1572,7 +1608,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible dans docs/spec.md, « Measure »"
       }
     },
     {
@@ -1584,7 +1620,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "dépend de la mesure sur 10 lots ; la règle de retrait est écrite dans docs/spec.md, « Measure »"
+        "raison": "dépend de la mesure sur 10 lots ; la règle de retrait est dans docs/spec.md, « Measure »"
       }
     }
   ],

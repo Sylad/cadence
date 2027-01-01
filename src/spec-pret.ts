@@ -169,7 +169,7 @@ function direPrete(p: Passe): number {
 }
 
 /** Où en est le cycle : ce qui est déjà acquis, ou le code rendu sans lancer de session. */
-type Reprise = { passes: number; relecteurs?: RelectureSpec[]; avis?: string[]; decision?: string };
+type Reprise = { passes: number; relecteurs?: RelectureSpec[]; decision?: string };
 /** Des questions restaient après deux lectures : la décision de l'humain, écrite dans la fiche, ouvre un nouveau cycle. */
 function apresHumain(p: Passe, r: ResultatSpec, tranche: string | undefined, change: boolean): Reprise | number {
   if (tranche === undefined) return direSuite(p, r);
@@ -179,7 +179,19 @@ function apresHumain(p: Passe, r: ResultatSpec, tranche: string | undefined, cha
   direQuestions(p.io, r.lecture.questions);
   return 1;
 }
-function reprise(p: Passe, tranche: string | undefined): Reprise | number {
+/** Les mêmes relecteurs, sans égard à l'ordre : spec.relecteurs a pu changer depuis leur passage (L1327). */
+const memesRelecteurs = (a: Relecteur[], b: Relecteur[]): boolean => {
+  const cles = (rs: Relecteur[]): string => JSON.stringify(rs.map((r) => JSON.stringify([r.role, r.type, r.nom])).sort());
+  return cles(a) === cles(b);
+};
+/** Les experts sont passés, pas la lecture à l'aveugle : leur relecture est gardée, sauf si d'autres relecteurs sont à passer. */
+function apresRelue(p: Passe, r: ResultatSpec, attendus: Relecteur[], garde: Pick<Reprise, 'decision'>): Reprise {
+  const gardee = memesRelecteurs(r.relecteurs, attendus);
+  p.io.out(gardee ? 'relecture des experts déjà passée, rien n\'a changé depuis : reste la lecture à l\'aveugle'
+    : 'les relecteurs à passer ont changé depuis la relecture des experts (spec.relecteurs) : elle est refaite');
+  return { passes: r.lecture.passes, ...(gardee ? { relecteurs: r.relecteurs } : {}), ...garde };
+}
+function reprise(p: Passe, tranche: string | undefined, attendus: Relecteur[]): Reprise | number {
   const e = etatPret(p.repo, p.fiche), r = e.resultat, lu = lireResultat(p.repo, p.fiche);
   if (tranche !== undefined && r?.etat !== 'humain') throw new RafError('--tranche ne sert qu\'à une spec dont des questions restent après deux lectures à l\'aveugle ; ici : ' + (e.prete ? 'spec prête' : e.manque));
   if (e.prete) { p.io.out('déjà prête, rien n\'a changé depuis : aucune session lancée'); return direPrete(p); }
@@ -191,8 +203,7 @@ function reprise(p: Passe, tranche: string | undefined): Reprise | number {
   const garde = r.decision ? { decision: r.decision } : {};
   if (change) return { passes: r.lecture.passes, ...garde };
   if (r.etat !== 'relue') { p.io.out('rien n\'a changé depuis la dernière passe : aucune session lancée'); return direSuite(p, r); }
-  p.io.out('relecture des experts déjà passée, rien n\'a changé depuis : reste la lecture à l\'aveugle');
-  return { passes: r.lecture.passes, relecteurs: r.relecteurs, avis: r.avis, ...garde };
+  return apresRelue(p, r, attendus, garde);
 }
 
 /** Le chemin de la fiche relatif au dépôt ; refusé hors du dépôt, où ni la maquette ni l'empreinte n'auraient de sens. */
@@ -222,7 +233,7 @@ export async function specPret(rest: string[], o: { io: Io; root: string; config
   for (const m of pieces.manquants) io.out(`⚠ ${m} : chargé par la maquette, introuvable dans le dépôt — le lecteur ne le verra pas`);
   const { retenus, dits } = relecteursDe(readSpecConfig(o.configPath).relecteurs, { doc, fichiers: pieces.fichiers }, ecran);
   const defs = definitions(retenus, repo, p.home);
-  const depart = reprise(p, o.tranche);
+  const depart = reprise(p, o.tranche, [...defs.keys()]);
   return typeof depart === 'number' ? depart : passer(p, depart, defs, dits);
 }
 
@@ -243,16 +254,15 @@ async function faireRelire(p: Passe, defs: Map<Relecteur, AgentDef>, empreinte: 
 
 async function passer(p: Passe, depart: Reprise, defs: Map<Relecteur, AgentDef>, dits: string[]): Promise<number> {
   const { io } = p, empreinte = empreinteSpec(p.repo, p.pieces.fichiers), decision = depart.decision ? { decision: depart.decision } : {};
-  const avis = depart.avis ?? dits;
-  for (const d of avis) io.out(`⚠ ${d}`);
-  const acquis = depart.relecteurs ? { relues: depart.relecteurs, avant: brut(p) } : await faireRelire(p, defs, empreinte, { avis, lecture: { passes: depart.passes, questions: [] }, ...decision });
+  for (const d of dits) io.out(`⚠ ${d}`);
+  const acquis = depart.relecteurs ? { relues: depart.relecteurs, avant: brut(p) } : await faireRelire(p, defs, empreinte, { avis: dits, lecture: { passes: depart.passes, questions: [] }, ...decision });
   if (typeof acquis === 'number') return acquis;
   const { relues, avant } = acquis;
   io.out('lecture à l\'aveugle…');
   const questions = await lectureAveugle(p);
   if ('echec' in questions) { io.err(`✗ lecture à l'aveugle : ${questions.echec} — jamais comptée comme zéro question, la spec n'est pas prête ; ${rejouer(p)}`); return 1; }
   const passes = depart.passes + 1, etat = !questions.length ? 'prete' as const : passes >= 2 ? 'humain' as const : 'questions' as const;
-  const fin = { etat, relecteurs: relues, avis, lecture: { passes, questions }, ...decision };
+  const fin = { etat, relecteurs: relues, avis: dits, lecture: { passes, questions }, ...decision };
   if (ecrire(p, empreinte, avant, fin) === null) return 1;
   return etat === 'prete' ? direPrete(p) : direSuite(p, fin);
 }

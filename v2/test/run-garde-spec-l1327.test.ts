@@ -97,6 +97,11 @@ describe('critère 6 : un lot visible sans spec prête s arrête avant toute éc
     expect(voisin.sortie).toContain('ne nomme le lot L60 ');
     expect((await lancer(repo, [], { lot: 'L7' })).code).toBe(0);
     expect((await lancer(repo, [], { lot: 'L999' })).sortie).not.toContain('L1327');
+    for (const lot of ['x:L609', '-']) { // les deux autres formats du champ lot (registres, moteur) : --lot veut l'id du plan, le run dit que celui-ci n'y est pas
+      const r = await lancer(repo, [], { lot });
+      expect(r.sortie, lot).not.toContain('L1327');
+      expect(r.sortie, lot).toMatch(/absent du plan/);
+    }
   });
 
   it('sous-tâche : la spec du lot vaut pour elle ; « visible: false » la sort de la garde', async () => {

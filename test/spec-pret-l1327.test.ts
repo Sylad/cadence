@@ -271,6 +271,23 @@ describe('critère 3 : les relecteurs déclarés par le projet', () => {
     expect(r.code).toBe(1);
   });
 
+  it('spec.relecteurs change entre la relecture et la lecture à l aveugle : la relecture est refaite, et l avis suit la configuration', async () => {
+    const p = projet();
+    await p.pret({ lecture: 'pas du JSON' });
+    expect(p.resultat()).toMatchObject({ etat: 'relue', relecteurs: [{ nom: 'ux-reviewer' }], avis: [expect.stringContaining('aucun relecteur métier déclaré')] });
+    agentDans(join(p.repo, '.claude/agents'), 'medecin');
+    writeFileSync(join(p.repo, 'cadence.yaml'), conf('{ role: ux, agent: ux-reviewer }', '{ role: metier, agent: medecin }'));
+    const r = await p.pret({ lecture: 'pas du JSON' });
+    expect(r.appels.map((a) => a.agent).sort()).toEqual(['medecin', 'spec-lecteur', 'ux-reviewer']);
+    expect(r.sortie).toContain('les relecteurs à passer ont changé');
+    expect(r.sortie).not.toContain('aucun relecteur métier déclaré');
+    writeFileSync(join(p.repo, 'cadence.yaml'), conf('{ role: metier, agent: medecin }', '{ role: ux, agent: ux-reviewer }'));
+    const s = await p.pret({});
+    expect(s.appels.map((a) => a.agent), 'mêmes relecteurs, autre ordre : rien à refaire').toEqual(['spec-lecteur']);
+    expect(s.code, s.sortie).toBe(0);
+    expect(p.resultat()).toMatchObject({ etat: 'prete', avis: [] });
+  });
+
   it('agent ou skill introuvable : erreur nommée avec les dossiers regardés, avant toute session', async () => {
     for (const x of ['agent: fantome', 'skill: fantome']) {
       const p = projet({ config: conf(`{ role: metier, ${x} }`) }), r = await p.pret({});

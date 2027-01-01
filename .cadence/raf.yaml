@@ -9158,12 +9158,15 @@ lots:
       - { date: 2026-12-31, verdict: "conforme : revue auto 7c1a9ce0411ab01f6262b41873da42416167e142 (.cadence/revues/cadence-L1346.md), reporté sur main ae6767623", commit: ae6767623d51f5bc54d53b0b46c832bd3afa203b, time: "18:03", instant: "2026-12-31T17:03:37.803Z" }
   - id: L1347
     title: "Salle v3, serveur : place unique de chaque lot, textes et flux de vie (D-149)"
-    status: todo
+    status: done
     estimate: 1.5
     after: [ L1346 ]
     created: 2026-12-31
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto dc06488d092ec1095be0fde806cc72b794718bc5 (.cadence/revues/cadence-L1347.md), reporté sur main 626bb499f", commit: 626bb499f0af0caba524432b4c10fa39e545d866, time: "19:36", instant: "2027-01-01T18:36:34.758Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1348
     title: Salle v3, tests d'acceptation dans un vrai navigateur, écrits depuis la fiche avant la page (D-149)
     status: todo

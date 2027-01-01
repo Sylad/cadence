@@ -44,13 +44,14 @@ function conclu(job) {
  * Ce que le job `nom` du run dit de la suite : `verte` true ou false, null quand il n'en dit rien (absent, en cours, annulé, suite sautée) et qu'un run
  * plus ancien peut répondre. Un run rejoué (run_attempt > 1, lu aussi dans ses jobs : la relance a pu partir après la lecture des runs) dont le job
  * n'a pas conclu a pu être rouge avant : false. `quand` : le départ du job (jamais avant la création du run), que l'API garde quand la
- * relance n'a rejoué que ses voisins ; sans conclusion, la dernière tentative du run.
+ * relance n'a rejoué que ses voisins ; absent de la réponse, un rouge se date au plus tard (la dernière tentative du run), un vert au plus tôt ; sans
+ * conclusion, la dernière tentative du run.
  */
 function verdictDuJob(depot, run, nom) {
   const { jobs } = api(`repos/${depot}/actions/runs/${run.id}/jobs?per_page=100`);
   const job = jobs.find((j) => j.name === nom);
   const dit = job && conclu(job);
-  if (dit) return { ...dit, quand: job.started_at > run.created_at ? job.started_at : run.created_at };
+  if (dit) return { ...dit, quand: [job.started_at ?? (dit.verte ? '' : tentative(run)), run.created_at ?? ''].sort()[1] };
   const etat = job ? `sans conclusion (${job.conclusion ?? job.status})` : 'absent';
   const rejoue = [run, ...jobs].some((x) => x.run_attempt > 1);
   return rejoue ? { verte: false, etat: `${etat} dans un run relancé`, quand: tentative(run) } : { verte: null, etat };

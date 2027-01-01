@@ -149,6 +149,9 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
       expect(r.verte).toBe(NON);
       expect(r.texte).toContain('job tests (22) rouge (Run npm test : failure) dans le run 2 de tests.yml');
     }
+    // l'heure de départ manque à la réponse : le vert d'un run relancé se date au plus tôt (la création du run), il ne couvre pas le rouge
+    const sansHeure = JOBS[relance.id]!.jobs.map((j) => ({ ...j, started_at: undefined as unknown as string }));
+    expect(preuve('22', [relance, rouge], { ...jobs, [relance.id]: { jobs: sansHeure } }).verte).toBe(NON);
     // l'autre sens : le rouge d'avant le départ du job vert ne le couvre pas
     const [ancien, jobsAnciens] = entre('2026-12-30T12:50:00Z');
     expect(preuve('22', [relance, ancien], jobsAnciens).verte).toBe(OUI);

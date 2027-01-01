@@ -1528,3 +1528,7 @@
 - `raf drop` : un lot, sa raison derrière `--reason` ; le refus rend la commande à coller, la raison tapée reprise. `--reason` sans valeur : rattrapé dans `lireCommande`.
 - Attente (src/cli/attente-commands.ts, `malFormee`) : une écriture d'avant L1385 devenue refusée est écartée en la disant ; `cadence lead tour` (`pendingLot`) ne la compte pas. Un `start` en attente se lit par `lotDemarre` (src/plan/started-elsewhere.ts), jamais par `argv[1]`.
 - Reste ignorée : une option que la commande ne lit pas (`raf start L1 --reason x`).
+## Titre public réclamé à la pose d'un lot visible (L1390)
+- Règle (src/plan/titre-public.ts) : dès qu'un lot visible non abandonné du plan, archives comprises, a un `public:`, `raf add --visible` sans `--public` et `raf visible <id> on` d'un lot sans titre sont refusés (code 2, rien d'écrit), avec la commande à coller. Aucun titre dans le plan : rien n'est réclamé.
+- `raf add` : le refus passe par `avantPose` de `Plan.add`, après les autres contrôles et avant que le lot entre dans le plan (un jeu à blanc garde le plan en mémoire : refuser après l'ajout le laisserait là).
+- `raf attente appliquer` (`attenteAppliquee`, src/plan/plan-uncommitted.ts) écrit une pose acceptée plus tôt et dit le titre manquant : refusée, elle resterait en attente. `raf public --clear` n'est pas refusé, `raf check` avertit.

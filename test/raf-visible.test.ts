@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { check } from '../src/plan/check.js';
@@ -7,6 +7,7 @@ import { linkCommits } from '../src/plan/link.js';
 import { Plan } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 import { docText } from './docs-text.js';
+import { lotsDuPlanReel } from './plan-reel.js';
 
 function raf(dir: string, ...argv: string[]) {
   const out: string[] = [];
@@ -45,6 +46,45 @@ describe('raf visible', () => {
     const avant = yaml(dir);
     expect(raf(dir, 'visible', 'L1', 'on').code).toBe(0);
     expect(yaml(dir)).toBe(avant);
+  });
+
+  describe('on dans un plan dont les lots visibles ont un titre public (L142 et L358 du plan du dépôt)', () => {
+    /** L1 : L142 du plan réel, visible et titré ; L2 : L358, sous son titre réel, non visible et sans titre public. */
+    const titre = () => {
+      const dir = projet(), reel = (id: string) => lotsDuPlanReel().find((l) => l.id === id)!;
+      raf(dir, 'add', reel('L142').title, '--visible', '--public', reel('L142').public!);
+      raf(dir, 'add', reel('L358').title);
+      return dir;
+    };
+
+    it('refusé sans titre public, rien n\'est écrit ; les deux commandes conseillées passent, --file compris', () => {
+      const dir = titre(), avant = yaml(dir);
+      const r = raf(dir, 'visible', 'L2', 'on', '--file', '.cadence/raf.yaml');
+      expect(r.code).toBe(2);
+      expect(yaml(dir)).toBe(avant);
+      expect(r.err).toContain('(L1)');
+      expect(r.err).toContain('usage : raf public L2 "titre public" --file .cadence/raf.yaml && raf visible L2 on --file .cadence/raf.yaml');
+      expect(raf(dir, 'public', 'L2', 'titre public', '--file', '.cadence/raf.yaml').code).toBe(0);
+      expect(raf(dir, 'visible', 'L2', 'on', '--file', '.cadence/raf.yaml').code).toBe(0);
+      expect(yaml(dir).match(/visible: true/g)).toHaveLength(2);
+    });
+
+    it('passe pour un lot déjà visible, un lot abandonné, off, et un lot terminé dont une Nouveauté donne le titre', () => {
+      const dir = titre();
+      raf(dir, 'public', 'L2', 'Un titre');
+      raf(dir, 'visible', 'L2', 'on');
+      raf(dir, 'public', 'L2', '--clear');
+      expect(raf(dir, 'visible', 'L2', 'on').code).toBe(0);
+      expect(raf(dir, 'visible', 'L2', 'off').code).toBe(0);
+      raf(dir, 'done', 'L2', '--force');
+      expect(raf(dir, 'visible', 'L2', 'on').code).toBe(2);
+      mkdirSync(join(dir, 'docs/nouveautes'), { recursive: true });
+      writeFileSync(join(dir, 'docs/nouveautes/2026-10-07-x.md'), '---\ntitle: Titre lisible\ndate: 2026-10-07\ncreated: 2026-10-07T10:00:00+02:00\nlots: [L2]\ncaptures: []\nnocapture: test\n---\ncorps\n');
+      expect(raf(dir, 'visible', 'L2', 'on').code).toBe(0);
+      raf(dir, 'add', 'Abandonné');
+      raf(dir, 'drop', 'L3', '--reason', 'plus utile');
+      expect(raf(dir, 'visible', 'L3', 'on').code).toBe(0);
+    });
   });
 
   it('off retire visible: ; sans effet sur un lot qui ne l\'a pas', () => {

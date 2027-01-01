@@ -34,7 +34,7 @@ news:
   publicTitleMax: 80      # characters; without the key, `raf check` warns at 80 in a project that has a news directory
 ```
 
-`raf check` also warns (`⚠`, not an error: exit code 0 if nothing else is wrong) about every visible lot, dropped ones excepted, that has no public title: the site would show its technical title (a done lot cited by a News entry is spared: the site reuses that entry's title). Fix it with `raf public <id> "…"`. On a plan kept by another tool (read-only), the warning only applies if `plan.fields` maps a `public` field, or if some lot already carries a literal `public:` key (a field left out is read under its own name): without either there is no public title to set, so it would come back at every session.
+`raf check` also warns (`⚠`, not an error: exit code 0 if nothing else is wrong) about every visible lot, dropped ones excepted, that has no public title: the site would show its technical title (a done lot cited by a News entry is spared: the site reuses that entry's title). Fix it with `raf public <id> "…"`. In a plan where a visible lot already has a public title, `raf add --visible` without `--public` and `raf visible <id> on` are refused right away (L1390), so the missing title does not wait for the delivery gate. On a plan kept by another tool (read-only), the warning only applies if `plan.fields` maps a `public` field, or if some lot already carries a literal `public:` key (a field left out is read under its own name): without either there is no public title to set, so it would come back at every session.
 
 With the key, `raf public`, `raf add --public`, `raf done` (on a lot whose public title is too long) and
 `cadence news new` (its title) refuse above it; without it, only `raf check` warns.

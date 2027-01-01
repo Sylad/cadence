@@ -187,7 +187,9 @@ const ECRITURES = [
   raf('ecriture--title', ['title', 'L2', 'Second lot renommé']),
   raf('ecriture--public', ['public', 'L1', 'Titre public']),
   raf('ecriture--public-clear', ['public', 'L6', '--clear']),
-  raf('ecriture--visible-on', ['visible', 'L2', 'on']),
+  raf('ecriture--visible-on', ['visible', 'L2', 'on'], { avant: titrePublic }),
+  raf('ecriture--visible-on-sans-titre-public', ['visible', 'L2', 'on']),
+  raf('ecriture--add-visible-sans-titre-public', ['add', 'Écran neuf', '--visible', '--estimate', '2']),
   raf('ecriture--visible-off-avec-screen', ['visible', 'L6', 'off']),
   raf('ecriture--screen', ['screen', 'L6', 'component']),
   raf('ecriture--spec-on', ['spec', 'L1', 'on']),
@@ -234,6 +236,12 @@ const DRY_RUNS = [
   cadence('dry-run--deliver', ['deliver', '--dry-run']),
   cadence('dry-run--eval', ['eval', 'L1', '--dry-run']),
 ];
+
+/** L2 a son titre public : L6, visible, en a un, et `raf visible on` le réclame (L1390). */
+function titrePublic(dir) {
+  const plan = join(dir, '.cadence', 'raf.yaml');
+  writeFileSync(plan, readFileSync(plan, 'utf8').replace(/(- id: L2\n {4}title: .*\n)/, '$1    public: Second titre\n'));
+}
 
 /** Le plan à l'ancien chemin docs/plan/raf.yaml (avant cadence migrate). */
 function planHerite(dir, git) {

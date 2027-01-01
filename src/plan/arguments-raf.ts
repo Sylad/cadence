@@ -130,7 +130,7 @@ const nommes = (mots: readonly string[]): string => `${mots.length > 1 ? 'argume
 const raisonOubliee = (trop: readonly string[]): string | null => (trop.length === 1 && /\s/.test(trop[0]!.trim()) ? trop[0]!.trim() : null);
 
 /** Une option et sa valeur, à coller dans un shell ; `--opt='- x'` quand la valeur commence par un tiret, que raf prendrait sinon pour une option. */
-const optionEcrite = (nom: string, valeur: string): string => `--${nom}${valeur.startsWith('-') ? '=' : ' '}${shellQuote(valeur)}`;
+export const optionEcrite = (nom: string, valeur: string): string => `--${nom}${valeur.startsWith('-') ? '=' : ' '}${shellQuote(valeur)}`;
 
 /** `raf drop` sans raison écrite, ou avec un mot en trop : le refus et la commande à coller, qui reprend la raison tapée et le plan visé. */
 function refusDrop(rest: readonly string[], values: Valeurs): string | null {

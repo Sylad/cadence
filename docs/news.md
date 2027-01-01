@@ -5,7 +5,8 @@
 What changed *for the user*, one entry per visible lot, each with a screenshot.
 
 - Mark a lot as user-facing with `raf add … --visible` (or `visible: true` in
-  the YAML). `raf done` and the post-commit hook remind you to write its entry;
+  the YAML), plus `--public "title"` as soon as another visible lot of the plan
+  has a public title (the command then requires it). `raf done` and the post-commit hook remind you to write its entry;
   `raf check` fails while a visible lot is done without one.
 - An entry is a Markdown file in `docs/nouveautes/`, with a YAML header.
   Screenshots are files you take yourself, stored next to the entries.

@@ -1,0 +1,4 @@
+$ raf visible L2 on
+code: 2
+== stderr
+raf: raf visible : L2 n'a pas de titre public, un lot visible de ce plan a son titre public (L6) ; rien n'est changé — usage : raf public L2 "titre public" && raf visible L2 on

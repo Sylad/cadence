@@ -20,6 +20,8 @@ interface NewLot {
   /** La note publique déjà nettoyée (`cleanPublic`). */
   pub?: string;
   extras: Record<string, string>;
+  /** Le refus propre à la commande : tout le reste est jugé, et le lot n'est pas encore dans le plan (gardé en mémoire par un jeu à blanc). */
+  avantPose?: () => void;
   under?: string;
   estimate?: number;
   quickwin?: boolean;
@@ -51,5 +53,6 @@ export function newLotNode(doc: Document, lot: NewLot): YAMLMap {
     const seq = node.get(key);
     if (isSeq(seq)) seq.flow = true;
   }
+  lot.avantPose?.();
   return node;
 }

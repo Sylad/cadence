@@ -47,6 +47,9 @@ export function planCommittedNext(on: boolean): void {
   committedNext = on;
 }
 
+/** `raf attente appliquer` joue-t-il une écriture tapée plus tôt ? Personne n'est là pour la retaper. */
+export const attenteAppliquee = (): boolean => committedNext;
+
 /** Dit sur `out` la commande de commit du plan, quand il y a quelque chose à commiter (rien sinon). */
 export function printUncommittedPlan(out: (line: string) => void, ...args: Parameters<typeof uncommittedPlanCommand>): void {
   if (committedNext) return;

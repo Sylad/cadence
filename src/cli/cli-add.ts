@@ -4,6 +4,7 @@ import type { Day } from '../dates.js';
 import { parseSet } from '../plan/plan-extras.js';
 import { parseWindow } from '../plan/plan-window.js';
 import { citedResources, type Resources } from '../plan/resources.js';
+import { refusAjoutSansTitre } from '../plan/titre-public.js';
 
 /** Les options de `raf add` telles que `parseArgs` les rend. */
 interface AddValues {
@@ -50,10 +51,11 @@ function usesOf(option: string | undefined, title: string, declared: Resources):
 
 /**
  * Ajoute un lot (ou, avec `--parent`, une sous-tâche) et rend son identifiant ; le plan n'est pas encore écrit. Un lot
- * reçoit aussi, après ses `--uses`, les ressources à chemins de `declared` que son titre cite.
+ * reçoit aussi, après ses `--uses`, les ressources à chemins de `declared` que son titre cite. `sansTitre` reçoit le refus d'un lot visible sans titre public.
  */
 export function addLot(
-  plan: Plan, values: AddValues, title: string, today: Day, env: { refuseLongTitle: (text: string) => void; declared: Resources },
+  plan: Plan, values: AddValues, title: string, today: Day,
+  env: { refuseLongTitle: (text: string) => void; declared: Resources; sansTitre: (refus: string) => void },
 ): string {
   if (values.parent) return addSubTask(plan, values.parent, values, title);
   const estimate = values.estimate === undefined ? undefined : Number(values.estimate);
@@ -68,5 +70,9 @@ export function addLot(
   return plan.add(title, today, {
     estimate, quickwin: values.quickwin, visible: values.visible, screen: values.screen as Screen | undefined, spec: values.spec,
     local: values.local, maquette: values.maquette, public: values.public, every, after, uses, planned, extras: parseSet(values.set), id: values.id, under: values.under,
+    avantPose: () => {
+      const refus = refusAjoutSansTitre(plan.lots(), title, { ...values });
+      if (refus) env.sansTitre(refus);
+    },
   });
 }

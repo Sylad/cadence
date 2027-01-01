@@ -1,0 +1,4 @@
+$ raf add "Écran neuf" --visible --estimate 2
+code: 2
+== stderr
+raf: raf add --visible : titre public absent, un lot visible de ce plan a son titre public (L6) ; le lot n'est pas ajouté — usage : raf add 'Écran neuf' --visible --estimate 2 --public "titre public"

@@ -502,7 +502,7 @@ export class Plan {
 
   add(title: string, today: Day, opts: { estimate?: number; quickwin?: boolean; visible?: boolean; screen?: Screen; spec?: boolean; local?: boolean; maquette?: boolean;
     public?: string; every?: number; after?: string[]; uses?: string[]; planned?: PlannedWindow; extras?: Record<string, string>; id?: string;
-    under?: string } = {}): string {
+    under?: string; avantPose?: () => void } = {}): string {
     this.writable();
     if (opts.screen !== undefined) {
       if (!SCREENS.includes(opts.screen)) throw new RafError(`screen inconnu : ${String(opts.screen)} (${SCREENS.join(', ')})`);

@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { ensureGitignore, run } from '../src/cli.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
+import { parse, stringify } from 'yaml';
+import { holdRepo, readPending } from '../src/repo/repo-held.js';
 import { docText } from './docs-text.js';
+import { lotsDuPlanReel } from './plan-reel.js';
 
 function raf(dir: string, ...argv: string[]) {
   const out: string[] = [];
@@ -39,6 +42,116 @@ describe('raf public', () => {
     expect(raf(dir, 'public', 'L1').code).not.toBe(0);
     expect(raf(dir, 'public', 'L9', 'x').code).not.toBe(0);
     expect(raf(dir, 'add', 'B', '--parent', 'L1', '--public', 'x').code).not.toBe(0);
+  });
+
+  // Vécu le 01-01 : la livraison d'une application refusée pour quatre titres publics oubliés. Les lots joués sont ceux du plan du dépôt.
+  describe('raf add --visible réclame le titre public dans un plan qui en porte', () => {
+    const PLAN = '.cadence/raf.yaml';
+    const planText = (dir: string) => readFileSync(join(dir, PLAN), 'utf8');
+    const reel = (id: string) => lotsDuPlanReel().find((l) => l.id === id)!;
+    /** Un dépôt dont le plan porte ces lots réels, avec leur titre, leur statut, leur visibilité et leur titre public. */
+    const plan = (...ids: string[]) => {
+      const dir = gitRepo();
+      mkdirSync(join(dir, '.cadence'), { recursive: true });
+      const lots = ids.map(reel).map(({ id, title, public: pub, status, visible }) => ({ id, title, public: pub, status, estimate: 1, visible, created: '2026-12-10' }));
+      writeFileSync(join(dir, PLAN), stringify({ project: 'cadence', prefix: 'L', lots: JSON.parse(JSON.stringify(lots)) }));
+      commit(dir, 'chore: plan');
+      return dir;
+    };
+    /** La commande conseillée en fin de message, jouée telle que le shell la donnerait à raf. */
+    const conseillees = (err: string): string[][] => err.slice(err.indexOf(' — usage : ') + ' — usage : '.length).split(' && raf ')
+      .map((c) => execFileSync('sh', ['-c', `printf '%s\\0' ${c.replace(/^raf /, '')}`], { encoding: 'utf8' }).split('\0').slice(0, -1));
+
+    it('refusé, rien n\'est écrit, et la commande conseillée ajoute le lot avec tout ce qui a été tapé', () => {
+      const dir = plan('L401', 'L494', 'L1383'), avant = planText(dir), { title } = reel('L1126');
+      writeFileSync(join(dir, 'cadence.yaml'), "plan:\n  idPattern: 'L\\d+'\n");
+      const r = raf(dir, 'add', title, '--visible', '--screen', 'page', '--estimate', '2', '--after', 'L494', '--id', 'L1126');
+      expect(r).toMatchObject({ code: 2, out: '' });
+      expect(r.err).toContain('titre public absent, un lot visible de ce plan a son titre public (L401, L1383)');
+      expect(planText(dir)).toBe(avant);
+      const [argv] = conseillees(r.err);
+      expect(raf(dir, ...argv!)).toEqual({ code: 0, out: 'L1126', err: '' });
+      const { lots } = parse(planText(dir)) as { lots: Record<string, unknown>[] };
+      expect(lots.at(-1)).toMatchObject({ id: 'L1126', title, public: 'titre public', visible: true, screen: 'page', estimate: 2, after: ['L494'] });
+    });
+
+    it('la commande conseillée garde --file, une valeur et un titre qui commencent par un tiret, une apostrophe, chaque --set', () => {
+      const dir = plan('L401');
+      mkdirSync(join(dir, 'mon plan'));
+      writeFileSync(join(dir, 'cadence.yaml'), 'plan:\n  extras:\n    ticket: {}\n    suivi: {}\n');
+      writeFileSync(join(dir, 'mon plan/raf.yaml'), planText(dir));
+      const defaut = planText(dir);
+      const r = raf(dir, 'add', '--visible', '--file', 'mon plan/raf.yaml', '--set', 'ticket=l\'un', '--set=suivi=- deux', '--', '- l\'écran $HOME');
+      expect(r.code, r.err).toBe(2);
+      expect(raf(dir, ...conseillees(r.err)[0]!).code).toBe(0);
+      expect(planText(dir)).toBe(defaut);
+      const { lots } = parse(readFileSync(join(dir, 'mon plan/raf.yaml'), 'utf8')) as { lots: Record<string, unknown>[] };
+      expect(lots.at(-1)).toMatchObject({ title: '- l\'écran $HOME', public: 'titre public', ticket: 'l\'un', suivi: '- deux' });
+    });
+
+    it('une autre faute est dite d\'abord : la commande conseillée ne bute pas sur un second refus', () => {
+      const dir = plan('L401');
+      expect(raf(dir, 'add', 'A', '--visible', '--after', 'L9999').err).toContain('dépendance inconnue : L9999');
+      expect(raf(dir, 'add', 'A', '--visible', '--id', 'L401').err).not.toContain('titre public');
+      expect(raf(dir, 'add', 'A', '--visible', '--public', ' ').err).toContain('titre public vide');
+    });
+
+    it('au-delà de trois lots titrés, les derniers sont cités et les autres comptés', () => {
+      const dir = plan('L401', 'L402', 'L409', 'L410', 'L1383');
+      expect(raf(dir, 'add', 'A', '--visible').err).toContain('(L409, L410, L1383 et 2 de plus)');
+    });
+
+    it('rien n\'est réclamé quand aucun lot visible n\'a de titre public, ni pour un lot non visible', () => {
+      const sans = plan('L494', 'L1126');
+      expect(raf(sans, 'add', 'A', '--visible')).toMatchObject({ code: 0, err: '' });
+      // Titre public d'un lot abandonné, ou d'un lot que le public ne voit pas : il ne dit rien de l'usage du plan.
+      expect(raf(sans, 'add', 'B', '--public', 'Un titre').code).toBe(0);
+      raf(sans, 'public', 'L1127', 'Un titre');
+      raf(sans, 'drop', 'L1127', '--reason', 'plus utile');
+      expect(raf(sans, 'add', 'C', '--visible')).toMatchObject({ code: 0, err: '' });
+      expect(raf(plan('L401'), 'add', 'A')).toMatchObject({ code: 0, err: '' });
+    });
+
+    it('un titre public posé par un lot archivé compte encore', () => {
+      const dir = plan('L401', 'L494');
+      mkdirSync(join(dir, 'docs/nouveautes'), { recursive: true });
+      writeFileSync(join(dir, 'docs/nouveautes/2026-10-28-panneau.md'), '---\ntitle: Un panneau\ndate: 2026-10-28\ncreated: 2026-10-28T10:00:00+02:00\nlots: [L401]\ncaptures: []\nnocapture: test\n---\ncorps\n');
+      const archive = raf(dir, 'archive');
+      expect(planText(dir), archive.err + archive.out).not.toContain('L401');
+      expect(raf(dir, 'add', 'A', '--visible').err).toContain('(L401)');
+    });
+
+    it('dépôt tenu par une porte : refusé à la frappe, rien en attente ; la commande conseillée s\'y met', () => {
+      const dir = plan('L401'), rendre = holdRepo(dir, 'porte', 'cadence verify --gate');
+      try {
+        const r = raf(dir, 'add', 'A', '--visible');
+        expect(r.code).toBe(2);
+        expect(r.err).toContain('titre public absent');
+        expect(readPending(dir)).toEqual([]);
+        const [argv] = conseillees(r.err.replace(/ — refusé avant la mise en attente.*$/, ''));
+        expect(raf(dir, ...argv!).out).toContain('mis en attente');
+      } finally {
+        rendre();
+      }
+    });
+
+    it('accepté à la mise en attente avant qu\'un titre public arrive au plan : écrit à l\'application, l\'oubli est dit avec sa commande', () => {
+      const dir = plan('L494'), rendre = holdRepo(dir, 'porte', 'cadence verify --gate');
+      try {
+        for (const argv of [['add', 'A', '--visible'], ['add', 'B']]) expect(raf(dir, ...argv).out).toContain('mis en attente');
+        expect(raf(dir, 'visible', 'L496', 'on').out).toContain('mis en attente');
+      } finally {
+        rendre();
+      }
+      writeFileSync(join(dir, PLAN), planText(dir).replace('    status:', '    public: Un titre\n    status:'));
+      commit(dir, 'chore: titre public');
+      const r = raf(dir, 'attente', 'appliquer');
+      expect(r.code, r.err).toBe(0);
+      expect(readPending(dir)).toEqual([]);
+      for (const id of ['L495', 'L496']) expect(r.out).toContain(`⚠ ${id} est visible sans titre public, accepté à la mise en attente — raf public ${id} "titre public"`);
+      expect(r.out).not.toContain('et non L495 annoncé');
+      expect(raf(dir, 'public', 'L495', 'titre public').code).toBe(0);
+    });
   });
 });
 
@@ -443,7 +556,8 @@ describe('lot visible sans titre public (L32)', () => {
     const dir = setup();
     raf(dir, 'add', 'A', '--visible', '--public', 'Une nouveauté');
     raf(dir, 'add', 'B');
-    raf(dir, 'add', 'C', '--visible');
+    raf(dir, 'add', 'C', '--visible', '--public', 'Autre nouveauté');
+    raf(dir, 'public', 'L3', '--clear');
     raf(dir, 'drop', 'L3', '--reason', 'plus utile');
     const r = raf(dir, 'check');
     expect(r.code).toBe(0);

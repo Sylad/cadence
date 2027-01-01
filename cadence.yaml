@@ -170,6 +170,7 @@ bounds:
       - test/salle-memo.test.ts
       - test/salle-moteur-l1126.test.ts
       - test/salle-mouvement-l1126.test.ts
+      - test/salle-neuve.test.ts
       - test/salle-parcours.test.ts
       - test/salle-passe4-l1126.test.ts
       - test/salle-passes.test.ts

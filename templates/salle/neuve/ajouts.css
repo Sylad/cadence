@@ -1,0 +1,23 @@
+/* L1349 : ce que la page vivante ajoute au CSS de référence (salle.css). */
+.lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* page coupée : rien ne bouge, l'heure continue avec ses secondes */
+.fige .coule,.fige .respire{animation:none}
+/* le journal de la zone « plus » n'est pas encore là (L1349b) : son bouton reste */
+.evenements .lien{display:inline-block!important}
+/* même à deux rangées par rivière tout ne tient pas : la page défile, rien n'est coupé */
+@media(min-width:120em){#salle.deborde{height:auto}}
+/* une question se lit sur 5 lignes, une autre entrée sur 3 */
+.regarder .texte{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.regarder .texte.question{-webkit-line-clamp:5}
+dialog .regarder .texte{display:block}
+.evenements li>span:last-child{overflow-wrap:anywhere;min-width:0}
+/* un travail hors lot : bande hachurée à gauche, sans texte dessus */
+.horslot{padding-left:1.8rem;cursor:default}
+.horslot::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:repeating-linear-gradient(135deg,var(--tiret) 0 2px,var(--case) 2px 5px)}
+/* rien de lisible */
+.panne{padding:2.4rem;align-self:start;min-width:0}.panne p{margin:.8rem 0;color:var(--gris)}
+.panne pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--case);padding:1.2rem;box-shadow:inset 0 0 0 2px var(--rouge)}
+@media(min-width:90em){.panne{grid-column:2;grid-row:1}}
+@media(min-width:153.75em) and (min-height:37.5em) and (max-height:56.24em){.panne{grid-column:3}}
+/* la bulle */
+#bulle{position:fixed;z-index:5;max-width:min(40rem,calc(100vw - 1.6rem));padding:.8rem 1.2rem;background:#050b18;color:var(--blanc);border:1px solid #5677a8;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}

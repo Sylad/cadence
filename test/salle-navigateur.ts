@@ -26,7 +26,7 @@ export async function serveurDeVues(o: { histoires?: Record<string, HistoireLot>
   const clients = new Set<ServerResponse>();
   let derniere: VueSalle | null = null, coupe = false;
   const server = createServer((req, res) => {
-    const chemin = (req.url ?? '/').split('?')[0]!.replace(/^\/+/, '') || 'index.html';
+    const chemin = (req.url ?? '/').split('?')[0]!.replace(/^\/+/, '').replace(/^(neuve\/)?$/, '$1index.html'); // L1349 : la page neuve sous /neuve/
     if (coupe) { req.socket.destroy(); return; } // serveur arrêté : la connexion tombe, le navigateur réessaie
     if (chemin === 'flux') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });

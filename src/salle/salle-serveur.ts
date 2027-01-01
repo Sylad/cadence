@@ -31,9 +31,15 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
+/** L1349 : la page neuve, servie sous /neuve/ à côté de l'ancienne jusqu'à L1349b ; ses adresses /vue et /flux restent à la racine. */
+const PAGE_NEUVE = ['index.html', 'salle.css', 'ajouts.css', 'salle.js', 'accorder.mjs', 'bulle.mjs', 'cartes.mjs', 'detail.mjs', 'eau.mjs', 'flux.mjs',
+  'rangees.mjs', 'textes.mjs', 'zones.mjs'].map((f) => `neuve/${f}`);
 /** Les fichiers servis : rien d'autre ne sort du dossier de la page. */
-const FICHIERS = new Set(['index.html', 'salle.css', 'salle.js', 'disposition.mjs', 'bord.mjs', 'polices/B612-Regular.woff2', 'polices/B612-Bold.woff2',
-  'polices/B612Mono-Regular.woff2', 'polices/B612Mono-Bold.woff2', 'polices/OFL.txt']);
+const FICHIERS = new Set([...PAGE_NEUVE, 'index.html', 'salle.css', 'salle.js', 'disposition.mjs', 'bord.mjs',
+  'polices/B612-Regular.woff2', 'polices/B612-Bold.woff2', 'polices/B612Mono-Regular.woff2', 'polices/B612Mono-Bold.woff2', 'polices/OFL.txt',
+  'polices/Staatliches.woff2', 'polices/OFL-Staatliches.txt', 'polices/HankenGrotesk.woff2', 'polices/OFL-HankenGrotesk.txt']);
+/** Les adresses d'une page : un chargement compte comme une ouverture. */
+const PAGES = new Set(['index.html', 'neuve/index.html']);
 
 interface EntreesSalle {
   config: ConfigSalle;
@@ -207,7 +213,7 @@ function suiviDesSources(declarees: ConfigSalle['sources']) {
 
 /** Le fichier demandé ; une adresse mal encodée (`/%E0`) n'en nomme aucun : null, rendu 404 (revue L1126 : decodeURIComponent levait et arrêtait le serveur). */
 function cheminDe(url: string | undefined): string | null {
-  try { return decodeURIComponent((url ?? '/').split('?')[0]!).replace(/^\/+/, '') || 'index.html'; } catch { return null; }
+  try { return decodeURIComponent((url ?? '/').split('?')[0]!).replace(/^\/+/, '').replace(/^(neuve\/)?$/, '$1index.html'); } catch { return null; }
 }
 
 /**
@@ -249,9 +255,10 @@ function repondre(req: IncomingMessage, res: ServerResponse, { vue, clients, ouv
     req.on('close', () => clients.delete(res));
     return;
   }
+  if (chemin === 'neuve') { res.writeHead(302, { location: '/neuve/' }); res.end(); return; } // sans « / », ses fichiers seraient cherchés à la racine
   if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
   // L1186 : un chargement de la page (pas son script, ses polices ni le flux) est une ouverture ; noté avant d'envoyer, jamais au prix de la page
-  if (chemin === 'index.html' && req.method === 'GET') ouverte();
+  if (PAGES.has(chemin) && req.method === 'GET') ouverte();
   res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
 }

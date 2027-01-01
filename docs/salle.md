@@ -27,8 +27,8 @@ projects is read again every 10 s: a project created while the room runs appears
 changes their order is taken only when the next read gives the same one (a `cadence.yaml` caught while being written removes nothing),
 and a read that fails keeps the list. Through an ssh tunnel, forward the same
 port (`ssh -L 4317:127.0.0.1:4317`), or the `Host` header no longer names the room. It reads every 2 s and pushes the page only when something changed. The page loads nothing from
-the network: its script, its style and its fonts come with the package. The fonts are B612 and B612 Mono, under the SIL Open Font License
-(`templates/salle/polices/OFL.txt`). It works behind a proxy and offline.
+the network: its script, its style and its fonts come with the package. The fonts are B612 and B612 Mono, and Staatliches and
+Hanken Grotesk for the new page (`/neuve/`, below), all under the SIL Open Font License (`templates/salle/polices/OFL*.txt`). It works behind a proxy and offline.
 
 ## Zero config
 
@@ -275,7 +275,7 @@ its error output); a reason that differs from the last one by a single character
 
 ## Places: where each lot is
 
-The view says, for every lot, the one place it is in (L1347, page to come: the current page does not draw it yet). One pure function decides,
+The view says, for every lot, the one place it is in (L1347). The page at `/` does not draw it; the new page under `/neuve/` does (« The new page », below). One pure function decides,
 `placeDuLot`; the columns, the totals, the sentence of state and « À regarder » all use its answer. The first rule that is true wins:
 
 | Rule | Condition | Column |
@@ -388,6 +388,33 @@ about it while a machine or a source cannot be read. Like the rest of the room, 
 
 Tested by `test/salle-calculs.test.ts` (each expected value computed by hand, written beside it), `test/salle-passes.test.ts` and
 `test/salle-parcours.test.ts`.
+
+## The new page
+
+`http://127.0.0.1:<port>/neuve/` is the page that replaces the current one (L1349). Until its last zones are there (the time of a lot, its story, the
+day of the machines, the figures), both are served: the current page stays at `/`, and `/vue` and `/flux` keep their address at the root. Opening
+either page counts in the opening log.
+
+- **What it draws**: « À faire » feeds one river per machine; its lots cross Code and Tests, then fall into a basin with Relecture, Correction and
+  Entrée. Everything comes from the fields of « Places » (`lots`, `totaux`, `rivieres`, `afaire`, `phrase`, `regarder`, `moyennes`, and the `phrase`
+  of each event). The page counts nothing itself: it moves the time forward, and decides what fits.
+- **A card**: lot, project, how long, short title, note. Its bar is the time already spent, and the white mark at half the card is the average of the
+  step; without `moyennes`, no bar. A card whose place is held but which is under correction leaves « L36, en correction » on its row.
+- **What fits**: from 1920 px wide the page does not scroll (900 px high, 600 on a very wide screen). The longest river gives up rows first, free
+  places before cards; « + n autres » then opens all the cards of the machine, yellow when one of the hidden ones needs a look. « À regarder » shows
+  whole entries only, and « et N autres » opens them all. Under 1920 px the page scrolls; under 1440 px the zones are stacked. The thresholds follow the
+  text size of the browser.
+- **Live**: the seconds run, and « Arrêter le mouvement » stops them with the water (kept in the browser, `salle.mouvement`), as the system setting for
+  reduced motion does; the hour still moves on each minute. After 20 s without any message, « Coupé depuis 13 h 03 »: the last data stay, nothing moves,
+  and the page connects again by itself. A hidden page closes its stream. An update does not recreate a card that did not change: focus and scroll stay.
+- **Keyboard and touch**: every card is a button (Enter or Space chooses it). The full title is in a bubble, on hover, focus and touch. Esc closes the
+  bubble, then the detail, then drops the choice.
+- **Nothing invented**: before the first read there is no number; an unknown value is « – » or « non mesuré »; when the complement fails, its values
+  carry the hour they were read.
+
+The files are in `templates/salle/neuve/`: `zones.mjs` and `cartes.mjs` (HTML from the view), `rangees.mjs` (layouts and rows), `eau.mjs` (the water,
+drawn from the real boxes), `accorder.mjs` (updates in place), `flux.mjs`, `bulle.mjs`, `detail.mjs`, `salle.js`. Tested by `test/salle-neuve.test.ts`,
+and by the acceptance tests of the screen sheet: `CADENCE_ACCEPTATION=1 npx vitest run test/salle-acceptation -t "critère [0-9]+a"`.
 
 ## A machine that cannot be read
 

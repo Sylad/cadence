@@ -353,7 +353,8 @@ A lot whose title, goal, cases or notes say it is « vérifié sur le banc » (q
 at its integrated head: the latest note `banc <sha> : …` of the lot must name its last work commit (the gate of `raf done`, [raf](raf.md)). The
 carry-over makes new commits, so after the targeted tests and eval cases the commits stay on the branch, the plan is not touched (neither `raf review`
 nor `raf done`), and the lead gets `SUITE alpha:L12 au lead : banc dû — 1 commit(s) reporté(s) sur main 1a2b3c4d5, …, plan non touché ; L12 cite le banc
-… puis raf note L12 "banc <sha> : <ce que le banc a montré>" ; puis raf add --under L12 -- '…' ; puis raf review L12 "conforme : revue auto …" et raf done L12` (the `raf add` only for a defect [outside the sheet](#defects-outside-the-sheet-sub-lots-l1133)). Nothing is retried.
+… puis raf note L12 "banc <sha> : <ce que le banc a montré>" ; puis raf review L12 "conforme : revue auto …" et raf done L12`. Nothing is retried. With a defect [outside the sheet](#defects-outside-the-sheet-sub-lots-l1133), the line goes on after that with
+` ; hors fiche à mettre en sous-lot : raf add --under L12 '--note=…' -- '…'`.
 A sub-task is integrated as before: `raf done` of its parent lot holds the gate. Vécu 10-12 (pro account): 4 review corrections out of 8 for a bench
 not played or a missing `-banc` test.
 

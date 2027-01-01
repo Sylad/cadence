@@ -455,6 +455,21 @@ describe('L1133 — défauts hors fiche mis en sous-lots par le moteur', () => {
     expect(note1(depot)).toContain("preuve : node bin/cadence.js salle ; sortie : l'heure reste à 23 h 59");
   });
 
+  it('banc dû : l\'exemple de docs/moteur.md donne les gestes dans l\'ordre et la forme de la ligne du moteur (raf add après raf done, avec --note)', async () => {
+    const { p, depot } = await parent();
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setTitle('L1', 'alpha un, vérifié sur le banc', '2026-12-12');
+    plan.save();
+    g(depot, 'commit', '-qam', 'plan: L1 titre');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const ligne = passe(p).find((x) => x.startsWith('SUITE'))!;
+    const paragraphe = readFileSync(new URL('../docs/moteur.md', import.meta.url), 'utf8').split('\n\n').find((x) => x.includes('`SUITE alpha:L12 au lead : banc dû'))!;
+    const exemple = [...paragraphe.replace(/\s+/g, ' ').matchAll(/`(SUITE alpha:L12 [^`]*| ; hors fiche [^`]*)`/g)].map((m) => m[1]).join('');
+    const gestes = (t: string): string[] => t.match(/raf (?:note|review|done) L|hors fiche à mettre en sous-lot|raf add --under|--note=| -- '/g) ?? [];
+    expect(gestes(exemple)).toEqual(gestes(ligne));
+  });
+
   it.each([['conforme', 'SUITE'], ['non conforme', 'hors fiche']])('plan modifié pendant les tests, revue %s : la ligne donne les sous-lots qui restent à créer', async (verdict, mot) => {
     const { p, depot } = await parent();
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), verdict);

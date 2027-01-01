@@ -136,7 +136,7 @@ It refuses, with exit code 2 and nothing written:
 - a CI that is not green on the code being published (L1305, D-131, D-135): every workflow of `.github/workflows` that starts on a push of
   the release's branch must have a successful run on `HEAD`, or on an earlier commit with the same code (only version commits and commits
   of the plan in between). From another branch, every workflow the main branch plays is required on `main` too, even when the branch plays it as
-  well: a green run on the branch does not stand for the one on `main`. The last run of a commit that concluded decides, a re-run being dated by its new start; a re-run still going,
+  well: a green run on the branch does not stand for the one on `main`. The last run of a commit that concluded decides, a re-run being dated by its new start (a green re-run may have replayed only some of its jobs: a red run created after its first attempt wins over it, L1373); a re-run still going,
   or cancelled, hides what it said before, so neither an older green run of the commit nor a green parent replaces it. Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
   with `gh`, before the replay, again just before the files are written, at a `--suite` resume and right before the push. A workflow with a
   `paths` filter is not required (its run can be missing for a good reason), and a repository without a workflow on push has nothing to
@@ -397,14 +397,16 @@ Nothing is skipped on trust; each skip reads a proof, and without it the suite i
 - **On GitHub**, `scripts/suite-verte.mjs` looks for the proof of **one version of Node** (`VERSION_NODE`), in the job `tests (<version>)` of the runs of
   `tests.yml` on `main` (`gh api …/actions/runs/<id>/jobs`): green on Node 24 alone proves nothing for Node 22. The runs read are those of a commit with the same
   code as the one built (everything but the version fields, the CHANGELOG and its fragments, `docs/whats-new.md` and the plan; without the tag,
-  everything but the plan), the latest attempt first. A green job whose step `npm test` is green too is the proof. A red job ends the search,
-  and so does a re-run that has not concluded. A job that is absent, running, cancelled, or green with the suite skipped says nothing: an older run on
+  everything but the plan). The job that started last decides: re-running only its neighbour does not bring an old green back over a later red (L1373).
+  Green with its step `npm test` green too, it is the proof; red, or a re-run that has not concluded, the suite is played. A job that is absent, running, cancelled, or green with the suite skipped says nothing: an older run on
   the same code may answer. No proof, or an API that does not answer: the suite is played, and a red one on the tag stops npm. That is up to
   once per version of Node on `main`, once on the tag and once before `npm publish`: a slower publication, never an unchecked one.
   When the proof for Node 24 is there, `publish.yml` sends with `--ignore-scripts`: `npm ci` has already built `dist/`.
 - **What is no longer played before npm**: the tests that read the version files or the real plan (such as `test/changelog.test.ts` and
-  `test/readme-accueil.test.ts`) saw the version commit itself on Node 22, on the tag. They now see it at the next push to `main`, even of the
-  plan alone: without the tag on `HEAD`, a green run from before the version commit proves nothing about the version files.
+  `test/demarrage-lead.test.ts`) saw the version commit itself on Node 22, on the tag. They now see it at the next push to `main`, even of the
+  plan alone: without the tag on `HEAD`, a green run from before the version commit proves nothing about the version files. Five files that judge the
+  version files are still played on the tag when the suite is skipped, and a red one stops npm (L1373, step « Tests des fichiers de version » of
+  `tests.yml`): `changelog`, `changelog-unreleased-titres-l568`, `changelog-fragments-l679`, `readme-accueil` and `probe-L539-bords`.
 
 ## Evaluating the plugin (before a release)
 

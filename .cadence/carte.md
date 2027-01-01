@@ -1,11 +1,18 @@
 # Carte
 
+## Suites des revues de L1294, L1368 et L1274 (L1373)
+
+- CI, preuve (scripts/suite-verte.mjs) : de tous les runs au même contenu, le job parti le dernier (`started_at`) décide, plus le dernier run relancé : relancer le job Node 24 ne rend pas un vieux vert à Node 22. Même règle prudente dans `constatDe` (src/release/release-ci-main.ts, `gh run list` ne dit pas quels jobs sont rejoués) : vert par relance + rouge créé après son premier essai = rouge.
+- CI, tag : suite sautée = l'étape « Tests des fichiers de version » de tests.yml joue cinq fichiers de test (CHANGELOG, whats-new, numéros) ; rouge, elle bloque npm. Les y ajouter si un test neuf juge ce que le commit de version écrit. Un de ces rouges arrive après le tag, pas avant.
+- Battement (scripts/battement-run.mjs) : une porte arrêtée avant son verdict n'est pas « passée » ; un verdict sans heure n'est dit que si chaque étape « porte » a le sien.
+- L1294 : hausses de v2/budget.json déjà portées à 3.5.0 sur main (d492c81c2, df7f9b115) ; rien à changer, v2/test/budget.test.ts les garde.
+
 ## Après le tag, plus de suite rejouée quand elle est verte sur main (L1368, D-160, D-161)
 
 - Workflow : tests.yml joue Node 22 ET Node 24 en deux jobs parallèles à chaque push de main (diag/** : Node 24 seul). Sur le tag, le job Node 22 (publish.yml, `node-minimal`) saute `npm test` sur preuve ; typecheck, cliquet et `npm publish --dry-run` restent joués ; npm l'attend toujours.
 - Preuve (scripts/suite-verte.mjs) : lue dans le job `tests (<VERSION_NODE>)` et son étape `Run npm test`, jamais dans la conclusion du run. Absent, en cours, annulé, suite sautée = un run plus ancien du même code peut répondre ; rouge, ou relance sans conclusion = suite jouée.
 - Renommer le job, l'étape ou ajouter un axe à la matrice casse la preuve (la suite est alors jouée) : test/suite-verte-node-l1368.test.ts le rougit.
-- Conséquence : les tests qui lisent les fichiers de version (changelog, whats-new) ne voient plus le commit de version avant npm, mais au push suivant de main, même de plan seul : il joue la suite une fois par version de Node, sans retenir npm.
+- Conséquence : les tests qui lisent les fichiers de version, sauf cinq (L1373, plus bas), ne voient plus le commit de version avant npm, mais au push suivant de main, même de plan seul : il joue la suite une fois par version de Node, sans retenir npm.
 - Tests : vraies réponses de l'API dans test/fixtures/ci-l1368, jouées sur les vrais commits du dépôt.
 
 ## Une garde en panne refuse (L1286, L1185) et le hook pipe corrige (L1280, L1271)
@@ -1248,7 +1255,7 @@
 ## cadence run --fond : le battement nomme la session hors Bash (L1274, issue #100)
 
 - Workflow : sans commande Bash en cours et claude vivant, `ligneBattement` lit la transcription (scripts/transcription-run.mjs, `gesteSession`) : « sous-agent en cours : <description> (depuis …) » (3 au plus puis « +N »), sinon « dernier geste : <outil> il y a … », sinon « aucune commande en cours ». Avec une commande Bash de la session, la ligne est celle d'avant, sans étapes.
-- Fin de ligne : `étapes passées : session, porte verte à 17:12`, de `etapes` (passée = suivie d'une étape plus loin ; ni celle en cours, ni une interrompue, ni une intégration refusée) et de la dernière de `portes` (tue si elle finit avant l'entrée dans la dernière étape « porte ») ; `portes[].fin` (ISO, optionnel) est posé par `jouerPorte`. Tests, banc et auto-revue faits par la session : non couverts (rien à l'état ne les dit).
+- Fin de ligne : `étapes passées : session, porte verte à 17:12`, de `etapes` (passée = suivie d'une étape plus loin ; ni celle en cours, ni une interrompue, ni une intégration refusée) et de la dernière de `portes` (tue si elle finit avant l'entrée dans la dernière étape « porte », ou si son verdict n'existe pas ou ne peut lui être attribué, L1373) ; `portes[].fin` (ISO, optionnel) est posé par `jouerPorte`. Tests, banc et auto-revue faits par la session : non couverts (rien à l'état ne les dit).
 - Décisions : un sous-agent en arrière-plan reçoit son résultat aussitôt (`toolUseResult.status: async_launched`) : il reste en cours jusqu'à la `<task-notification>` de son `agentId`, ou son arrêt par TaskStop (`toolUseResult.task_id`) ; un message `promptSource: sdk` (nouveau `claude -p`) clôt les agents du processus d'avant. Jamais l'`input` d'un outil au journal.
 - Lecture : une `memoire` par veilleur garde position, repère (256 octets) et agents ouverts ; seule la suite est lue, un fichier raccourci ou réécrit est relu du début.
 - `fichiersTranscription` est le seul chemin de transcription de v2 (`derniereEcriture` y est branchée). Laissés : `transcription` de src/salle/salle-local.ts (échange de plus d'une ligne, salle hors périmètre), `transcripts` de v2/hooks/lecture-obligatoire.mjs, `noteSilence`, `noteBloquee`.

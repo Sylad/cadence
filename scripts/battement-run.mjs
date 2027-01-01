@@ -218,13 +218,14 @@ const ORDRE_ETAPES = ['session', 'porte', 'revue', 'integration', 'qa'];
 const liste = (x) => (Array.isArray(x) ? x.filter(Boolean) : []);
 
 /**
- * La dernière porte jouée : son verdict et l'heure (locale) de sa fin, avec le jour si ce n'est pas aujourd'hui ; un état d'avant L1274 n'a pas d'heure.
- * `depuis` : l'entrée dans la dernière étape « porte » ; un verdict plus ancien qu'elle est celui d'une autre porte (celle-ci n'en a pas noté) : tu.
+ * La dernière porte jouée : son verdict et l'heure (locale) de sa fin, avec le jour si ce n'est pas aujourd'hui ; '' quand l'état n'a pas le sien.
+ * `entrees` : les étapes « porte » ; `verdicts` : ceux de l'état. Un verdict fini avant l'entrée dans la dernière porte est celui d'une autre ; sans
+ * heure (état d'avant L1274), il n'est le sien que si chaque porte entrée en a un (L1373).
  */
-function textePorte(p, depuis, maintenant) {
-  const d = new Date(p?.fin ?? NaN), verdict = p ? `porte ${p.ok ? 'verte' : 'rouge'}` : 'porte';
-  if (Number.isNaN(d.getTime())) return verdict;
-  if (d.getTime() < Date.parse(depuis)) return 'porte';
+function textePorte(entrees, verdicts, maintenant) {
+  const p = verdicts.at(-1), d = new Date(p?.fin ?? NaN), verdict = `porte ${p?.ok ? 'verte' : 'rouge'}`;
+  if (Number.isNaN(d.getTime())) return p && verdicts.length >= entrees.length ? verdict : '';
+  if (d.getTime() < Date.parse(entrees.at(-1)?.depuis)) return '';
   const jour = d.toDateString() === maintenant.toDateString() ? '' : `le ${deux(d.getDate())}-${deux(d.getMonth() + 1)} `;
   return `${verdict} ${jour}à ${deux(d.getHours())}:${deux(d.getMinutes())}`;
 }
@@ -232,13 +233,16 @@ function textePorte(p, depuis, maintenant) {
 /**
  * L1274 : la fin de la ligne, les étapes que le run a passées, prises dans son état seul (`etapes`, dont la dernière est en cours, et `portes`), chacune une
  * fois. Ni une étape interrompue (suivie de `fin`) ou renvoyée en arrière (intégration refusée, revue qui rend la main à la session), ni celle que le run
- * refait en ce moment. La porte, elle, dit son verdict, rouge compris. Tests, banc et auto-revue faits par la session ne sont pas à l'état : ils ne sont pas dits.
+ * refait en ce moment. La dernière porte, elle, dit son verdict, rouge compris ; sans verdict à elle, elle n'est dite que si le run est allé plus loin
+ * (L1373). Tests, banc et auto-revue faits par la session ne sont pas à l'état : ils ne sont pas dits.
  */
 function texteEtapes(e, maintenant) {
   const etapes = liste(e.etapes), rang = (x) => ORDRE_ETAPES.indexOf(x?.nom), enCours = etapes.at(-1)?.nom;
-  const portes = etapes.filter((x) => x.nom === 'porte'), passee = (x, i) => rang(x) >= 0 && (x.nom === 'porte' || rang(etapes[i + 1]) > rang(x));
+  const portes = etapes.filter((x) => x.nom === 'porte'), porte = textePorte(portes, liste(e.portes), maintenant);
+  const plusLoin = (x, i) => rang(x) >= 0 && rang(etapes[i + 1]) > rang(x);
+  const passee = (x, i) => (x.nom === 'porte' ? x === portes.at(-1) && (porte !== '' || plusLoin(x, i)) : plusLoin(x, i));
   const noms = [...new Set(etapes.slice(0, -1).filter(passee).map((x) => x.nom))].filter((n) => n !== enCours);
-  const dits = noms.map((n) => (n === 'porte' ? textePorte(liste(e.portes).at(-1), portes.at(-1).depuis, maintenant) : NOMS_ETAPES[n] ?? n));
+  const dits = noms.map((n) => (n === 'porte' ? porte || n : NOMS_ETAPES[n] ?? n));
   return dits.length ? ` ; étapes passées : ${dits.join(', ')}` : '';
 }
 

@@ -128,13 +128,18 @@ const MUETTES = ['cancelled', 'skipped', 'neutral'];
 
 /**
  * L'état d'un commit : le dernier de ses runs qui conclut. Un run rejoué (attempt > 1) sans conclusion a pu être rouge avant : `douteux` ; plus
- * récent qu'un vert, il l'emporte sur lui.
+ * récent qu'un vert, il l'emporte sur lui. Un vert par relance a pu ne rejouer qu'une partie de ses jobs : un run créé après son premier essai, rouge ou
+ * douteux, l'emporte aussi (L1373).
  */
 export function constatDe(sha: string, runs: Run[]): Constat {
   const fin = runs.findIndex((r) => r.status === 'completed' && !MUETTES.includes(r.conclusion));
   const conclu = runs[fin];
   const rejoue = runs.slice(0, fin < 0 ? runs.length : fin).find((r) => (r.attempt ?? 1) > 1);
-  if (conclu && (conclu.conclusion !== 'success' || !rejoue)) return { etat: conclu.conclusion === 'success' ? 'verte' : 'rouge', sha, run: conclu };
+  if (conclu && conclu.conclusion !== 'success') return { etat: 'rouge', sha, run: conclu };
+  if (conclu && !rejoue) {
+    const depuis = (conclu.attempt ?? 1) > 1 ? constatDe(sha, runs.slice(fin + 1).filter((r) => r.createdAt > conclu.createdAt)) : undefined;
+    return depuis && (depuis.etat === 'rouge' || depuis.douteux) ? depuis : { etat: 'verte', sha, run: conclu };
+  }
   const run = rejoue ?? runs[0];
   if (!run) return { etat: 'absente', sha };
   return { etat: run.status === 'completed' ? 'annulée' : 'en cours', sha, run, douteux: rejoue !== undefined };

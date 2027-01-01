@@ -129,6 +129,11 @@ jobs:
         run: node scripts/suite-verte.mjs
       - run: npm test
         if: steps.suite.outputs.verte != 'true'
+      # L1373 : la preuve porte sur le code, pas sur les fichiers que le commit de version écrit (CHANGELOG, whats-new, numéros de version). Quand la suite est
+      # sautée sur un tag, les tests qui les jugent sont joués ici : rouges, ils bloquent npm (publish.yml attend ce job).
+      - name: Tests des fichiers de version
+        if: github.ref_type == 'tag' && steps.suite.outputs.verte == 'true'
+        run: npx vitest run test/changelog.test.ts test/changelog-unreleased-titres-l568.test.ts test/changelog-fragments-l679.test.ts test/readme-accueil.test.ts test/probe-L539-bords.test.ts
 
       # La suite est jouée une fois au plus par job, par `npm test` ci-dessus (L834). L'étape suivante contrôle le paquet que
       # publish.yml enverrait (liste des fichiers de `files`, archive, métadonnées) sans rejouer prepublishOnly (typecheck, cliquet

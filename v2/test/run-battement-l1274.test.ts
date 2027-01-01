@@ -270,8 +270,8 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
     const etapes = noms('session', 'porte', 'session', 'porte', 'revue');
     expect(dit({ etapes, portes: [{ ok: false, duree_s: 449.4 }, { ok: true, duree_s: 327.5, fin }] })).toBe(' ; étapes passées : session, porte verte à 09:05');
     expect(dit({ etapes, portes: [{ ok: true, duree_s: 327.5, fin }, { ok: false, duree_s: 449.4 }] })).toBe(' ; étapes passées : session, porte rouge');
-    expect(dit({ etapes, portes: [{ ok: true, duree_s: 327.5 }] })).toBe(' ; étapes passées : session, porte verte');
-    expect(dit({ etapes, portes: [{ ok: true, fin: 'hier' }] })).toBe(' ; étapes passées : session, porte verte');
+    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, duree_s: 327.5 }] })).toBe(' ; étapes passées : session, porte verte');
+    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, fin: 'hier' }] })).toBe(' ; étapes passées : session, porte verte');
     expect(dit({ etapes, portes: [{ ok: true, fin: new Date(2026, 11, 30, 23, 50).toISOString() }] })).toBe(' ; étapes passées : session, porte verte le 30-12 à 23:50');
     expect(dit({ etapes })).toBe(' ; étapes passées : session, porte'); // --sans-porte : aucun verdict à dire
     expect(dit({ etapes: noms('session', 'porte', 'revue', 'integration', 'qa') })).toBe(' ; étapes passées : session, porte, revue, intégration');
@@ -289,10 +289,24 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
     expect(dit(['session', 'porte', 'revue', 'session'])).toBe(' ; étapes passées : porte'); // la revue a renvoyé à la session
     const portes = [{ ok: true, fin: a(10) }];
     expect(dit(['session', 'porte', 'revue'], { portes })).toBe(' ; étapes passées : session, porte verte à 10:00'); // porte entrée à 9 h, finie à 10 h
-    expect(dit(['session', 'porte', 'session', 'porte', 'session'], { portes })).toBe(' ; étapes passées : porte'); // porte entrée à 11 h, sans verdict noté (régénération en échec)
+    expect(dit(['session', 'porte', 'session', 'porte', 'session'], { portes })).toBe(''); // porte entrée à 11 h, sans verdict noté (régénération en échec) : elle n'est pas « passée »
     expect(dit(['session', 'porte'], { portes })).toBe(' ; étapes passées : session'); // la porte se rejoue
     expect(dit([], { etapes: [null, 3, { nom: 'session' }, { nom: 'porte' }], portes: [null] })).toBe(' ; étapes passées : session');
     expect(dit([], { etapes: 'x', portes: {} })).toBe(''); // état abîmé : rien d'inventé, aucune exception
+  });
+
+  // Revue de L1274 : la porte de l'état réel cluster-sante-20261212131148-3589927.json (deux portes, leurs deux verdicts sans heure), arrêtée puis reprise.
+  it('une porte arrêtée sans verdict n\'est pas « passée » ; un verdict sans heure n\'est dit que si chaque porte entrée a le sien', () => {
+    const t = new Date(2026, 11, 31, 17, 40), a = (h: number) => new Date(2026, 11, 31, h).toISOString();
+    const dit = (noms: string[], portes?: object[]) => run({ etapes: noms.map((nom, i) => ({ nom, depuis: a(8 + i) })), portes }).fin(t.getTime()).replace(VIDE, '');
+    const reprise = ['session', 'porte', 'fin', 'session'], deux = ['session', 'porte', 'session', 'porte', 'session'];
+    expect(dit(reprise)).toBe('');
+    expect(dit(reprise, [{ ok: false, fin: a(10) }])).toBe(' ; étapes passées : porte rouge à 10:00');
+    expect(dit(['session', 'porte', 'integration', 'porte', 'session'], [{ ok: true, fin: a(10) }])).toBe(''); // la seconde porte, arrêtée, n'hérite pas de la première
+    expect(dit(['session', 'fin', 'session'], [{ ok: true, fin: a(10) }])).toBe(''); // verdict d'avant les étapes (266 états réels en ont sans étape) : aucune exception
+    expect(dit(deux, [{ ok: true }])).toBe(''); // l'ancien verdict peut être celui de la première porte
+    expect(dit(deux, [{ ok: false }, { ok: false }])).toBe(' ; étapes passées : porte rouge');
+    expect(dit(['session', 'porte', 'session', 'porte', 'integration'], [{ ok: false }])).toBe(' ; étapes passées : session, porte'); // passée, verdict inconnu
   });
 
   it('C5 : la porte du run note l\'heure de sa fin dans l\'état, verte ou rouge', () => {

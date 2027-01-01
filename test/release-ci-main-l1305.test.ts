@@ -144,6 +144,21 @@ describe('L1305 — la CI de main, état par état', () => {
     expect(refus(dir, faux([vert, relance]))).toContain(attendu);
   });
 
+  // Revue de L1368, même faute côté poste : les dates et la conclusion sont celles du vrai run 52754249040 de main (test/fixtures/ci-l1368/runs.json), dont
+  // seul le job Node 24 a été relancé. `gh run list` ne dit pas quels jobs d'une relance ont été rejoués.
+  it('vert par une relance, avec un rouge créé entre son premier essai et elle : refus, le run rouge est nommé', () => {
+    const { dir, code } = projet();
+    const relance = unRun(code, { databaseId: 1, attempt: 2, createdAt: '2026-12-30T12:54:41Z', startedAt: '2026-12-30T13:36:01Z' });
+    const rouge = (createdAt: string, plus: Partial<Run> = {}) => unRun(code, { databaseId: 2, conclusion: 'failure', createdAt, startedAt: createdAt, ...plus });
+    const entre = '2026-12-30T13:25:00Z';
+    expect(refus(dir, faux([relance, rouge(entre)]))).toContain("rouge sur " + code.slice(0, 7) + ' : tests.yml (failure, run 2)');
+    expect(refus(dir, faux([relance, rouge(entre, { conclusion: 'cancelled' })]))).toContain('ACCEPTÉ');
+    expect(refus(dir, faux([relance, rouge('2026-12-30T12:50:00Z')]))).toContain('ACCEPTÉ'); // rouge d'avant le premier essai : tous ses jobs sont plus récents
+    expect(refus(dir, faux([{ ...relance, attempt: 1 }, rouge(entre)]))).toContain('ACCEPTÉ'); // premier essai parti tard : tout a été joué après le rouge
+    const neuf = unRun(code, { databaseId: 3, createdAt: '2026-12-30T13:30:00Z' }); // un vert entier, après le rouge : il répond
+    expect(refus(dir, faux([relance, rouge(entre), neuf]))).toContain('ACCEPTÉ');
+  });
+
   it.each([[['--branch']], [['--branch', '--commit']]])('L1028 : %s rend [] à tort, le run est trouvé par la liste sans filtre', (vide) => {
     const { dir, code } = projet();
     expect(refus(dir, faux([unRun(code)], vide))).toContain('ACCEPTÉ');

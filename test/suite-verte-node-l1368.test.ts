@@ -6,7 +6,7 @@
 // - 53012140706 : publish.yml de 3.5.0, où le job s'appelle « node-minimal / tests (22) ».
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { cleanupTempDirs, tempDir } from './helpers.js';
@@ -135,6 +135,28 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
     expect(relance.texte).toContain('sans conclusion (in_progress) dans un run relancé');
   });
 
+  // Revue de L1368 : 52754249040 est un vrai run relancé (tentative 2) dont le job Node 22, vert, n'a pas été rejoué : l'API garde son heure de départ
+  // (12:55), 41 min avant celle de la relance. Le rouge de Node 22 (50484571859) est placé entre les deux, sur le même commit.
+  it('vert puis rouge sur le même commit : relancer le seul job voisin du premier run ne rend pas son ancien vert', () => {
+    const relance = RUNS.find((r) => r.id === 52754249040)!, avant = { ...relance, run_attempt: 1, run_started_at: relance.created_at };
+    const entre = (quand: string): [Run, Jobs] => [
+      { ...relance, id: 2, run_attempt: 1, conclusion: 'failure', created_at: quand, run_started_at: quand },
+      { ...JOBS, 2: { jobs: [job22(50484571859, { started_at: quand })] } }];
+    sur(relance.head_sha);
+    const [rouge, jobs] = entre('2026-12-30T13:25:00Z');
+    for (const premier of [avant, relance]) {
+      const r = preuve('22', [premier, rouge], jobs);
+      expect(r.verte).toBe(NON);
+      expect(r.texte).toContain('job tests (22) rouge (Run npm test : failure) dans le run 2 de tests.yml');
+    }
+    // l'autre sens : le rouge d'avant le départ du job vert ne le couvre pas
+    const [ancien, jobsAnciens] = entre('2026-12-30T12:50:00Z');
+    expect(preuve('22', [relance, ancien], jobsAnciens).verte).toBe(OUI);
+    // le job rejoué, lui, se date de sa relance : annulée après un vert, elle le couvre
+    const vert24 = { ...JOBS, 2: { jobs: [job22(VERT, { name: 'tests (24)', started_at: rouge.created_at })] } };
+    expect(preuve('24', [relance, rouge], vert24).texte).toContain('sans conclusion (cancelled) dans un run relancé');
+  });
+
   it('un octet de code changé depuis le vert : suite jouée, le fichier est nommé ; le plan seul : sautée', () => {
     sur(VERSION);
     changer('.cadence/raf.yaml', 'lots: []\n');
@@ -173,7 +195,7 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
 
 describe('L1368 — les workflows portent les noms que le script lit', () => {
   type Pas = { uses?: string; name?: string; run?: string; id?: string; if?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
-  type Tache = { name?: string; strategy?: { 'fail-fast': boolean; matrix: Record<string, string> }; steps: Pas[] };
+  type Tache = { name?: string; needs?: string; strategy?: { 'fail-fast': boolean; matrix: Record<string, string> }; steps: Pas[] };
   const jobs = (f: string) => (parse(readFileSync(join(RACINE, '.github/workflows', f), 'utf8')) as { jobs: Record<string, Tache> }).jobs;
   const node = (t: Tache) => t.steps.find((s) => s.uses?.startsWith('actions/setup-node'))!.with!['node-version'];
   const controle = (t: Tache) => t.steps.find((s) => s.id === 'suite')!;
@@ -194,9 +216,33 @@ describe('L1368 — les workflows portent les noms que le script lit', () => {
     expect(node(t)).toBe(24);
   });
 
-  it('tests.yml : seul npm test dépend de la preuve ; typecheck, cliquet et contrôle du paquet sont toujours joués', () => {
+  it('tests.yml : seuls npm test et son remplaçant sur le tag dépendent de la preuve ; typecheck, cliquet et contrôle du paquet sont toujours joués', () => {
     const t = jobs('tests.yml').tests!;
-    expect(t.steps.filter((s) => s.if !== undefined).map((s) => s.run)).toEqual(['node scripts/suite-verte.mjs', 'npm test']);
+    expect(t.steps.filter((s) => s.if !== undefined).map((s) => s.run?.split(' test/')[0])).toEqual(['node scripts/suite-verte.mjs', 'npm test', 'npx vitest run']);
     expect(t.steps.find((s) => s.name === 'Paquet sous npm publish --dry-run')!.run).toContain('npm publish --dry-run --ignore-scripts');
   });
+
+  // Revue de L1368 : le vrai CHANGELOG de 3.5.0, avec une entrée qui cite un lot sans commit. La suite du tag est sautée (Node 22 vert sur le commit de
+  // code) ; l'étape du tag est jouée telle que le workflow l'écrit, dans un clone au tag : elle rougit, et publish.yml attend ce job.
+  it('sur un tag dont la suite est sautée, les tests des fichiers de version sont joués : une entrée fautive du CHANGELOG arrête npm', () => {
+    const t = jobs('tests.yml').tests!, pas = t.steps.find((s) => s.run?.startsWith('npx vitest run'))!;
+    expect(pas.if).toBe("github.ref_type == 'tag' && steps.suite.outputs.verte == 'true'");
+    expect(t.steps.find((s) => s.run === 'npm test')!.if).toBe("steps.suite.outputs.verte != 'true'");
+    expect(jobs('publish.yml').publish).toMatchObject({ needs: 'node-minimal' });
+    const jouer = () => {
+      git('checkout', '-q', '-f', '--detach', 'v3.5.0');
+      if (!existsSync(join(clone, 'node_modules'))) symlinkSync(join(RACINE, 'node_modules'), join(clone, 'node_modules'));
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('GIT_')));
+      const r = spawnSync('bash', ['-e', '-c', pas.run!], { cwd: clone, encoding: 'utf8', env: { ...env, NO_COLOR: '1' } });
+      return { code: r.status, texte: r.stdout + r.stderr };
+    };
+    sur(VERSION);
+    const sain = jouer();
+    expect(sain.code, sain.texte).toBe(0);
+    changer('CHANGELOG.md', git('show', `${VERSION}:CHANGELOG.md`).replace(/^## \[3\.5\.0\].*\n/m, (m) => `${m}\n### Added\n\n- chose (L99999).\n`));
+    expect(preuve('22', RUNS, avec(job22(VERT))).verte).toBe(OUI);
+    const fautif = jouer();
+    expect(fautif.code).toBe(1);
+    expect(fautif.texte).toContain("L99999 cité sous [3.5.0] mais aucun de ses commits n'est dans le tag");
+  }, 120_000);
 });

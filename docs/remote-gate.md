@@ -166,10 +166,21 @@ found, and a correction session was opened for a red that had nothing to do with
   dependency files) or a file of the repository the command names (`sh install.sh`);
 - **`cadence verify --gate`** (and `--tests`): in the throwaway copy, before the steps. Never in the main tree (`verify.inPlace: true`).
 
-As on the host, the command starts from a folder without dependencies: the dependencies taken from the main tree (`node_modules`, `.venv`, `porte.worktreeDeps`, and
-a `run.links` link of these names) are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself: the command never writes in the main tree through them. Those it
-did not make again come back, and so does what a declared folder that holds dependencies (`services`, with a `.venv` inside) had and the command did not make again; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put
-back to the commit the gate judges, and one line names it. It must therefore install from nothing (`npm ci`, `uv sync`, `python3 -m venv .venv && …`), not complete an existing install.
+The command never writes in the main tree through the dependencies taken from it (`node_modules`, `.venv`, `porte.worktreeDeps`, and a `run.links` link of these
+names): they are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself. What it starts from:
+
+- **the copy and the main tree declare the same dependencies** (the same files of the host's fingerprint and files named by the command): a copy of its own of them (hard
+  links broken, the scripts of a virtual environment moved to the copy), so a command that leaves what is there (`[ -d node_modules ] || …`) installs nothing again.
+  A virtual environment with an editable install pointing at the main tree is not taken, nor is a `run.links` link. What is stale in the main tree stays stale:
+  reinstall there;
+- **otherwise, no dependency at all**, as on the host: a lot that adds a dependency, a bare `npm ci` (it would delete the copy), no dependency file and no file named,
+  and, in a run, any replay (after a failure, a change or a missing tool).
+
+Those it did not make again come back, and so does what a declared folder that holds dependencies (`services`, with a `.venv` inside) had and the command did not make
+again; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put back
+to the commit the gate judges, and one line names it. The command must therefore work from nothing as well as over what is there.
+The copy is part of the duration below: with 4.9 GB of dependencies all present, the whole step took 19.9 s, 12.1 s of them copying (measured on 01-01; `verify --gate`
+has already copied them once into its throwaway copy).
 It is bounded (30 minutes, the time limit of a gate command); Ctrl-C, or the run killed, stops it. And one line says how long it took:
 `porte du run : porte.gate.install (« npm ci ») jouée dans la copie : environnement préparé en 10,1 s`.
 

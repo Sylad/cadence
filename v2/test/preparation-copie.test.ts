@@ -4,12 +4,12 @@
 // qui appellent un outil que seule l'installation pose ; le code 127 est celui du vrai shell, rien n'est simulé.
 // Quand ce fichier tourne : la porte rapide d'un lot qui touche le module, la suite entière de la porte de fin, et la CI, avant l'arrivée sur main.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { codeDeLaPorte, ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
+import { codeDeLaPorte, excuserSansOutil, ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
 import { MARQUE } from '../../scripts/verrou-lot.mjs';
 import { attendre, commite, depot, fauxClaude, git, vivant } from './run-outils.js';
 
@@ -438,4 +438,133 @@ describe('sansOutil : les codes de sortie seuls', () => {
     ['sans bilan', 1, 'AssertionError: 2 suite(s) en code 127\n', 1],
     ['un délai dépassé reste un délai', 124, BILAN(4, 4), 124],
   ])('une commande sortie en %#, %s : code jugé', (_, code, sortie, juge) => expect(codeDeLaPorte(code, sortie)).toBe(juge));
+});
+
+// Second avis de la relecture : chaque verify --gate et chaque run écartaient les dépendances puis réinstallaient tout, même une commande qui ne refait
+// rien quand tout est là (porte-preparer.sh de maritime, 91 à 319 s à froid). Le dépôt et la copie au même empreinte, la commande repart d'une copie à part.
+describe('porte.gate.install : les dépendances déjà là sont reprises, à part de l\'arbre principal (L1377)', () => {
+  /** La commande idempotente de la preuve : rien à faire quand node_modules/.bin est là. */
+  const IDEM = '[ -d node_modules/.bin ] && exit 0; mkdir -p node_modules/.bin; touch node_modules/reinstalle\n';
+  /** L'arbre principal (dépendances installées, `prepare` y écrit ses fichiers suivis) et sa copie jetable au même commit, dépendances liées en dur. */
+  function principalEtCopie(install: string, prepare: (principal: string) => void = () => {}) {
+    const principal = depot();
+    ecrire(principal, '.gitignore', 'node_modules\n.venv\n'); ecrire(principal, 'package-lock.json', '{"lockfileVersion":3}\n');
+    ecrire(principal, 'i.sh', IDEM); ecrire(principal, 'cadence.yaml', `porte:\n  gate: { install: '${install}' }\n`);
+    prepare(principal); valide(principal);
+    const wt = join(principal, '..', 'copie');
+    git(principal, 'worktree', 'add', '-q', '--detach', wt);
+    ecrire(principal, 'node_modules/.bin/outil', 'o');
+    expect(spawnSync('cp', ['-al', join(principal, 'node_modules'), join(wt, 'node_modules')]).status).toBe(0);
+    return { principal, wt };
+  }
+  const verifie = async (racine: string, principal: string, commande: string) => {
+    const l: string[] = [];
+    const jouer = async (c: string) => { const r = spawnSync('bash', ['-c', c], { cwd: racine, encoding: 'utf8' }); return { code: r.status ?? 1, output: `${r.stdout}${r.stderr}` }; };
+    const preparation = await preparerCopie({ qui: 'verify', racine, principal, commande, out: (x) => l.push(x) }, jouer);
+    return { preparation, texte: l.join('\n') };
+  };
+
+  it('la preuve de la relecture : un run sur des dépendances déjà là ne les réinstalle pas', () => {
+    const d = depot();
+    ecrire(d, '.gitignore', 'node_modules\n'); ecrire(d, 'i.sh', IDEM); ecrire(d, 'cadence.yaml', 'porte: { gate: { install: sh i.sh } }\n'); valide(d);
+    ecrire(d, 'node_modules/.bin/outil', 'o');
+    expect(preparer(d)).toContain('environnement préparé');
+    expect(existsSync(join(d, 'node_modules', 'reinstalle'))).toBe(false);
+    expect(lire(d, 'node_modules/.bin/outil')).toBe('o');
+    expect(existsSync(join(d, '.cadence-avant-install'))).toBe(false);
+  });
+
+  it('verify --gate : la commande trouve les dépendances de la copie, sur des fichiers à elle : écrire en place n\'atteint pas l\'arbre principal', async () => {
+    const { principal, wt } = principalEtCopie('sh i.sh && echo ajout >> node_modules/.bin/outil');
+    const { texte } = await verifie(wt, principal, 'sh i.sh && echo ajout >> node_modules/.bin/outil');
+    expect(texte).toContain('environnement préparé');
+    expect(existsSync(join(wt, 'node_modules', 'reinstalle'))).toBe(false);
+    expect(lire(wt, 'node_modules/.bin/outil')).toBe('oajout\n');
+    expect(lire(principal, 'node_modules/.bin/outil')).toBe('o');
+  });
+
+  it('en échec après avoir écrit : les dépendances d\'avant reviennent, intactes', async () => {
+    const commande = 'test -d node_modules/.bin && rm node_modules/.bin/outil && exit 3';
+    const { principal, wt } = principalEtCopie(commande);
+    const { texte } = await verifie(wt, principal, commande);
+    expect(texte).toMatch(/environnement non préparé : .*\(code 3, /);
+    expect(lire(wt, 'node_modules/.bin/outil')).toBe('o');
+    expect(lire(principal, 'node_modules/.bin/outil')).toBe('o');
+  });
+
+  it('un node_modules en lien vers l\'arbre principal (run.links) n\'est pas copié : la commande part sans lui, le lien revient', async () => {
+    const commande = '[ -e node_modules ] || { mkdir node_modules && touch node_modules/neuf; }';
+    const { principal, wt } = principalEtCopie(commande);
+    renameSync(join(wt, 'node_modules'), join(wt, '..', 'ancien')); symlinkSync(join(principal, 'node_modules'), join(wt, 'node_modules'));
+    await verifie(wt, principal, commande);
+    expect(existsSync(join(wt, 'node_modules', 'neuf'))).toBe(true);
+    expect(existsSync(join(principal, 'node_modules', 'neuf'))).toBe(false);
+    expect(lire(principal, 'node_modules/.bin/outil')).toBe('o');
+  });
+
+  it('la copie apporte une dépendance que l\'arbre principal n\'a pas : installée de rien', async () => {
+    const { principal, wt } = principalEtCopie('sh i.sh');
+    ecrire(wt, 'package-lock.json', '{"lockfileVersion":3,"packages":{"neuf":{}}}\n'); valide(wt);
+    await verifie(wt, principal, 'sh i.sh');
+    expect(existsSync(join(wt, 'node_modules', 'reinstalle'))).toBe(true);
+  });
+
+  it('dépendances reprises et outil introuvable : la ligne dit qu\'elles viennent de l\'arbre principal', async () => {
+    const { principal, wt } = principalEtCopie('sh i.sh');
+    const { preparation } = await verifie(wt, principal, 'sh i.sh');
+    expect(ligneSansOutil(preparation, [127])).toContain('sur les dépendances reprises de l\'arbre principal');
+  });
+
+  it('après un rouge en 127, la reprise installe de rien, même pour la même empreinte', () => {
+    const d = depot();
+    ecrire(d, '.gitignore', 'node_modules\n'); ecrire(d, 'i.sh', IDEM); ecrire(d, 'cadence.yaml', 'porte: { gate: { install: sh i.sh } }\n'); valide(d);
+    ecrire(d, 'node_modules/.bin/outil', 'o');
+    const e = { id: 'r', repo: d, worktree: d } as Parameters<typeof preparerRun>[0] & { id: string };
+    preparerRun(e, () => {}, { cmds: ['true'] });
+    excuserSansOutil(e, { ok: false, sortie: '', code: 127 }, [], () => {});
+    preparerRun(e, () => {}, { cmds: ['true'] });
+    expect(existsSync(join(d, 'node_modules', 'reinstalle'))).toBe(true);
+  });
+
+  /** Une vraie venv dans l'arbre principal (sans pip : hors réseau) et sa copie liée en dur, comme dans le worktree d'un run. */
+  function avecVenv(install: string) {
+    const c = principalEtCopie(install, (p) => ecrire(p, 'requirements.txt', 'rien\n'));
+    expect(spawnSync('python3', ['-m', 'venv', '--without-pip', join(c.principal, '.venv')]).status).toBe(0);
+    return { ...c, lier: () => expect(spawnSync('cp', ['-al', join(c.principal, '.venv'), join(c.wt, '.venv')]).status).toBe(0) };
+  }
+  const sites = (d: string) => join(d, '.venv', 'lib', readdirSync(join(d, '.venv', 'lib'))[0]!, 'site-packages');
+
+  it('une venv reprise est déplacée : ses scripts jouent la copie, n\'écrivent plus dans l\'arbre principal', async () => {
+    const commande = '.venv/bin/outil && grep -c . .venv/bin/activate > /dev/null';
+    const v = avecVenv(commande);
+    writeFileSync(join(v.principal, '.venv', 'bin', 'outil'), `#!${join(v.principal, '.venv', 'bin', 'python')}\nimport sys\nopen(sys.prefix + '/trace', 'w').write('ici')\n`, { mode: 0o755 });
+    v.lier();
+    const { texte } = await verifie(v.wt, v.principal, commande);
+    expect(texte).toContain('environnement préparé');
+    expect(lire(v.wt, '.venv/trace')).toBe('ici');
+    expect(existsSync(join(v.principal, '.venv', 'trace'))).toBe(false);
+    expect(lire(v.wt, '.venv/bin/activate')).toContain(join(v.wt, '.venv'));
+    expect(lire(v.wt, '.venv/bin/activate')).not.toContain(join(v.principal, '.venv'));
+    expect(lire(v.principal, '.venv/bin/activate')).toContain(join(v.principal, '.venv'));
+  });
+
+  it('une venv d\'un autre nom, dans un dossier déclaré (porte.worktreeDeps), est déplacée aussi', async () => {
+    const commande = 'grep -c . envs/py/bin/activate > /dev/null';
+    const c = principalEtCopie(commande, (p) => { ecrire(p, '.gitignore', 'node_modules\n.venv\nenvs\n'); ecrire(p, 'cadence.yaml', `porte:\n  worktreeDeps: [envs]\n  gate: { install: '${commande}' }\n`); });
+    expect(spawnSync('python3', ['-m', 'venv', '--without-pip', join(c.principal, 'envs', 'py')]).status).toBe(0);
+    expect(spawnSync('cp', ['-al', join(c.principal, 'envs'), join(c.wt, 'envs')]).status).toBe(0);
+    await verifie(c.wt, c.principal, commande);
+    expect(lire(c.wt, 'envs/py/bin/activate')).toContain(join(c.wt, 'envs', 'py'));
+    expect(lire(c.principal, 'envs/py/bin/activate')).toContain(join(c.principal, 'envs', 'py'));
+  });
+
+  it('une venv dont l\'installation éditable vise l\'arbre principal n\'est pas reprise : la porte jugerait son code', async () => {
+    const commande = 'test -e .venv || { mkdir .venv && touch .venv/refaite; }';
+    const v = avecVenv(commande);
+    writeFileSync(join(sites(v.principal), '__editable__.projet.pth'), `${join(v.principal, 'src')}\n`);
+    v.lier();
+    await verifie(v.wt, v.principal, commande);
+    expect(existsSync(join(v.wt, '.venv', 'refaite'))).toBe(true);
+    expect(existsSync(join(v.principal, '.venv', 'refaite'))).toBe(false);
+  });
 });

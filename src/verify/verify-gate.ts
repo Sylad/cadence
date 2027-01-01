@@ -227,7 +227,7 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * L990 : avant toute étape, une acceptation scellée par la session qui code dans les commits que le push enverrait
  * (`verify-gate-avant.ts`) la rend rouge (code 1, noté), sans rien jouer.
  * L1331 : avant le verdict, une ligne par étape verte dont une commande a pris plus de 70 % de son délai (verify-gate-delai.ts) ; le code n'en dépend pas.
- * L1377 : `porte.gate.install` déclarée est jouée d'abord dans la copie jetable (jamais en place) ; une porte dont tous les rouges sortent alors en code 127
+ * L1377 : `porte.gate.install` déclarée est jouée d'abord dans la copie jetable (jamais en place), sur une copie à part des dépendances quand elles sont les mêmes ; une porte dont tous les rouges sortent alors en code 127
  * (outil introuvable) n'a rien jugé : code 2, aucun verdict.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
  * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).

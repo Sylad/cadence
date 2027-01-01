@@ -1,11 +1,13 @@
 // L1377 : porte.gate.install jouée sur cette machine, dans la copie où la porte va jouer : le worktree d'un `cadence run` (v2/src/run/run.ts) et la copie
 // jetable de `cadence verify --gate` (src/verify/verify-gate.ts). Avant, seule la porte sur un hôte la jouait (src/porte/remote-gate.ts) : vécu du 01-01
 // (UXW-58), trois suites sorties en 127 faute d'outil installé, et une passe de correction ouverte pour un rouge sans rapport avec le lot.
-// Comme sur l'hôte, la commande part d'un dossier sans dépendances : celles reprises de l'arbre principal (node_modules, .venv, porte.worktreeDeps, liens de
-// run.links) sont mises de côté le temps qu'elle joue (liées en dur, en lien, ou scripts d'une venv qui visent l'arbre principal : une installation
-// par-dessus y écrirait). JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
-import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, posix } from 'node:path';
+// La commande n'écrit jamais à travers les dépendances reprises de l'arbre principal (node_modules, .venv, porte.worktreeDeps, liens de run.links : liées en
+// dur, en lien, ou scripts d'une venv qui visent l'arbre principal) : elles sont mises de côté le temps qu'elle joue. Quand la copie et l'arbre principal
+// disent les mêmes dépendances, elle en reçoit une copie à part, pour ne rien refaire de ce qui est là ; sinon elle part sans, comme sur l'hôte.
+// JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
+import { spawnSync } from 'node:child_process';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, posix, relative } from 'node:path';
 import { dependancesDeLaCopie, dossiersDeDependances } from './copie-run.mjs';
 import { sansSecrets } from './ecarts-lockfile.mjs';
 import { lockfileFingerprint } from './empreinte-dependances.mjs';
@@ -56,15 +58,52 @@ function remettreSuivis(racine, avant) {
   return reecrits;
 }
 
-/** Les dépendances de `racine` mises de côté, leur liste écrite d'abord ; rend `finir(ok)`, qui rend les fichiers suivis remis au commit. */
-function mettreDeCote(racine, principal, porte) {
+/** Les fichiers texte d'une venv qui nomment son dossier : ses scripts et pyvenv.cfg. */
+const scriptsDeVenv = (venv) => [join(venv, 'pyvenv.cfg'), ...(dossier(join(venv, 'bin')) ? readdirSync(join(venv, 'bin')).map((f) => join(venv, 'bin', f)) : [])];
+/** Vrai quand une installation éditable de la venv vise un des dossiers `principaux`, hors de la copie `racine`. */
+function editableVers(venv, principaux, racine) {
+  const lib = join(venv, 'lib');
+  const sites = dossier(lib) ? readdirSync(lib).map((v) => join(lib, v, 'site-packages')).filter(dossier) : [];
+  return sites.some((s) => readdirSync(s).filter((f) => /\.(pth|egg-link)$|^__editable__.*\.py$/.test(f)).some((f) => {
+    const texte = readFileSync(join(s, f), 'utf8').split(racine).join('');
+    return principaux.some((p) => texte.includes(p));
+  }));
+}
+/** Une copie à part d'une venv de l'arbre principal (`nom`, ou celles que ce dossier contient) déplacée dans la copie : ses scripts y jouent et n'écrivent plus
+ * ailleurs. Une installation éditable qui vise l'arbre principal ferait juger son code : la venv est retirée, la commande la refait. */
+function deplacerVenvs(racine, principal, nom) {
+  const trouves = spawnSync('find', [join(racine, nom), '-maxdepth', '5', '-name', 'pyvenv.cfg', '-print0'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  for (const venv of trouves.map(dirname)) {
+    const avant = join(principal, relative(racine, venv));
+    if (venv === avant) continue;
+    const anciens = [...new Set([avant, present(avant) ? realpathSync(avant) : avant])];
+    if (editableVers(venv, [principal, realpathSync(principal)], racine)) { retirer(venv); continue; }
+    for (const f of scriptsDeVenv(venv).filter((x) => present(x) && lstatSync(x).isFile())) {
+      const texte = readFileSync(f, 'latin1'), neuf = anciens.reduce((t, a) => t.split(Buffer.from(a).toString('latin1')).join(Buffer.from(venv).toString('latin1')), texte);
+      if (neuf !== texte && !texte.includes('\0')) writeFileSync(f, neuf, 'latin1');
+    }
+  }
+}
+
+/** Vrai quand la commande peut repartir des dépendances déjà là : la copie et l'arbre principal disent les mêmes (empreinteDe), et elle ne les efface pas
+ * toutes d'elle-même (npm ci : les copier serait perdu). */
+const reprend = (commande, racine, principal) => {
+  if (/^npm ci(\s+-\S+)*$/.test(commande)) return false;
+  const empreinte = empreinteDe(racine, commande);
+  return empreinte !== '' && empreinte === empreinteDe(principal, commande);
+};
+
+/** Les dépendances de `racine` mises de côté, leur liste écrite d'abord. Rend `copie`, la commande qui donne une copie à part (liens durs rompus) de celles
+ * que porte.gate.install reprend (`reprises` ; vide : aucune), `deplacer()` à jouer après elle, et `finir(ok)`, qui rend les fichiers suivis remis au commit. */
+function mettreDeCote(racine, principal, porte, reprises) {
   remettreDependances(racine); // laissées par une préparation tuée
   const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
   mkdirSync(cote);
   writeFileSync(join(cote, '.gitignore'), '*\n');
   writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms, modifies: avant, declarees: porte?.worktreeDeps }));
   noms.forEach((n, i) => renameSync(join(racine, n), join(cote, String(i))));
-  return (ok) => {
+  const aCopier = reprises ? noms.flatMap((n, i) => (lstatSync(join(cote, String(i))).isSymbolicLink() ? [] : [[`${COTE}/${i}`, n]])) : [];
+  const finir = (ok) => {
     if (!ok) return remettreDependances(racine);
     for (const [i, n] of noms.entries()) {
       const ancien = join(cote, String(i));
@@ -74,6 +113,8 @@ function mettreDeCote(racine, principal, porte) {
     retirer(cote);
     return remettreSuivis(racine, avant);
   };
+  const copie = aCopier.map(([de, vers]) => `cp -a -- ${q(de)} ${q(vers)}`).join(' && ');
+  return { copie, deplacer: () => aCopier.forEach(([, n]) => deplacerVenvs(racine, principal, n)), finir };
 }
 /** Après une installation réussie : ce qu'elle n'a pas refait revient, la dépendance entière ou, `parPartie`, ce qui manque au dossier ; un node_modules ou une
  * venv refaits le sont en entier (un paquet retiré ne revient pas). */
@@ -110,13 +151,13 @@ export function remettreDependances(racine) {
 }
 
 /** Ce que la préparation rend et dit : `{ commande, cause? }`, une ligne par `out`. `r` : `{ code, sortie }` de la commande ; `suivis` : ce que remettreSuivis a rendu. */
-function conclure({ qui, racine, commande, out }, r, ms, suivis) {
+function conclure({ qui, racine, commande, out, reprises }, r, ms, suivis) {
   if (suivis.length) out(`${qui} : fichiers suivis réécrits par porte.gate.install, remis au commit : ${suivis.join(', ')}`);
   const duree = `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
   if (r.code === 0) {
     if (commande === 'npm ci') marquer(racine); // L963 : installé depuis ce verrou, la porte ne rejoue pas npm ci
     out(`${qui} : porte.gate.install (« ${commande} ») jouée dans la copie : environnement préparé en ${duree}`);
-    return { commande };
+    return reprises ? { commande, reprises } : { commande };
   }
   const cause = `porte.gate.install (« ${commande} ») en échec (code ${r.code}, ${duree}) : ${derniereCause(r.sortie)}`;
   out(`${qui} : environnement non préparé : ${cause}`);
@@ -126,10 +167,14 @@ function conclure({ qui, racine, commande, out }, r, ms, suivis) {
 /** Prépare la copie `racine` en jouant `commande` (absente : rien) par `jouer(commande)` (`{ code, output }`) : verify --gate, dont Ctrl-C arrête la commande. */
 export async function preparerCopie(o, jouer) {
   if (!o.commande) return undefined;
-  const finir = mettreDeCote(o.racine, o.principal, cadenceYaml(o.racine)?.porte), debut = Date.now();
+  const debut = Date.now(), reprises = reprend(o.commande, o.racine, o.principal);
+  const cote = mettreDeCote(o.racine, o.principal, cadenceYaml(o.racine)?.porte, reprises);
   let r = { code: 1, output: '' }, suivis = [];
-  try { r = await jouer(o.commande); } finally { suivis = finir(r.code === 0); }
-  return conclure(o, { code: r.code, sortie: r.output }, Date.now() - debut, suivis);
+  try {
+    r = cote.copie ? await jouer(cote.copie) : { code: 0, output: '' };
+    if (r.code === 0) { cote.deplacer(); r = await jouer(o.commande); }
+  } finally { suivis = cote.finir(r.code === 0); }
+  return conclure({ ...o, reprises: cote.copie !== '' }, { code: r.code, sortie: r.output }, Date.now() - debut, suivis);
 }
 
 /** Une valeur entre apostrophes pour bash. */
@@ -167,24 +212,28 @@ export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   if (!commande) { delete e.preparation; return; }
   const empreinte = empreinteDe(e.worktree, commande), p = e.preparation;
   if (p && !p.cause && p.commande === commande && p.empreinte === empreinte) return;
-  const finir = mettreDeCote(e.worktree, e.repo, porte), debut = Date.now();
+  // jouée une seconde fois (échec, dépendances changées, 127), elle repart de rien : ce qui est là est ce qui n'a pas suffi
+  const debut = Date.now(), cote = mettreDeCote(e.worktree, e.repo, porte, !p && reprend(commande, e.worktree, e.repo));
   let r = { code: 1, sortie: '' }, suivis = [];
-  try { r = jouerDansLeRun(commande, e.worktree, delaiMs); } finally { suivis = finir(r.code === 0); }
-  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out }, r, Date.now() - debut, suivis), empreinte };
+  try {
+    r = cote.copie ? jouerDansLeRun(cote.copie, e.worktree, delaiMs) : { code: 0, sortie: '' };
+    if (r.code === 0) { cote.deplacer(); r = jouerDansLeRun(commande, e.worktree, delaiMs); }
+  } finally { suivis = cote.finir(r.code === 0); }
+  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.copie !== '' }, r, Date.now() - debut, suivis), empreinte };
 }
 
 /** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). */
 export const ligneSansOutil = (preparation, codes) => (preparation && sansOutil(codes)
-  ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi`}` : null);
+  ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi${preparation.reprises ? ' sur les dépendances reprises de l\'arbre principal (les y réinstaller)' : ''}`}` : null);
 
 /**
  * Ce que la porte d'un run rend (`p` : ok, sortie, signal, et `code`, celui de sa commande rouge) et pourquoi son verdict ne se note pas (`excuses`). Rouge
- * faute d'outil : la cause en tête de la sortie, et `signal` à 127, le chemin sans correction de L932. La préparation est oubliée : la reprise la rejoue.
+ * faute d'outil : la cause en tête de la sortie, et `signal` à 127, le chemin sans correction de L932. Son empreinte est oubliée : la reprise la rejoue.
  */
 export function excuserSansOutil(e, { code, ...p }, excuses, out) {
   const l = p.ok ? null : ligneSansOutil(e.preparation, [code]);
   if (!l) return { rendu: p, excuses };
-  delete e.preparation;
+  delete e.preparation.empreinte; // la reprise la rejoue, de rien
   const dit = `porte du run : ${l} — aucune passe de correction (L1377) ; une fois l'environnement réparé : cadence run --reponse ${e.id} "environnement préparé"`;
   out(dit);
   return { rendu: { ok: false, sortie: `${dit}\n${p.sortie}`, signal: INTROUVABLE }, excuses: [...excuses, `un outil de la porte est introuvable (code ${INTROUVABLE})`] };

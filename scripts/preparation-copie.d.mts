@@ -1,5 +1,5 @@
 /** L1377 : porte.gate.install telle qu'elle a été jouée dans une copie ; `cause` : pourquoi elle a échoué. */
-export interface Preparation { commande: string; cause?: string; /** ce qu'elle a installé (run) : changée, elle est rejouée */ empreinte?: string }
+export interface Preparation { commande: string; cause?: string; /** elle est partie d'une copie des dépendances déjà là */ reprises?: boolean; /** ce qu'elle a installé (run) : changée ou oubliée, elle est rejouée */ empreinte?: string }
 /** Ce que l'état d'un run en garde, d'une porte à l'autre. */
 export interface AvecPreparation { preparation?: Preparation }
 export function sansOutil(codes: number[]): boolean;

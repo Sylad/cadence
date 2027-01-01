@@ -92,6 +92,7 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
     }], appels);
     const e = executerRun({ repo, demande: 'Adopte cadence analyse', exec, out: () => {} });
     expect(e.etat).toBe('attente');
+    expect(e.doc_analyse).toBe(DOC_ANALYSE);
     writeFileSync(e.fichier, readFileSync(e.fichier, 'utf8').replaceAll(DOC_ANALYSE, partie)); // l'état tel que l'ancienne copie l'a écrit
     expect(repondreRun(e.id, repo, 'la première', { exec, out: (l) => dit.push(l) }).etat).toBe('integre');
     expect(JSON.parse(appels[1].env.CADENCE_PIECES!)).toEqual([DOC_ANALYSE]);
@@ -101,19 +102,30 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
     expect(dit.join('\n')).toContain(`la copie de cadence du lancement n'est plus là (${dirname(dirname(partie))})`);
   });
 
-  it('relierDocAnalyse : seule la doc disparue d une autre copie change ; présente, d ailleurs, ou pièce de l utilisateur, elle reste (L1389)', () => {
-    const releases = dossierTemp('releases-'), doc = (c: string) => join(releases, c, 'docs', 'analyse.md');
-    for (const c of ['neuve', 'gardee']) { mkdirSync(dirname(doc(c)), { recursive: true }); writeFileSync(doc(c), '# Static analysis\n'); }
-    const etat = (...pieces: string[]) => ({ id: 'r1', etat: 'attente', worktree: '/w', mode: 'complet', pieces, pieces_octets: Object.fromEntries(pieces.map((p) => [p, 1])) });
-    const perdu = etat('/perdu/spec.md', doc('partie'));
-    const relier = (e: Parameters<typeof relierDocAnalyse>[0]) => { const dit: string[] = []; relierDocAnalyse(e, (l) => dit.push(l), doc('neuve')); return dit.join('\n'); };
-    expect(relier(perdu)).toContain(join(releases, 'partie'));
-    expect(perdu.pieces).toEqual(['/perdu/spec.md', doc('neuve')]);
-    expect(perdu.pieces_octets).toEqual({ '/perdu/spec.md': 1, [doc('neuve')]: 18 });
-    for (const p of [doc('gardee'), doc('neuve'), '/projet/x/docs/analyse.md', join(releases, 'partie', 'docs', 'perf.md'), join(releases, 'partie', 'v2', 'docs', 'analyse.md')]) {
-      const e = etat(p);
-      expect(relier(e), p).toBe('');
-      expect(e.pieces).toEqual([p]);
+  it('relierDocAnalyse : la doc est reconnue au champ `doc_analyse` de l état, et aux places connues de cadence pour un état d avant (L1389)', () => {
+    const racine = dossierTemp('copies-'), neuve = join(racine, 'releases', '815a0f88e000', 'docs', 'analyse.md');
+    mkdirSync(dirname(neuve), { recursive: true }); writeFileSync(neuve, '# Static analysis\n');
+    type E = Parameters<typeof relierDocAnalyse>[0];
+    const etat = (pieces: string[], plus = {}): E => ({ id: 'r1', etat: 'attente', worktree: '/w', mode: 'complet', pieces, pieces_octets: Object.fromEntries(pieces.map((p) => [p, 1])), ...plus });
+    const relier = (e: E) => { const dit: string[] = []; relierDocAnalyse(e, (l) => dit.push(l), neuve); return dit.join('\n'); };
+    // les trois places où cadence vit : copie en service, copie portée sur une autre machine, npm global sous nvm
+    const places = ['releases/c85c1b6f4a99', 'porte/c85c1b6f4a99/node_modules/@sylad/cadence', '.nvm/versions/node/v22.23.5/lib/node_modules/@sylad/cadence'].map((d) => join(racine, d, 'docs', 'analyse.md'));
+    for (const p of places) {
+      const e = etat(['/perdu/spec.md', p]);
+      expect(relier(e), p).toContain(dirname(dirname(p)));
+      expect(e.pieces).toEqual(['/perdu/spec.md', neuve]);
+      expect(e.pieces_octets).toEqual({ '/perdu/spec.md': 1, [neuve]: 18 });
+      expect(relier(e), 'une seule fois').toBe('');
+    }
+    const note = join(racine, 'ailleurs', 'docs', 'analyse.md'), e = etat([note], { doc_analyse: note });
+    expect(relier(e)).toContain(join(racine, 'ailleurs'));
+    expect(e).toMatchObject({ pieces: [neuve], doc_analyse: neuve });
+    // la pièce d'un projet, disparue elle aussi, n'est pas à cadence : même voisine du dépôt de cadence, même à côté du champ
+    const projet = join(racine, 'releases', 'jobmail', 'docs', 'analyse.md');
+    for (const x of [etat([projet]), etat([projet], { doc_analyse: neuve }), etat([neuve]), etat([join(racine, 'releases/c85c1b6f4a99/docs/perf.md')]), etat([`${places[0]}.bak`])]) {
+      const avant = [...x.pieces!];
+      expect(relier(x), avant[0]).toBe('');
+      expect(x.pieces).toEqual(avant);
     }
     expect(relier({ id: 'r2', etat: 'attente', worktree: '/w' })).toBe(''); // état d'un run léger, sans pièces
   });

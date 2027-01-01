@@ -1,9 +1,11 @@
 // L1389 : quelle copie de cadence un processus vivant a chargée. Un run lancé par le lien (`~/.local/bin/cadence` → `<root>/service` → une copie) charge
 // la copie servie à son départ ; après une bascule, le même chemin désigne la copie neuve, et /proc ne dit plus laquelle il a chargée. Vécu du 01-01,
 // 14 h 07 : la copie c85c1b6f4a99 effacée sous un run de 54 min (ENOENT …/v2/briefs/bras-A.md). La mise en service note donc, à chaque bascule, les
-// processus passés par le lien et leur copie : `<root>/tenues/<pid>-<départ>-<boot>.json`, `{ copies }`. Le nom est l'identité du processus : un pid
-// repris, ou le même pid après un redémarrage, a un autre nom. La note finit avec lui, tué compris, et la purge la retire.
+// processus passés par le lien et leur copie : `<root>/tenues/<pid>-<départ>-<boot>.json`, `{ copies, commande }`. Le nom est l'identité du processus : un
+// pid repris, ou le même pid après un redémarrage, a un autre nom. `exec` garde cette identité : `commande` (empreinte de la ligne de commande, jamais
+// son texte, qui porte la demande) dit qu'un lanceur est devenu autre chose, et ses copies s'ajoutent. La note finit avec lui, tué compris, et la purge la retire.
 // Rien à déclarer dans les commandes : run, verify --gate, moteur, salle… sont vus par leur ligne de commande.
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { bootId } from './verrou-banc.mjs';
@@ -31,35 +33,35 @@ function copieParLien(chemin, racines) {
   return racine ? vrai.slice(racine.length + 1).split('/')[0] : null;
 }
 
-/** Les processus vivants dont un argument mène à une copie par un lien : `{ pid, depart }`. */
+/** Les processus vivants dont un argument mène à une copie par un lien : `{ pid, depart, commande }`. Un argument relatif part de son dossier (`node cadence`). */
 function passesParLeLien(releases) {
   const racines = [...new Set([resolve(releases), ou(() => realpathSync(releases), resolve(releases))])];
   return ou(() => readdirSync('/proc'), []).filter((n) => /^\d+$/.test(n)).flatMap((pid) => {
-    const args = ou(() => readFileSync(`/proc/${pid}/cmdline`, 'utf8'), '').split('\0').filter((a) => a.includes('/'));
-    if (!args.length) return [];
+    const ligne = ou(() => readFileSync(`/proc/${pid}/cmdline`, 'utf8'), '');
     const cwd = ou(() => readlinkSync(`/proc/${pid}/cwd`), '/');
-    if (!args.some((a) => copieParLien(resolve(cwd, a), racines))) return [];
+    if (!ligne.split('\0').some((a) => a && copieParLien(resolve(cwd, a), racines))) return [];
     const depart = departDe(pid);
-    return depart === null ? [] : [{ pid, depart }];
+    return depart === null ? [] : [{ pid, depart, commande: createHash('sha256').update(ligne).digest('hex').slice(0, 16) }];
   });
 }
 
 /**
- * Note, pour chaque processus passé par le lien et pas encore noté, les copies qu'il a pu charger. À appeler juste avant la bascule, puis juste après
+ * Note, pour chaque processus passé par le lien et pas encore noté (ou devenu une autre commande par exec), les copies qu'il a pu charger. À appeler juste avant la bascule, puis juste après
  * (`apres`) pour celui qui est parti entre les deux. `servieDepuis` : l'heure (ms) où `ancienne` a été mise en service ; un processus plus vieux, jamais
  * noté (bascule faite par une version d'avant L1389), a chargé une copie inconnue : il les tient toutes.
  */
 export function noterTenues({ root, releases, ancienne, nouvelle, servieDepuis, apres = false }) {
-  const boot = bootId(), deja = new Set(ou(() => readdirSync(dossier(root)), []));
-  const uptime = Number(ou(() => readFileSync('/proc/uptime', 'utf8'), '0').split(' ')[0]);
-  for (const { pid, depart } of passesParLeLien(releases)) {
-    const nom = `${pid}-${depart}-${boot}.json`, age = uptime - Number(depart) / TOPS;
-    if (deja.has(nom)) continue;
-    let copies = apres || age < JEUNE_S ? [ancienne, nouvelle] : [ancienne];
-    if (!apres && Date.now() - age * 1000 < servieDepuis - 1000) copies = readdirSync(releases);
+  const boot = bootId(), uptime = Number(ou(() => readFileSync('/proc/uptime', 'utf8'), '0').split(' ')[0]);
+  for (const { pid, depart, commande } of passesParLeLien(releases)) {
+    const nom = `${pid}-${depart}-${boot}.json`, age = uptime - Number(depart) / TOPS, texte = ou(() => readFileSync(join(dossier(root), nom), 'utf8'), null);
+    const note = texte === null ? null : ou(() => JSON.parse(texte), { commande }); // illisible : laissée, copiesTenues la dit et rien n'est retiré
+    if (note?.commande === commande) continue;
+    let copies = [ancienne, nouvelle]; // parti, ou devenu cadence par exec, à un moment inconnu
+    if (!note && !apres && Date.now() - age * 1000 < servieDepuis - 1000) copies = readdirSync(releases);
+    else if (!note && !apres && age >= JEUNE_S) copies = [ancienne];
     mkdirSync(dossier(root), { recursive: true });
     const tmp = join(dossier(root), `.${nom}.${process.pid}`);
-    writeFileSync(tmp, JSON.stringify({ copies: [...new Set(copies)] }));
+    writeFileSync(tmp, JSON.stringify({ copies: [...new Set([...(note?.copies ?? []), ...copies])], commande }));
     renameSync(tmp, join(dossier(root), nom));
   }
 }

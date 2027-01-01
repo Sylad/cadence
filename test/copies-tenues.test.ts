@@ -134,6 +134,30 @@ describe.skipIf(!existsSync('/proc/self/stat'))('la copie de cadence qu\'un proc
     expect(copiesTenues(r.root)).toContain(A);
   });
 
+  it('`node cadence` tapé dans le dossier des liens, sans aucun « / » : vu aussi', async () => {
+    const r = racine(), { chargee } = await lancer(process.execPath, ['cadence', 'run', 'x'], r.bin);
+    expect(chargee).toBe(A);
+    basculer(r, A, B);
+    expect(copiesTenues(r.root)).toContain(A);
+  });
+
+  it('un lanceur noté qui devient cadence par exec, même pid et même départ : la copie chargée ensuite est tenue aussi', async () => {
+    const r = racine(), go = join(r.root, 'go');
+    const p = spawn('bash', ['-c', 'echo pret; while [ ! -f "$1" ]; do sleep 0.05; done; shift; exec "$@"', '_', go, join(r.bin, 'cadence'), 'run', 'x'], { stdio: ['ignore', 'pipe', 'inherit'] });
+    lances.push(p);
+    const dit = () => new Promise<string>((ok) => { p.stdout!.once('data', (d: Buffer) => ok(String(d).trim())); });
+    expect(await dit()).toBe('pret');
+    basculer(r, A, B);
+    const charge = dit();
+    writeFileSync(go, '');
+    expect(await charge).toBe(B);
+    const note = () => JSON.parse(readFileSync(join(r.root, 'tenues', notes(r)[0]), 'utf8')) as { copies: string[] };
+    writeFileSync(join(r.root, 'tenues', notes(r)[0]), JSON.stringify({ ...note(), copies: [A] })); // noté depuis plus de 60 s : A seule
+    basculer(r, B, C);
+    expect(notes(r)).toHaveLength(1);
+    expect([...copiesTenues(r.root)]).toEqual(expect.arrayContaining([A, B]));
+  });
+
   it('note illisible : elle lève en nommant le fichier tant que le processus vit, et part avec lui', async () => {
     const r = racine(), { p } = await lancer(join(r.bin, 'cadence'), ['run', 'x']);
     basculer(r, A, B);

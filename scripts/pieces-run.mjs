@@ -13,7 +13,7 @@ import { dirname, extname, join, sep } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
 import { avecFigures } from './figures.mjs';
 export { avecFigures };
-import { consigneAnalyse } from './commandes-du-brief.mjs';
+import { consigneAnalyse, DOC_ANALYSE } from './commandes-du-brief.mjs';
 /** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite sans donner sa commande exacte, L1276 ; elle existe, et n'est pas déjà une pièce donnée) ;
  * sinon undefined. La même règle que commandesNommees : le contrôle du lancement et l'aiguillage du worktree la comptent, à part des pièces données. */
 export function docAnalyseJointe(repo, demande, lot, pieces) {
@@ -267,5 +267,7 @@ export function notesDesMots({ repo, run, regles, duLot, cites, chemin, ...o }) 
  * worktree. Un fichier disparu n'a pas de taille (null), jamais 0. Les figures qu'une pièce cite et que le hook de lecture exige (avecFigures) y ont
  * leur taille, à la suite de leur pièce : `pieces` reste la liste donnée, le hook et le brief y ajoutent eux-mêmes les figures. */
 const octetsDesPieces = (fichiers) => Object.fromEntries(fichiers.map((f) => [f, statSync(f, { throwIfNoEntry: false })?.size ?? null]));
-/** Ce qu'un run a à lire, tel que son état le garde. */
-export const lecture = (mode, pieces) => ({ mode, pieces, pieces_octets: octetsDesPieces(avecFigures(pieces)) });
+/** Ce qu'un run a à lire, tel que son état le garde. `doc_analyse` (L1389) : la pièce qui est la doc de cadence analyse, dans la copie de cadence du
+ * lancement ; la reprise la reconnaît à ce champ quand cette copie a disparu (relierDocAnalyse, reponse-revue.mjs). */
+export const lecture = (mode, pieces) => ({ mode, pieces, pieces_octets: octetsDesPieces(avecFigures(pieces)),
+  ...(pieces.includes(DOC_ANALYSE) ? { doc_analyse: DOC_ANALYSE } : {}) });

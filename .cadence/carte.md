@@ -3,9 +3,9 @@
 ## Mise en service : la copie qu'un processus vivant a chargée (L1389)
 
 - Workflow : à chaque bascule du lien `service`, scripts/mise-en-service.mjs note (scripts/copies-tenues.mjs, `noterTenues`, avant puis après) chaque processus dont un argument mène à une copie par un lien, dans `<root>/tenues/<pid>-<départ>-<boot>.json`. La purge garde ces copies (`copiesTenues`) tant que le processus vit ; un zombie est mort. `copiesUtilisees` ne voit que les chemins directs (cwd, argument qui nomme `releases/<sha>`).
-- Doute = garder plus : processus de moins de 60 s à la bascule, les deux copies ; plus vieux que la copie servie et jamais noté (bascule par une version d'avant L1389), toutes.
+- Doute = garder plus : processus de moins de 60 s à la bascule, les deux copies ; plus vieux que la copie servie et jamais noté (bascule par une version d'avant L1389), toutes ; même pid et même départ mais autre ligne de commande (`exec`, vu à l'empreinte `commande` de la note), les copies s'ajoutent.
 - Pendant une session, la sauvegarde programmée du run nomme la copie et la garde par hasard ; pendant la porte, rien. Un test du cas vécu met donc en service PENDANT la porte.
-- Reprise après question : aucun processus, donc aucune copie tenue. `relierDocAnalyse` (scripts/reponse-revue.mjs) remplace `docs/analyse.md` de la copie disparue par celle de la copie qui reprend ; brief, hooks et réglages sont déjà relus à chaque session.
+- Reprise après question : aucun processus, donc aucune copie tenue. `relierDocAnalyse` (scripts/reponse-revue.mjs) remplace `docs/analyse.md` de la copie disparue (champ `doc_analyse` de l'état ; état d'avant L1389 : `releases/<sha12>` ou `node_modules/@sylad/cadence`) par celle de la copie qui reprend ; brief, hooks et réglages sont déjà relus à chaque session.
 - Laissé : deux mises en service en même temps, la purge de l'une peut retirer l'installation inachevée de l'autre (sauf npm ou tsc en cours, vus par leur cwd).
 - Tests : test/copies-tenues.test.ts, test/mise-en-service.test.ts (L1389), v2/test/run-analyse-permise-l840.test.ts (L1389).
 

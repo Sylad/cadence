@@ -131,16 +131,19 @@ export function copierPieces(e, pieces) {
   return copies;
 }
 
+/** Un état d'avant L1389 n'a pas `doc_analyse` : la doc s'y reconnaît aux places où cadence s'installe, copie en service (`releases/<sha12>`) ou paquet npm
+ * (global, ou porté sur une autre machine). */
+const DOC_D_UNE_COPIE = /\/(?:releases\/[0-9a-f]{12}|node_modules\/@sylad\/cadence)\/docs\/analyse\.md$/;
 /**
- * L1389 : la doc de cadence analyse, jointe au lancement, est lue dans la copie de cadence d'alors (`releases/<sha>/docs/analyse.md`). Un run en pause sur
- * une question ne tient aucune copie (aucun processus) : reprise après des mises en service, la copie a pu partir, et le hook de lecture refusait toute
- * écriture, faute d'un fichier que personne ne peut plus lire. Remplace dans `e` ce chemin disparu par `doc`, la même page de la copie qui reprend, et le
- * dit par `out`. Toute autre pièce reste : elle n'est pas à cadence.
+ * L1389 : la doc de cadence analyse, jointe au lancement, est lue dans la copie de cadence d'alors. Un run en pause sur une question ne tient aucune copie
+ * (aucun processus) : reprise après des mises en service, la copie a pu partir, et le hook de lecture refusait toute écriture, faute d'un fichier que
+ * personne ne peut plus lire. Remplace dans `e` ce chemin disparu par `doc`, la même page de la copie qui reprend, et le dit par `out`. Toute autre pièce
+ * disparue reste : elle n'est pas à cadence.
  */
 export function relierDocAnalyse(e, out, doc = DOC_ANALYSE) {
-  const copies = dirname(dirname(dirname(doc)));
-  const partie = (e.pieces ?? []).find((p) => p !== doc && dirname(dirname(dirname(p))) === copies && p.endsWith('/docs/analyse.md') && !existsSync(p));
+  const partie = (e.pieces ?? []).find((p) => (e.doc_analyse ? p === e.doc_analyse : DOC_D_UNE_COPIE.test(p)) && p !== doc && !existsSync(p));
   if (!partie) return;
+  e.doc_analyse = doc;
   e.pieces = [...new Set(e.pieces.map((p) => (p === partie ? doc : p)))];
   if (e.pieces_octets) {
     e.pieces_octets = { ...e.pieces_octets, ...lecture(e.mode, [doc]).pieces_octets };

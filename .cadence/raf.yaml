@@ -8356,6 +8356,7 @@ lots:
       - { date: 2026-12-30, text: "30-12 : maquette validée par Sylvain (« Oui, lance », 13 h 30). Chiffres servis par L1298 (sources déclarées et complément facultatif) ; ne dépend plus de L1253. Fiche refaite." }
       - { date: 2026-12-30, text: "À corriger dans la nouvelle salle (vu par le lead le 30-12 à 19 h 59) : « bloqué depuis 21 h 02 » est une durée mais se lit comme une heure → « arrêté il y a 21 h » ; deux runs morts depuis la veille (L1274 dark-blue, L1251 mini-blue), dont le lot est revenu en file, occupent encore une ligne rouge → les ranger avec les runs arrêtés. Test : durée de plus d'une heure et run mort dont le lot attend dans la file. L1297 est entré, la voie est libre." }
       - { date: 2026-12-31, text: "Absorbé par la Salle v3 (L1347, L1349 ; D-149) : à clore avec elle, ne pas coder à part" }
+      - { date: 2027-01-01, text: "absorbé par L1383 (§ 4.11 de la fiche v11) : à clore avec lui" }
   - id: L1259
     title: "Salle des machines : une porte ROUGE dont la session corrige s'affiche « ✓ fait » (vu par Sylvain 18-12 17 h 28, maritime E-GL3.3) — la porte d'avant la correction n'est pas faite : elle se montre rouge, puis « à rejouer », et la barre animée reste sur l'étape réellement en cours"
     status: done
@@ -9131,30 +9132,38 @@ lots:
     prior_reviews:
       - { date: 2026-12-31, verdict: "conforme : revue auto 7c1a9ce0411ab01f6262b41873da42416167e142 (.cadence/revues/cadence-L1346.md), reporté sur main ae6767623", commit: ae6767623d51f5bc54d53b0b46c832bd3afa203b, time: "18:03", instant: "2026-12-31T17:03:37.803Z" }
   - id: L1347
-    title: "Salle v3, serveur : place unique de chaque lot, compteurs, performance, histoire (D-149)"
+    title: "Salle v3, serveur : place unique de chaque lot, textes et flux de vie (D-149)"
     status: todo
     estimate: 1.5
     after: [ L1346 ]
     created: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
   - id: L1348
     title: Salle v3, tests d'acceptation dans un vrai navigateur, écrits depuis la fiche avant la page (D-149)
     status: todo
     estimate: 1
-    after: [ L1347 ]
+    after: [ L1382 ]
     created: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
   - id: L1349
-    title: "Salle v3, page : parcours des lots en colonnes, histoire d'un lot, journée des machines, performance (D-149)"
+    title: "Salle v3, page neuve sous /neuve/ : parcours des lots en rivières, état et points à regarder (D-149)"
     status: todo
     estimate: 1.5
     visible: true
     after: [ L1348 ]
     created: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
   - id: L1350
     title: Salle v3, documentation et images du README refaites (D-149)
     status: todo
     estimate: 0.5
-    after: [ L1349 ]
+    after: [ L1383 ]
     created: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
   - id: L1351
     title: "Porte sur une autre machine : dépendances Python copiées inutilisables (interpréteur absent de l'hôte), refus clair, et cache rejoué quand requirements.txt ou pyproject.toml change"
     status: done
@@ -9397,6 +9406,24 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1363.md" }
+  - id: L1382
+    title: "Salle v3, serveur, suite : moyennes, performance sur 30 jours, temps par étape, coûts et histoire d'un lot (D-149)"
+    status: todo
+    estimate: 1
+    after: [ L1347 ]
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+  - id: L1383
+    title: "Salle v3, page, suite : résultats, cadrans à zone rouge, fenêtres de détail, et remplacement de l'ancienne page (D-149, D-108)"
+    public: La salle des machines montre si l'on va plus vite qu'avant
+    status: todo
+    estimate: 1
+    visible: true
+    after: [ L1349 ]
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

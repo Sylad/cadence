@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le dossier du dernier passage est commun à toutes les clés historiques du moteur, même après un changement de racine. (L1303, 2026-12-31)
 - `motsSignes` supprime tous les astérisques, y compris les jokers Git entre guillemets. (L1334, 2026-12-31)
 - Le normaliseur du golden master remplace la version même au milieu d’un nombre plus long (`scripts/golden-master.mjs:168`). (L1294, 2026-12-31)
 - Le faux shell de test/hook-pipe-corrige-l1280.test.ts:29 perd TMPDIR et ses deux essais avec mktemp échouent lorsque /tmp est en lecture seule. (L1280, 2026-12-31)
@@ -42,3 +41,4 @@
 - `test/mise-en-service-annulation-l1361.test.ts:212` fige dans `docs/fonctionnement.md` la suite « not `done`, unless every commit of that lot is reverted under the sha » ; toute précision se met après. (L1290, 2027-01-01)
 - le script `repetition-github.sh` appartient au dossier parent du dépôt Cadence. (L1374, 2027-01-01)
 - Le test L1368 lit le workflow de HEAD mais exécute sa commande dans un clone au tag v3.5.0. (L1373, 2027-01-01)
+- `test/tmp-hygiene.ts:118` écarte un TMPDIR sous Git ou depuis lequel `yaml` se résout. (L1363, 2027-01-01)

@@ -2,7 +2,7 @@
 // les pertes classées par cause, la cause déjà vue un jour d'avant (récidive) et le lot du plan qui la traite, ou la commande `raf add` qui l'ouvrirait.
 // Base : l'agent inspecteur-travaux ; la source est l'état des runs (perf-runs.ts).
 import { toDay } from '../dates.js';
-import type { ProjectRun } from '../perf/perf-runs.js';
+import { finEcrite, sansSessionJouee, type ProjectRun } from '../perf/perf-runs.js';
 import { court } from '../../scripts/pieces-run.mjs';
 import { compactagePerdu, direMesure, partCompactage } from '../../scripts/compactages-run.mjs';
 import { addParts, redGates, roundParts, sumParts, type RedGateParts } from './red-gate.js';
@@ -115,7 +115,7 @@ export interface Inspection {
   /** Le jour inspecté (AAAA-MM-JJ) : celui où les runs ont fini. */
   day: string;
   lots: LotTime[];
-  /** Un élément par run fini, dans l'ordre des lots. */
+  /** Un élément par run fini, dans l'ordre des lots ; un run refusé au lancement, sans session, n'en a pas. */
   compactions: Compaction[];
   causes: Cause[];
   totalMinutes: number;
@@ -176,9 +176,11 @@ const RENDUS: Record<string, { cause: string; level: Level }> = {
 const causePerime = (s: ProjectRun) => (s.perime_au_lancement || s.interrompu_au_lancement
   ? 'environnement périmé au lancement (aucune session, 0 $)' : 'environnement périmé à la porte');
 
-/** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté. */
+/** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté.
+ * Un run fini sans intégration est clos après sa revue, parfois un autre jour : sa fin est celle qu'il a écrite, pas sa clôture. */
 const endOf = (s: ProjectRun): number | null => {
-  const t = Date.parse(s.fin ?? s.clos?.date ?? '');
+  const ecrite = s.etat === 'fini-sans-integration' ? finEcrite(s) : undefined;
+  const t = Date.parse(s.fin ?? ecrite ?? s.clos?.date ?? '');
   return Number.isNaN(t) ? null : t;
 };
 /** Le jour (local, comme `raf`) où un run a fini. */
@@ -186,7 +188,7 @@ const runDay = (s: ProjectRun): string | null => {
   const t = endOf(s);
   return t === null ? null : toDay(new Date(t));
 };
-const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'connexion', 'contrat-incomplet', 'echec']);
+const FINIS = new Set(['integre', 'fini-sans-integration', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'connexion', 'contrat-incomplet', 'echec']);
 
 /**
  * Les pertes d'un run fini : ses portes rouges, puis sa fin quand elle n'est pas une intégration (le temps du run, que
@@ -280,7 +282,7 @@ export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Resul
   const lots = [...byLot].map(([lot, runs]) => lotTime(lot, runs));
   const losses = [...byLot].flatMap(([lot, runs]) => runs.flatMap((s) => lossesOfRun(lot, s, runMinutes(s))));
   for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: null, level: null });
-  return { lots, losses, compactions: [...byLot].flatMap(([lot, runs]) => runs.map((s) => compactionOf(lot, s))) };
+  return { lots, losses, compactions: [...byLot].flatMap(([lot, runs]) => runs.filter((s) => !sansSessionJouee(s)).map((s) => compactionOf(lot, s))) };
 }
 
 /** L1386 : les trois parts des portes rouges mesurées d'une cause, et celles qu'aucun vert n'a suivies ; rien quand aucune n'est mesurée. */

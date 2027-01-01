@@ -211,14 +211,17 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
   return out;
 }
 
+/** Un run refusé au lancement, lu dans les champs de son état : aucune session jouée, rien à relire ni à mesurer. */
+export const sansSessionJouee = (s: Partial<RunState>): boolean =>
+  !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
+
 /** Ce que `lastRunByLot` garde d'un état de run. */
 function dernierRun(s: RunState): LastRun & { debut: string } {
-  const sansSession = !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
   const fini = statusOf(s) !== null || s.etat === 'fini-sans-integration';
   const fin = fini ? finEcrite(s) : undefined;
   const integre = s.etat === 'integre' && typeof s.integre === 'string' && s.integre ? s.integre : undefined;
   return {
-    id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession, debut: s.debut,
+    id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession: sansSessionJouee(s), debut: s.debut,
     ...(s.branche ? { branche: s.branche } : {}), ...(fin ? { fin } : {}), ...(integre ? { integre } : {}),
   };
 }

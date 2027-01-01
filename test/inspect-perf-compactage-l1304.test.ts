@@ -10,7 +10,7 @@ import type { Io } from '../src/cli/context.js';
 import { toDay } from '../src/dates.js';
 import { tempDir } from './helpers.js';
 import type { Compactages } from '../scripts/compactages-run.mjs';
-import { inspectRuns, renderInspection } from '../src/inspect/inspect.js';
+import { inspectRuns, renderInspection, runDays } from '../src/inspect/inspect.js';
 import { compactagesDesRuns, compactagesLines } from '../src/perf/perf-compactage.js';
 import type { ProjectRun } from '../src/perf/perf-runs.js';
 
@@ -24,6 +24,13 @@ const run = (id: string, lot: string, minutes: number, plus: Partial<ProjectRun>
 const JOUR = '2026-12-29';
 /** Un run de deux sessions, l'une sans compactage, l'autre à la transcription disparue : 0 n'est pas tout ce qu'il y a à dire. */
 const ZERO_ET_PERDUE: Compactages = { ...L856, nombre: 0, ms: 0, sessions_illisibles: 1 };
+/** Revue L1304 : les quatre refus au lancement, avec les champs que posent environnement-run.mjs (périmé, npm ci interrompu), connexion-run.mjs et plafond-escalade.mjs (scripts/). */
+const REFUS_AU_LANCEMENT: [string, Partial<ProjectRun>][] = [
+  ['environnement périmé', { etat: 'environnement-perime', perime_au_lancement: true }],
+  ['npm ci interrompu', { etat: 'environnement-perime', interrompu_au_lancement: true }],
+  ['connexion perdue', { etat: 'connexion', connexion_au_lancement: true }],
+  ['plafond de coût', { etat: 'plafond-cout', plafond: { au_lancement: true } }],
+];
 
 describe('cadence inspect', () => {
   it('au-delà du seuil : les minutes de compactage sont perdues, avec leur cause et une proposition', () => {
@@ -96,6 +103,28 @@ describe('cadence inspect', () => {
     expect(renderInspection(part(10.04)).join('\n')).not.toContain('au-delà du seuil');
     expect(renderInspection(part(10.1)).join('\n')).toContain('(10.1 % du run), au-delà du seuil de 10 %');
   });
+  it.each(REFUS_AU_LANCEMENT)('un run refusé au lancement (%s) n\'a rien à mesurer ; la même fin après une session reste « non mesuré »', (_, refus) => {
+    const dit = (plus: Partial<ProjectRun>) => renderInspection(inspectRuns([run('r1', 'L856', 51.6, { compactages: L856 }), run('r2', 'L3', 1, plus)], JOUR, []));
+    expect(dit(refus)).toContain('compactages : 3 en 4.1 min, sur 1 run(s) mesuré(s)');
+    expect(dit({ etat: refus.etat! })).toContain('compactages : 3 en 4.1 min, sur 1 run(s) mesuré(s), 1 non mesuré(s)');
+    const seul = inspectRuns([run('r2', 'L3', 1, refus)], JOUR, []);
+    expect(seul.lots).toHaveLength(1); // le run reste inspecté
+    expect(renderInspection(seul).join('\n')).not.toContain('compactages :');
+  });
+  it('un run fini avec --sans-integration se lit comme le même run intégré : compactages, minutes perdues, portes', () => {
+    const lu = (plus: Partial<ProjectRun>) => inspectRuns([run('r1', 'L856', 51.6, { compactages: { ...L856, seuil_pct: 5 }, ...plus })], JOUR, []);
+    const integre = lu({}), sans = lu({ etat: 'fini-sans-integration' });
+    expect(integre).toMatchObject({ lostMinutes: 4.1, totalMinutes: 51.6, compactions: [{ count: 3, minutes: 4.1, lost: true }] });
+    expect(sans).toEqual({ ...integre, lots: [{ ...integre.lots[0]!, last: 'fini-sans-integration' }] });
+  });
+  it('clos après sa revue, le lendemain, un run fini avec --sans-integration garde son jour et sa durée : ceux de son étape « fin »', () => {
+    const fin = `${JOUR}T08:51:36.000Z`, clos = { date: '2026-12-30T09:00:00.000Z' };
+    const etat = { etat: 'fini-sans-integration', compactages: L856, clos, fin: undefined };
+    const ecrite = run('r1', 'L856', 51.6, { ...etat, etapes: [{ nom: 'session', depuis: `${JOUR}T08:00:00.000Z` }, { nom: 'fin', depuis: fin }] });
+    expect(runDays([ecrite])).toEqual([JOUR]);
+    expect(inspectRuns([ecrite], JOUR, []).totalMinutes).toBe(51.6);
+    expect(runDays([run('r1', 'L856', 51.6, etat)])).toEqual(['2026-12-30']); // sans étape « fin » : sa clôture, comme tout run clos
+  });
 });
 
 describe('cadence perf', () => {
@@ -110,6 +139,29 @@ describe('cadence perf', () => {
       '  au-delà du seuil (run.compactLossPercent) : 1 run(s), 54 min perdues',
       '  beta:L11 (r1) : 22 fois, 54 min (22 % du run)',
       '  beta:L856 (r2) : 3 fois, 4.1 min (8 % du run) et 1 de durée inconnue']);
+  });
+  it('« n mesuré(s) sur m » : m laisse un run en cours et un run refusé au lancement, qui n\'ont rien à mesurer', () => {
+    const mesure = run('r1', 'L856', 51.6, { compactages: L856 }), enCours = run('r2', 'L2', 10, { etat: 'en-cours' });
+    const refuses = REFUS_AU_LANCEMENT.map(([, refus], n) => run(`refus${n}`, 'L3', 1, refus));
+    const dit = (...runs: ProjectRun[]) => compactagesLines(compactagesDesRuns(runs, windows))[2];
+    expect(dit(mesure, enCours, ...refuses)).toBe('  3 en 4.1 min (1 run(s) mesuré(s) sur 1) · précédente n/d');
+    expect(compactagesDesRuns([enCours, ...refuses], windows).current).toBeNull();
+    // ce qui a eu une session finie sans mesure reste dans m : rendu à la porte, ou clos alors que son état disait « en cours »
+    expect(dit(mesure, run('r4', 'L4', 10, { etat: 'environnement-perime' }))).toContain('(1 run(s) mesuré(s) sur 2)');
+    expect(dit(mesure, { ...enCours, clos: { date: `${JOUR}T10:00:00Z` } })).toContain('(1 run(s) mesuré(s) sur 2)');
+    // repris par --reponse : la mesure de ses tours finis compte
+    expect(dit({ ...mesure, etat: 'en-cours' })).toContain('3 en 4.1 min (1 run(s) mesuré(s) sur 1)');
+  });
+  it('--json : permuter une mesure nulle et une mesure absente entre deux runs se voit, chaque run est nommé', () => {
+    const zero = { ...L856, nombre: 0, ms: 0 };
+    const lu = (mesure: string) => JSON.parse(JSON.stringify(compactagesDesRuns(
+      ['r1', 'r2'].map((id) => run(id, `L${id}`, 17, id === mesure ? { compactages: zero } : {})), windows))).current;
+    const nom = (id: string) => ({ id, lot: `beta:L${id}` });
+    expect(lu('r1')).toMatchObject({ runs: 2, mesures: 1, parRun: [], sansCompactage: [nom('r1')], nonMesures: [nom('r2')] });
+    expect(lu('r2')).toMatchObject({ runs: 2, mesures: 1, parRun: [], sansCompactage: [nom('r2')], nonMesures: [nom('r1')] });
+    // une session illisible : le 0 n'est pas sûr, le run reste dans parRun seul ; sans lot, `lot` est null
+    const douteux = compactagesDesRuns([run('r3', 'L3', 17, { compactages: ZERO_ET_PERDUE }), { ...run('r4', 'L4', 17), lot: undefined }], windows).current!;
+    expect([douteux.parRun.map((r) => r.id), douteux.sansCompactage, douteux.nonMesures]).toEqual([['r3'], [], [{ id: 'r4', lot: null }]]);
   });
   it('au plus dix runs au texte, le reste dans --json ; rien de mesuré se dit, aucun run ne dit rien', () => {
     const beaucoup = Array.from({ length: 12 }, (_, n) => run(`r${n}`, `L${n}`, 246, { compactages: { ...TICKET, ms: (n + 1) * 60_000 } }));

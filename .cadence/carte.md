@@ -1448,6 +1448,8 @@
 
 - `scripts/compactages-run.mjs` : lit les `compact_boundary` des transcriptions de toutes les sessions du run (`transcriptDeSession` de reponse-revue.mjs), fil principal seul. `noterCompactages` est appelé par `fin()` (run.ts) et, après livraison et QA, par `finBoucle` (boucle.ts) ; il écrit `compactages` dans l'état, avec la durée et le seuil (`run.compactLossPercent`) du moment.
 - `inspect` (`compactions`, catégorie `compactage`) et `perf` (src/perf/perf-compactage.ts) ne lisent que l'état, jamais les transcriptions : un run d'avant L1304 est « non mesuré ».
+- Suite de revue (L1362) : un run refusé au lancement (`sansSessionJouee`, src/perf/perf-runs.ts : quatre champs `*_au_lancement`) ou en cours sans mesure n'est pas « non mesuré », il sort du compte ; un run repris garde la mesure de ses tours finis. `perf --json` nomme les runs à zéro (`sansCompactage`) et sans mesure (`nonMesures`).
+- `inspect` lit `fini-sans-integration` comme `integre` ; clos plus tard, ce run garde la fin de son étape « fin » (`finEcrite`), pas sa clôture.
 - La part est arrondie au dixième avant d'être comparée au seuil (`partCompactage`) ; une session illisible est dite même quand le reste vaut 0 (`aDireCompactages`).
 - Une durée absente est `null` / « durée inconnue », jamais 0. Le run déjà perdu en entier ne reçoit pas en plus la perte `compactage`.
 

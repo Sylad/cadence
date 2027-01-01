@@ -101,8 +101,10 @@ A folder is refused only when it has neither wave journal nor run state.
   `escaladeRuns: { current, previous }`, each `{ runs, depense, escalades, depenseEscalade, part, lotsPlafond }` or `null`.
 - **Compactions** (L1304). Under « Compactages (cadence run, L1304) », for the current window with the previous one beside it: their number,
   their minutes and how many runs were measured (`25 en 58.1 min, dont 1 de durée inconnue (3 run(s) mesuré(s) sur 4)`), then the runs above
-  the threshold and their lost minutes, then one line per run that compacted or has an unreadable session, heaviest first, ten at most. Nothing is printed without a run in the window; in `--json`:
-  `compactagesRuns: { current, previous }`, each `{ runs, mesures, nombre, minutes, sansDuree, auDela, minutesPerdues, parRun }` or `null`.
+  the threshold and their lost minutes, then one line per run that compacted or has an unreadable session, heaviest first, ten at most. A run in progress with no measure yet and a run refused at launch (no session) have nothing to measure:
+  they are not in the count. Nothing is printed without a measurable run in the window; in `--json`:
+  `compactagesRuns: { current, previous }`, each `{ runs, mesures, nombre, minutes, sansDuree, auDela, minutesPerdues, parRun, sansCompactage, nonMesures }`
+  or `null`. Each measurable run is in one list: `parRun` (the runs with a line), `sansCompactage` (measured, 0) or `nonMesures` (no measure), the last two as `{ id, lot }`.
   How they are counted: [below](#compaction-time-of-a-run-l1304).
 - **Sources.** Under `Débit`, when runs were read: `sources des lots rendus : vague n · cadence run m · les deux k` (current window,
   then the previous one); in `--json`, `sources: { current, previous }`, each `{ vague, run, both }`. It tells a slower flow from
@@ -179,13 +181,14 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   the gate minutes and the number of gates (`n/d` for a run without `portes`, before L838, never 0), the Claude Code sessions played,
   the mode of its runs (`leger`, `complet`, `n/d` when the state does not say),
   the corrections by the level that caught them (`porte`: a red gate handed back to the session; `revue`: a correction run after a
-  non-compliant review) and the final state of the last run (`integre`, `porte-rouge`, `conflit`…).
+  non-compliant review) and the final state of the last run (`integre`, `fini-sans-integration`, `porte-rouge`, `conflit`…). A run finished with `--sans-integration`
+  is read like an integrated one; closed later, it keeps the day and the end it wrote itself.
 - **What each run had to read** (L1276). One line per run with pieces to read in full before any write: its mode, their number, total size
   and each piece with its size at launch, heaviest first (`pièces alpha:L1 (r1, mode complet) : 3, 82,2 Kio : docs/norme.md 79,2 Kio, …`);
   an image that a Markdown or HTML piece cites, which the reading hook also requires, is listed and counted;
   a run started before L1276 did not record the sizes: `taille n/d`, never 0.
 - **Compactions of each run** (L1304). The day's total (`compactages : 22 en 54 min, sur 1 run(s) mesuré(s)`), then one line per run that
-  compacted or has an unreadable session: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. See [below](#compaction-time-of-a-run-l1304).
+  compacted or has an unreadable session: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. A run refused at launch has no session: it is not in this count. See [below](#compaction-time-of-a-run-l1304).
 - **Losses by cause**, seven categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`,
   `compactage` (« compactage au-delà du seuil », its minutes; not added to a run whose whole duration is already lost; counted once with the correction of a [red gate](#red-gate-time-l1386)) and `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
   `plan: <lot> … (correctif du lead)` or `… (rebase du lead)` is one `reprise du lead`, dated by the commit, with no minutes (git does not
@@ -205,7 +208,7 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
 - **Lead tour.** `cadence lead tour` prints one `⚠ inspect <day> : récidive « … »` line after the project lines when the last day of runs
   has a recurrence; nothing otherwise.
 
-`--json` gives `compactions` (per run: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`, `alreadyCounted`, and for a measured `porte rouge` `parts` as `{ gate, fix, replay }` and `noGreen`), `totalMinutes` and `lostMinutes`.
+`--json` gives `compactions` (per run that played a session: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`, `alreadyCounted`, and for a measured `porte rouge` `parts` as `{ gate, fix, replay }` and `noGreen`), `totalMinutes` and `lostMinutes`.
 
 ## Red gate time (L1386)
 
@@ -237,6 +240,7 @@ On 29-12 a run of 246 min spent 54 min (22 %) in 22 compactions, and `cadence in
   own context, often while the thread goes on: not counted.
 - **Unknown is never 0.** An entry without a duration is counted and said `durée inconnue`; a session whose transcript is gone is said
   (`n session(s) sans transcription lisible`); a run with no readable transcript, or finished before L1304, is `non mesuré`.
+  A run in progress or refused at launch has nothing to measure: it is not said `non mesuré`.
 - **Lost time.** Strictly above `run.compactLossPercent` of the run's wall time (10 % by default, [config](config.md#compaction-time-as-lost-time-runcompactlosspercent)), the
   minutes are lost time in `inspect` and `perf`, and the end line of `cadence run` gives them. The wall time is the one of that line, from the
   start of the run: time spent waiting for an answer or for the quota is in it, and lowers the share. The share is compared as printed, to

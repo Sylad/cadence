@@ -3,15 +3,21 @@
 import { aDireCompactages, compactagePerdu, direCompactages, type Compactages } from '../../scripts/compactages-run.mjs';
 import { toDay, type Day } from '../dates.js';
 import type { Windows } from './perf.js';
+import { sansSessionJouee, type ProjectRun } from './perf-runs.js';
 
 /** Ce que la mesure lit d'un état de run (sous-ensemble de `ProjectRun`, perf-runs.ts). */
-interface CompactageState { id: string; project: string; lot?: string; debut: string; fin?: string; clos?: { date?: string }; compactages?: Compactages }
+type CompactageState = Pick<ProjectRun, 'id' | 'project' | 'lot' | 'etat' | 'debut' | 'fin' | 'clos' | 'compactages'
+  | 'perime_au_lancement' | 'interrompu_au_lancement' | 'connexion_au_lancement' | 'plafond'>;
+/** Un run nommé dans `--json` ; `lot` : `projet:lot`, null pour un run sans lot. */
+interface RunNomme { id: string; lot: string | null }
 /** Un run qui a compacté, ou dont une session n'a pas pu être lue ; `perdu` : ses minutes passent le seuil de son projet. */
-interface RunCompacte { id: string; lot: string | null; mesure: Compactages; perdu: boolean }
-/** Les compactages d'une fenêtre ; `minutes` et `minutesPerdues` : les durées connues seulement, `sansDuree` compte les autres. */
+interface RunCompacte extends RunNomme { mesure: Compactages; perdu: boolean }
+/** Les compactages d'une fenêtre ; `runs` : les runs mesurables, chacun dans une seule des trois listes ; `minutes` et `minutesPerdues` : les durées connues seulement, `sansDuree` compte les autres. */
 interface CompactageRuns {
   runs: number; mesures: number; nombre: number; minutes: number; sansDuree: number;
   auDela: number; minutesPerdues: number; parRun: RunCompacte[];
+  /** Les runs mesurés à zéro, et ceux sans mesure : un 0 ne se confond pas avec une mesure absente. */
+  sansCompactage: RunNomme[]; nonMesures: RunNomme[];
 }
 export interface CompactagesFenetres { current: CompactageRuns | null; previous: CompactageRuns | null }
 
@@ -21,19 +27,25 @@ const jour = (s: CompactageState): Day | null => {
   return Number.isNaN(t) ? null : toDay(new Date(t));
 };
 
-function mesure(states: CompactageState[]): CompactageRuns | null {
+const nomme = (s: CompactageState): RunNomme => ({ id: s.id, lot: s.lot ? `${s.project}:${s.lot}` : null });
+/** Faux pour un run qui n'a rien à mesurer : en cours (la mesure s'écrit à sa fin ; celle d'un tour d'avant compte), ou refusé au lancement. */
+const mesurable = (s: CompactageState): boolean => !!s.compactages || !(sansSessionJouee(s) || (s.etat === 'en-cours' && !s.clos));
+
+function mesure(tous: CompactageState[]): CompactageRuns | null {
+  const states = tous.filter(mesurable);
   if (states.length === 0) return null;
   const mesures = states.flatMap((s): RunCompacte[] => {
     const c = s.compactages;
-    return c ? [{ id: s.id, lot: s.lot ? `${s.project}:${s.lot}` : null, mesure: c, perdu: compactagePerdu(c) }] : [];
+    return c ? [{ ...nomme(s), mesure: c, perdu: compactagePerdu(c) }] : [];
   });
   const parRun = mesures.filter((r) => aDireCompactages(r.mesure)).sort((a, b) => b.mesure.ms - a.mesure.ms), perdus = parRun.filter((r) => r.perdu);
   const somme = (rs: RunCompacte[], f: (c: Compactages) => number) => rs.reduce((n, r) => n + f(r.mesure), 0);
   return { runs: states.length, mesures: mesures.length, nombre: somme(parRun, (c) => c.nombre), minutes: minutes(somme(parRun, (c) => c.ms)),
-    sansDuree: somme(parRun, (c) => c.sans_duree), auDela: perdus.length, minutesPerdues: minutes(somme(perdus, (c) => c.ms)), parRun };
+    sansDuree: somme(parRun, (c) => c.sans_duree), auDela: perdus.length, minutesPerdues: minutes(somme(perdus, (c) => c.ms)), parRun,
+    sansCompactage: mesures.filter((r) => !aDireCompactages(r.mesure)).map(({ id, lot }) => ({ id, lot })), nonMesures: states.filter((s) => !s.compactages).map(nomme) };
 }
 
-/** Les compactages de chaque fenêtre, les runs datés de leur fin (à défaut de leur clôture, de leur début) ; null : aucun run dans la fenêtre. */
+/** Les compactages de chaque fenêtre, les runs datés de leur fin (à défaut de leur clôture, de leur début) ; null : aucun run mesurable dans la fenêtre. */
 export function compactagesDesRuns(states: CompactageState[], windows: Windows): CompactagesFenetres {
   const dans = (w: Windows['current']) => states.filter((s) => { const d = jour(s); return d !== null && w.days > 0 && d >= w.from && d <= w.to; });
   return { current: mesure(dans(windows.current)), previous: mesure(dans(windows.previous)) };
@@ -46,7 +58,7 @@ const total = (c: CompactageRuns): string => {
   if (c.sansDuree === c.nombre) return `${c.nombre}, durée inconnue`;
   return `${c.nombre} en ${c.minutes} min${c.sansDuree ? `, dont ${c.sansDuree} de durée inconnue` : ''}`;
 };
-/** Les lignes de `cadence perf` : rien sans run dans la fenêtre courante ; au plus dix runs, le plus lourd d'abord. */
+/** Les lignes de `cadence perf` : rien sans run mesurable dans la fenêtre courante ; au plus dix runs, le plus lourd d'abord. */
 export function compactagesLines(m: CompactagesFenetres | undefined): string[] {
   const c = m?.current;
   if (!c) return [];

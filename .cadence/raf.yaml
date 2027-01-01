@@ -9276,12 +9276,15 @@ lots:
     finished: 2026-12-31
   - id: L1362
     title: "Lot à part de l'arbitrage de L1304 (.cadence/revues/cadence-L1304.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1304.md" }
       - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : où sont les revues cadence-L1201.suite.md, cadence-L1329.suite.md et cadence-L1303.suite.md ? Recommandation : intégrer L1362 pour les trois défauts de L1304, puis relancer L1356, L1353 et la suite de L1303 avec leur revue jointe (--piece <chemin>)." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto ace9b2c34dddc54a256a1d59001d18cd3590394d (.cadence/revues/cadence-L1362.md), reporté sur main dbae5cbac", commit: dbae5cbac07aad9c90cd7dd725f416e8861f4af5, time: "17:19", instant: "2027-01-01T16:19:35.442Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1363
     title: "Inquisition dans cadence : faits, juge isolé, registre et guet, indépendants de toute session (D-150, D-151)"
     status: done

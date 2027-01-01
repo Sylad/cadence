@@ -163,7 +163,10 @@ found, and a correction session was opened for a red that had nothing to do with
 
 - **`cadence run`**: in its worktree, once, after the session and before the first gate. The gates that follow (after a correction, after a rebase) keep the prepared worktree.
   It is played again only when it failed, when a gate lacked a tool, or when what it installs changed: the command, the files of the host's fingerprint (lockfiles, Python
-  dependency files) or a file of the repository the command names (`sh install.sh`);
+  dependency files) or a file of the repository the command names (`sh install.sh`). A command that also builds from the sources is played again at every change of them
+  (a correction, a rebase), so that no gate reads the `dist/` of the earlier code: a tracked `package.json` with an install script (`prepare`, `postinstall`…; not
+  under `--ignore-scripts`), a file written in a folder of the worktree that is neither tracked nor a dependency, or a `pip install .` (a copy of the sources in a
+  virtual environment). What it only builds at the root of the worktree is not seen;
 - **`cadence verify --gate`** (and `--tests`): in the throwaway copy, before the steps. Never in the main tree (`verify.inPlace: true`).
 
 The command never writes in the main tree through the dependencies taken from it (`node_modules`, `.venv`, `porte.worktreeDeps`, and a `run.links` link of these

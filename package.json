@@ -36,6 +36,7 @@
     "scripts/derives-du-plan.d.mts",
     "scripts/passage-clos.mjs",
     "scripts/passage-clos.d.mts",
+    "scripts/construction-copie.mjs",
     "scripts/empreinte-dependances.mjs",
     "scripts/fichiers-suivis.mjs",
     "scripts/empreinte-dependances.d.mts",

@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, posix, relative } from 'node:path';
+import { construitDepuisLesSources, venvsDe } from './construction-copie.mjs';
 import { dependancesDeLaCopie, dossiersDeDependances } from './copie-run.mjs';
 import { sansSecrets } from './ecarts-lockfile.mjs';
 import { lockfileFingerprint } from './empreinte-dependances.mjs';
@@ -51,7 +52,6 @@ const dossier = (f) => { try { return lstatSync(f).isDirectory(); } catch { retu
 const retirer = (f) => rmSync(f, { recursive: true, force: true });
 /** Les noms d'une installation : ce que porte.gate.install refait. Un dossier à pyvenv.cfg en est une aussi. */
 const INSTALLE = /(^|\/)(node_modules|\.venv)$/;
-const venvsDe = (d) => spawnSync('find', [d, '-maxdepth', '5', '-name', 'pyvenv.cfg', '-print0'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean).map(dirname);
 /** Les installations que contient le dossier `d`, relativement à lui ; retirées d'une entrée donnée sans reprise. */
 const installationsDe = (d) => [...dossiersDeDependances(d, true).map((x) => join(d, x)), ...venvsDe(d)];
 /** Les fichiers suivis que la commande a réécrits (`avant` : ceux qui l'étaient déjà ; `parElle` : ceux qui sont de son fait) remis au commit que la porte
@@ -98,7 +98,8 @@ const reprend = (commande, racine, principal) => {
 
 /** Les dépendances de `racine` mises de côté, leur liste écrite d'abord. Rend `copie`, la commande qui donne une copie à part (liens durs rompus) des entrées
  * et, avec `reprises`, des installations (vide : rien à donner), `deplacer()` à jouer après elle, `reprises`, vrai quand des dépendances sont vraiment
- * reprises, et `finir(ok)`, qui rend les fichiers suivis remis au commit. Un lien (run.links) n'est jamais donné : l'écrire écrirait dans l'arbre principal. */
+ * reprises, `temoin`, le fichier à écrire juste avant elle, et `finir(ok)`, qui rend les fichiers suivis remis au commit. Un lien (run.links) n'est jamais
+ * donné : l'écrire écrirait dans l'arbre principal. */
 function mettreDeCote(racine, principal, porte, reprises, out) {
   remettreDependances(racine, out); // laissées par une préparation tuée
   const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
@@ -120,7 +121,7 @@ function mettreDeCote(racine, principal, porte, reprises, out) {
   };
   const copie = aCopier.map(([de, vers]) => `cp -a -- ${q(de)} ${q(vers)}`).join(' && ');
   const deplacer = () => aCopier.forEach(([, n]) => (reprises ? deplacerVenvs(racine, principal, n) : installationsDe(join(racine, n)).forEach(retirer)));
-  return { copie, reprises: reprises && aCopier.length > 0, deplacer, finir };
+  return { copie, reprises: reprises && aCopier.length > 0, deplacer, temoin: join(cote, 'temoin'), finir };
 }
 /** Après une installation réussie : ce qu'elle n'a pas refait revient, la dépendance entière ou, `parPartie`, ce qui manque au dossier ; un node_modules ou une
  * venv refaits le sont en entier (un paquet retiré ne revient pas). */
@@ -221,25 +222,34 @@ const commandeDInstallation = (porte) => {
   return typeof brut === 'string' ? brut.trim() : '';
 };
 
+/** L'arbre des sources au commit de la copie. */
+const arbreDe = (cwd) => gitSpawnSync(['rev-parse', 'HEAD^{tree}'], { cwd, encoding: 'utf8' }).stdout.trim();
+
 /**
  * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois (notée dans `e.preparation`, gardée d'une porte à l'autre et
- * par --reponse), et de nouveau si la commande ou ce qu'elle installe a changé (empreinteDe : une correction, la cible rebasée), ou si elle avait échoué. Sans
- * la clé, rien ; ni quand la porte ne jouera pas (`refus` du registre, aucune commande `cmds`). En échec, la porte joue avec les dépendances d'avant.
+ * par --reponse), et de nouveau si la commande ou ce qu'elle installe a changé (empreinteDe : une correction, la cible rebasée), si les sources ont changé et
+ * qu'elle en construit quelque chose (construitDepuisLesSources), ou si elle avait échoué. Sans la clé, rien ; ni quand la porte ne jouera pas (`refus` du
+ * registre, aucune commande `cmds`). En échec, la porte joue avec les dépendances d'avant.
  */
 export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   if (refus || !cmds.length) return;
   const porte = cadenceYaml(e.worktree)?.porte, commande = commandeDInstallation(porte);
   if (!commande) { delete e.preparation; return; }
-  const empreinte = empreinteDe(e.worktree, commande), p = e.preparation;
-  if (p && !p.cause && p.commande === commande && p.empreinte === empreinte) return;
+  const empreinte = empreinteDe(e.worktree, commande), arbre = arbreDe(e.worktree), p = e.preparation;
+  if (p && !p.cause && p.commande === commande && p.empreinte === empreinte && (!p.arbre || p.arbre === arbre)) return;
   // jouée une seconde fois (échec, dépendances changées, 127), elle repart de rien : ce qui est là est ce qui n'a pas suffi
   const debut = Date.now(), cote = mettreDeCote(e.worktree, e.repo, porte, !p && reprend(commande, e.worktree, e.repo), out);
-  let r = { code: 1, sortie: '' }, suivis = [];
+  let r = { code: 1, sortie: '' }, suivis = [], construit = Boolean(p?.arbre) && p.commande === commande; // construite une fois, elle le reste
   try {
     r = cote.copie ? jouerDansLeRun(cote.copie, e.worktree, delaiMs) : { code: 0, sortie: '' };
-    if (r.code === 0) { cote.deplacer(); r = jouerDansLeRun(commande, e.worktree, delaiMs); }
+    if (r.code === 0) {
+      cote.deplacer(); writeFileSync(cote.temoin, '');
+      r = jouerDansLeRun(commande, e.worktree, delaiMs);
+      construit ||= r.code === 0 && construitDepuisLesSources(e.worktree, commande, cote.temoin);
+    }
   } finally { suivis = cote.finir(r.code === 0); }
-  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.reprises }, r, Date.now() - debut, suivis), empreinte };
+  const fait = conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.reprises }, r, Date.now() - debut, suivis);
+  e.preparation = { ...fait, empreinte, ...(construit ? { arbre } : {}) };
 }
 
 /** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). */

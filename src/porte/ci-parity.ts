@@ -272,6 +272,12 @@ function gateKeys(repo: string, test: GateTest | undefined, build: string | unde
   return new Set([...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run).map(key) : [])));
 }
 
+/**
+ * La porte joue la commande de clé `k` : la même, ou `vitest run` entier quand `k` est `vitest run <fichiers>` sans autre configuration ni projet, qui
+ * n'en joue qu'une part (L1327). Un autre lanceur n'a pas cette règle : un chemin donné à pytest remplace ses `testpaths`.
+ */
+const couverte = (k: string, played: Set<string>): boolean => played.has(k) || (played.has('vitest run') && /^vitest run(?: [^-\s]\S*)+$/.test(k));
+
 /** La porte lue (`test`, `build`) ; `refus` : la raison d'une porte refusée (`PorteRefusee`), vide pour un cadence.yaml illisible (il a sa propre erreur). */
 function gateOf(repo: string): { test?: GateTest; build?: string } | { refus: string } {
   try {
@@ -300,8 +306,8 @@ function workflowFiles(dir: string): string[] {
  * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur) ; avec des workflows
  * et une porte refusée pour son ancien nom `orchestrate:`, un seul écart `{ refus }` : la parité n'est pas vérifiée. Une commande est
  * une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même si elles ne
- * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé,
- * une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
+ * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé
+ * (sauf par `vitest run`, voir `couverte`), une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */
 export function ciParityGaps(repo: string): CiGap[] {
   const porte = gateOf(repo);
@@ -315,7 +321,7 @@ export function ciParityGaps(repo: string): CiGap[] {
   for (const workflow of workflowFiles(dir)) {
     for (const { run, dir: cwd } of workflowRuns(join(dir, workflow))) {
       for (const command of leaves(repo, cwd, run)) {
-        if (!isTest(command) || played.has(key(command)) || seen.has(key(command))) continue;
+        if (!isTest(command) || couverte(key(command), played) || seen.has(key(command))) continue;
         seen.add(key(command));
         gaps.push({ command, workflow });
       }

@@ -256,11 +256,10 @@ describe('en-tête que YAML refuse, lu clé par clé (enTete, L1327)', () => {
     expect(enTete(bloc('  \n  Exemple :  « les vagues ». \r\n \n\tFin.')).description).toBe('Expert cartes (projet perso) : OACI, symboles. Exemple :  « les vagues ». Fin.');
   });
 
-  it('une longue suite d espaces se lit en temps linéaire', () => {
-    const debut = performance.now();
-    const lu = enTete(bloc(`${' '.repeat(150_000)}fin`)).description as string;
-    expect(lu.endsWith(' fin')).toBe(true);
-    expect(performance.now() - debut).toBeLessThan(2000); // plus de 6 s avec /\s*\n\s*/g, quelques ms sans retour arrière
+  // Le temps linéaire n'est pas chronométré ici (L1270) : sonarjs/super-linear-regex le juge dans le cliquet de qualité (`porte.build`).
+  it('une longue suite d espaces sans retour à la ligne reste telle quelle', () => {
+    const blancs = ' '.repeat(2_000);
+    expect(enTete(bloc(`${blancs}fin${blancs}\n${blancs}suite`)).description).toBe(`Expert cartes (projet perso) : OACI, symboles.${blancs}fin suite`);
   });
 });
 

@@ -119,6 +119,16 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ciParityGaps(process.cwd()).map((g) => g.command)).toEqual([]);
   });
 
+  it('E19 bis — vitest run sur des fichiers (étape « Tests des fichiers de version » de tests.yml, L1373) est une part de la suite que joue la porte', () => {
+    expect(ci('npx vitest run test/changelog.test.ts test/readme-accueil.test.ts')).toEqual([]);
+    expect(ci('CI=1 npx vitest run test/changelog.test.ts --coverage 2>&1 | tee log')).toEqual([]);
+    // une autre configuration, une porte qui ne joue qu'une part, un autre lanceur (pytest : un chemin donné remplace testpaths) : toujours signalés
+    for (const run of ['npx vitest run e2e/a.test.ts -c vitest.e2e.config.ts', 'npx vitest run -c vitest.e2e.config.ts e2e/a.test.ts', 'npx vitest related src/a.ts']) expect(ci(run)).toEqual([run]);
+    const partielle = 'porte:\n  test: npx vitest run test/changelog.test.ts\n';
+    for (const run of ['npx vitest run', 'npx vitest run test/readme-accueil.test.ts']) expect(ci(run, {}, partielle)).toEqual([run]);
+    expect(ci('pytest tests/e2e', {}, 'porte:\n  test: pytest\n')).toEqual(['pytest tests/e2e']);
+  });
+
   it('E20 — sous-shells : (cd backend && npm test) && (cd frontend && npx vitest run) est lu, le cd ne fuit pas hors de la parenthèse', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', 'frontend/package.json': '{"scripts":{"test":"vitest run"}}' };
     const gate = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';

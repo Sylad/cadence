@@ -9558,13 +9558,16 @@ lots:
     finished: 2027-01-01
   - id: L1393
     title: La porte rapide joue aussi le test qui énumère les fichiers de tests, et test/copies-tenues.test.ts n'est plus entièrement conditionnel
-    status: todo
+    status: done
     estimate: 0.1
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Vu le 01-01 16 h 50 : CI de main rouge au sha 719a6959d (run GitHub 53157020189, tests 22), publication 3.7.0 refusée. test/fichiers-joues-l1003.test.ts R7 attend [] et reçoit ['test/copies-tenues.test.ts'] (L1389 : seul describe.skipIf au premier niveau). La porte du lot L1389 était verte : fichiers-joues-l1003 énumère test/ et v2/test/ mais manque à bounds ** de cadence.yaml." }
       - { date: 2027-01-01, text: "C1 : test/copies-tenues.test.ts a au moins un describe ou it de premier niveau non conditionnel, qui vérifie un vrai comportement sans /proc (copiesTenues sans dossier tenues rend un ensemble vide ; note illisible ou de nom étranger). C2 : test/fichiers-joues-l1003.test.ts vert et ajouté à la règle bounds '**' de cadence.yaml. C3 : un test rougit quand un fichier de test qui énumère test/, v2/test/ ou src/ du dépôt (readdirSync, readdir, glob) n'est pas dans cette règle ; preuve par mutation : retirer fichiers-joues-l1003 de la liste le rend rouge ; les autres manquants trouvés sont ajoutés avec leur durée mesurée. C4 : seuls les tests touchés, tsc et qualité sont joués pendant le run. Hors périmètre : scripts/copies-tenues.mjs, src/acceptation/." }
       - { date: 2027-01-01, text: "fichiers : test/copies-tenues.test.ts, test/porte-rapide-active-l1293.test.ts, cadence.yaml, docs/mesures/porte-rapide-l838.md, changelog.d/L1393.md" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 8ddeda4f1d4cde7426168016153ce74e0be9498b (.cadence/revues/cadence-L1393.md), reporté sur main 2e2f19d99", commit: 2e2f19d99cd702ee9972e07e596b6318b11aa252, time: "18:23", instant: "2027-01-01T17:23:44.349Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1394
     title: "Spec d'écran : lire et contrôler une spec complète en Markdown (positions, couleurs, mouvements, largeurs libres, plusieurs lots), au lieu de la refuser faute de fiche.yaml (D-172, D-141)"
     status: todo

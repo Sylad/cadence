@@ -1,6 +1,7 @@
-# La suite sur le runner GitHub, sans rien publier : même image, même identité git et même npm ci que le job de publish.yml. Node 24 (celui de publish.yml)
-# à chaque push sur main (L446) ou une branche diag/** ; Node 22 (le minimal, engines.node) sur un tag v* seulement, où publish.yml appelle ce workflow
-# (workflow_call) et attend son vert avant npm, et avec Node 24 dans un lancement à la main (workflow_dispatch) d'une branche ; à la main sur un tag, Node 22 seul (L1305). `cadence release` exige ce run vert sur
+# La suite sur le runner GitHub, sans rien publier : même image, même identité git et même npm ci que le job de publish.yml. Node 22 (le minimal, engines.node)
+# ET Node 24 (celui de publish.yml), en deux jobs parallèles, à chaque push sur main (L446, L1368) et dans un lancement à la main (workflow_dispatch) d'une branche ;
+# Node 24 seul sur une branche diag/** ; Node 22 seul sur un tag v*, où publish.yml appelle ce workflow (workflow_call) et attend son vert avant npm : la suite n'y est
+# rejouée que si aucun job Node 22 de main n'est vert sur ce code (L1368) ; à la main sur un tag, Node 22 seul, suite jouée (L1305). `cadence release` exige ce run vert sur
 # le code qu'elle publie (src/release/release-ci-main.ts). Chaque run part d'un checkout neuf, sans fichier non suivi, ce que les arbres locaux et les copies de la porte ne sont jamais.
 name: tests
 
@@ -29,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ${{ fromJSON(github.ref_type == 'tag' && '[22]' || github.event_name == 'workflow_dispatch' && '[22, 24]' || '[24]') }}
+        node: ${{ fromJSON(github.ref_type == 'tag' && '[22]' || (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '[22, 24]' || '[24]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -115,15 +116,16 @@ jobs:
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
           npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}
 
-      # L1305 : des commits de plan seuls, ou le commit de version tagué, poussés sur main n'ont pas d'autre code que celui que la CI a déjà joué en entier ; la suite n'y est
-      # pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : le dernier run concluant de ce workflow sur le même contenu est vert. Tout autre
-      # push la joue ; sur un tag (Node 22) et à la main, elle l'est toujours. Dans le doute (API en panne), elle est jouée.
+      # L1305, L1368 : des commits de plan seuls poussés sur main, ou le commit de version tagué (sur main comme sur le tag), n'ont pas d'autre code que celui que la CI a déjà
+      # joué en entier ; la suite n'y est pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : le job de CETTE version de Node est vert sur le même contenu et a joué
+      # la suite. Tout autre push la joue, un lancement à la main toujours. Dans le doute (API en panne), elle est jouée ; sur un tag, rouge, elle bloque npm.
       - name: La suite est-elle déjà verte sur ce code
         id: suite
-        if: github.event_name == 'push' && github.ref_type != 'tag'
+        if: github.event_name == 'push'
         env:
           DEFAUT: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
+          VERSION_NODE: ${{ matrix.node }}
         run: node scripts/suite-verte.mjs
       - run: npm test
         if: steps.suite.outputs.verte != 'true'

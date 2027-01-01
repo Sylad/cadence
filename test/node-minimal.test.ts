@@ -11,9 +11,9 @@ describe('Node minimal (L365)', () => {
     expect(JSON.parse(read('package.json')).engines.node).toBe('>=22.18');
   });
 
-  it('R2 — tests.yml essaie la suite sur Node 24 à chaque push, 22 sur un tag, les deux à la main (L1305), et nulle part sur Node 20', () => {
+  it('R2 — tests.yml essaie la suite sur Node 22 et 24 à chaque push de main et à la main, 22 sur un tag (L1305, L1368), et nulle part sur Node 20', () => {
     const tests = read('.github/workflows/tests.yml');
-    expect(tests).toContain("node: ${{ fromJSON(github.ref_type == 'tag' && '[22]' || github.event_name == 'workflow_dispatch' && '[22, 24]' || '[24]') }}");
+    expect(tests).toContain("node: ${{ fromJSON(github.ref_type == 'tag' && '[22]' || (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && '[22, 24]' || '[24]') }}");
     expect(tests).toContain('node-version: ${{ matrix.node }}');
     expect(tests).not.toMatch(/node-version: 20/);
   });
@@ -35,6 +35,6 @@ describe('Node minimal (L365)', () => {
 
   it('R5 — le README et docs/releasing.md disent la version de Node requise et la matrice de la CI', () => {
     expect(read('README.md')).toContain('Node 22.18');
-    expect(read('docs/releasing.md')).toMatch(/Node 24 on every push[^]*Node 22/);
+    expect(read('docs/releasing.md')).toMatch(/Node 22 \(the minimum `engines\.node` allows\) and Node 24[^]*on every push to `main`/);
   });
 });

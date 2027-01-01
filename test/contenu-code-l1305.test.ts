@@ -93,15 +93,22 @@ describe('L1305 — ecartDeCode : le premier fichier de code qui diffère', () =
 interface RunApi { id: number; head_sha: string; head_branch: string; status: string; conclusion: string | null; run_attempt?: number; created_at?: string; run_started_at?: string }
 const vert = (head_sha: string, plus: Partial<RunApi> = {}): RunApi => ({ id: 4242, head_sha, head_branch: 'main', status: 'completed', conclusion: 'success', ...plus });
 
-/** Joue scripts/suite-verte.mjs comme l'étape du workflow : un faux `gh` rend ces runs (ou `brut`, ou une panne). */
+/**
+ * Joue scripts/suite-verte.mjs comme l'étape du workflow : un faux `gh` rend ces runs (ou `brut`, ou une panne), et pour chacun son job Node 24, du même
+ * état, qui a joué la suite (L1368 : la preuve est lue dans le job ; les vrais jobs sont dans test/suite-verte-node-l1368.test.ts).
+ */
 function controle(dir: string, runs: RunApi[] | string | null, env: Record<string, string> = {}) {
   const bin = tempDir();
   const sortie = join(bin, 'sortie');
   writeFileSync(join(bin, 'rep.json'), typeof runs === 'string' ? runs : JSON.stringify({ workflow_runs: runs ?? [] }));
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$*" > '${bin}/appel'\n${runs === null ? 'echo "HTTP 503" >&2; exit 1' : `cat '${bin}/rep.json'`}\n`);
+  for (const { id, status, conclusion, run_attempt } of Array.isArray(runs) ? runs : []) {
+    writeFileSync(join(bin, `jobs-${id}`), JSON.stringify({ jobs: [{ name: 'tests (24)', status, conclusion, run_attempt, steps: [{ name: 'Run npm test', conclusion }] }] }));
+  }
+  const rendre = `case "$2" in */jobs*) cat "${bin}/jobs-$(basename "\${2%/jobs*}")" ;; *) cat '${bin}/rep.json' ;; esac`;
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${bin}/appel'\n${runs === null ? 'echo "HTTP 503" >&2; exit 1' : rendre}\n`);
   chmodSync(join(bin, 'gh'), 0o755);
   const r = spawnSync('node', [join(RACINE, 'scripts/suite-verte.mjs')], {
-    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'acme/outil', DEFAUT: 'main', GITHUB_OUTPUT: sortie, ...env },
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'acme/outil', DEFAUT: 'main', VERSION_NODE: '24', GITHUB_OUTPUT: sortie, ...env },
   });
   expect(r.status, r.stderr).toBe(0);
   return { sortie: readFileSync(sortie, 'utf8'), texte: r.stdout, appel: () => readFileSync(join(bin, 'appel'), 'utf8').trim() };
@@ -112,8 +119,8 @@ describe('L1305 — suite-verte.mjs : la suite n’est sautée que sur preuve', 
     const { dir, code } = depot();
     const r = controle(dir, [vert(code)]);
     expect(r.sortie).toBe('verte=true\n');
-    expect(r.texte).toContain(`le run 4242 de tests.yml est vert sur ${code}, même contenu de code que v1.0.1`);
-    expect(r.appel()).toBe('api repos/acme/outil/actions/workflows/tests.yml/runs?branch=main&per_page=100');
+    expect(r.texte).toContain(`job tests (24) vert dans le run 4242 de tests.yml, sur ${code}, même contenu de code que v1.0.1`);
+    expect(r.appel()).toBe('api repos/acme/outil/actions/workflows/tests.yml/runs?branch=main&per_page=100\napi repos/acme/outil/actions/runs/4242/jobs?per_page=100');
   });
 
   it('un octet de code changé depuis le run vert : suite jouée, le fichier est nommé', () => {
@@ -190,6 +197,6 @@ describe('L1305 — suite-verte.mjs : la suite n’est sautée que sur preuve', 
     expect(controle(dir, '{}').sortie).toBe('verte=false\n');
     const sans = controle(dir, [], { DEFAUT: '' });
     expect(sans.sortie).toBe('verte=false\n');
-    expect(sans.texte).toContain('GITHUB_REPOSITORY ou DEFAUT absent');
+    expect(sans.texte).toContain('GITHUB_REPOSITORY, DEFAUT ou VERSION_NODE absent');
   });
 });

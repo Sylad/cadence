@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # L1305 : la suite sous Node 22 (engines.node), jouée sur le tag seulement ; rien ne part sur npm avant son vert.
+  # L1305, L1368 : Node 22 (engines.node) sur le tag ; rien ne part sur npm avant son vert. La suite n'y est rejouée que si aucun job Node 22 de main
+  # ne l'a jouée verte sur ce code ; typecheck, cliquet et contrôle du paquet sont toujours joués.
   node-minimal:
     permissions:
       contents: read
@@ -92,13 +93,14 @@ jobs:
             echo "$out"; exit 1
           fi
 
-      # L1305 : la suite n'est pas rejouée si un run de tests.yml est vert sur le même contenu de code (scripts/suite-verte.mjs le prouve par l'API et par git).
+      # L1305 : la suite n'est pas rejouée si le job Node 24 de tests.yml (la version de ce job-ci) est vert sur le même contenu de code (scripts/suite-verte.mjs le prouve par l'API et par git).
       - name: La CI est-elle verte sur ce code
         id: suite
         if: steps.registry.outputs.published != 'true'
         env:
           DEFAUT: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
+          VERSION_NODE: 24
         run: node scripts/suite-verte.mjs
 
       # CI verte sur ce code : --ignore-scripts, dist/ est celui que `npm ci` vient de construire (prepare). Sinon prepublishOnly relance typecheck +

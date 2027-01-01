@@ -1,5 +1,13 @@
 # Carte
 
+## Après le tag, plus de suite rejouée quand elle est verte sur main (L1368, D-160, D-161)
+
+- Workflow : tests.yml joue Node 22 ET Node 24 en deux jobs parallèles à chaque push de main (diag/** : Node 24 seul). Sur le tag, le job Node 22 (publish.yml, `node-minimal`) saute `npm test` sur preuve ; typecheck, cliquet et `npm publish --dry-run` restent joués ; npm l'attend toujours.
+- Preuve (scripts/suite-verte.mjs) : lue dans le job `tests (<VERSION_NODE>)` et son étape `Run npm test`, jamais dans la conclusion du run. Absent, en cours, annulé, suite sautée = un run plus ancien du même code peut répondre ; rouge, ou relance sans conclusion = suite jouée.
+- Renommer le job, l'étape ou ajouter un axe à la matrice casse la preuve (la suite est alors jouée) : test/suite-verte-node-l1368.test.ts le rougit.
+- Conséquence : les tests qui lisent les fichiers de version (changelog, whats-new) ne voient plus le commit de version avant npm, mais au push de code suivant.
+- Tests : vraies réponses de l'API dans test/fixtures/ci-l1368, jouées sur les vrais commits du dépôt.
+
 ## Une garde en panne refuse (L1286, L1185) et le hook pipe corrige (L1280, L1271)
 
 - Workflow : dans hooks/hooks.json, processus, pipe, arret et modele-agent sortent en 2 si `cadence claude-hook` échoue, et portent `onFailure: block` avec 30 s ; les rappels gardent `|| true`. Sessions de run : `GARDE` (scripts/commandes-du-brief.mjs), repris par v2/src/socle.ts et les réglages de v2/briefs.
@@ -22,7 +30,7 @@
 - « Même code » = scripts/contenu-code.mjs : tout sauf champs de version, CHANGELOG et fragments, docs/whats-new.md, plan. Sert à la garde et à la CI (scripts/suite-verte.mjs).
 - Suite en local : 0 passage quand GitHub l'a jouée verte sur ce code (L1354, plus bas) ; sinon une fois, dans le clone neuf, verdict noté dans `<git commun>/cadence/suite-verdicts.json` (parent + arbre + version de node, src/verify/suite-verdict.ts), lu par la release qui suit l'essai à blanc et par `verify --gate`. Pas de preuve = suite jouée ; un rouge n'est jamais noté.
 - Garde de CI : le dernier run concluant d'un commit décide ; un run rejoué (attempt > 1) sans conclusion refuse ; hors de main, les workflows que seule main joue sont exigés sur main.
-- CI : tests.yml joue Node 24 à chaque push (suite sautée si seul le plan diffère d'un commit vert, ou la version quand HEAD porte son tag), Node 22 sur un tag (appelé par publish.yml, job `node-minimal`, que npm attend) ou à la main. publish.yml envoie avec `--ignore-scripts` si la CI est verte sur ce code, sinon `prepublishOnly` rejoue tout. Compte : 1 suite entre la dernière livraison et npm (Node 22 sur le tag).
+- CI (revue par L1368, plus bas) : tests.yml joue Node 22 et Node 24 à chaque push de main, Node 22 sur un tag (appelé par publish.yml, job `node-minimal`, que npm attend), les deux à la main. publish.yml envoie avec `--ignore-scripts` si le job Node 24 de main est vert sur ce code, sinon `prepublishOnly` rejoue tout.
 - Décisions : dépôt sans workflow au push = rien à exiger ; workflow à filtre `paths` non exigé ; qualite.mjs n'est plus rejoué dans vitest (porte `build` et CI). `cadence2 bench verifier-publication` reste, à la main, sans retenir de publication (suite : L1306).
 
 ## La suite jouée une seule fois par publication, sur GitHub (L1354, L1269, D-154)

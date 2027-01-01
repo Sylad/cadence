@@ -172,24 +172,27 @@ describe('L1305 — les workflows de cadence', () => {
   const [tests, publish] = [lire('tests.yml'), lire('publish.yml')];
 
   /** L'expression de la matrice évaluée : ses `==`, `&&`, `||` et fromJSON ont en JavaScript le sens de GitHub sur ces chaînes non vides. */
-  const matrice = (ref_type: string, event_name: string): number[] => {
+  const matrice = (ref_type: string, event_name: string, nom = 'main'): number[] => {
     const expr = /^\$\{\{ (.*) \}\}$/.exec(tests.jobs.tests!.strategy!.matrix.node)![1]!;
-    return new Function('github', 'fromJSON', `return ${expr}`)({ ref_type, event_name }, JSON.parse) as number[];
+    return new Function('github', 'fromJSON', `return ${expr}`)({ ref_type, event_name, ref: `refs/${ref_type === 'tag' ? 'tags' : 'heads'}/${nom}` }, JSON.parse) as number[];
   };
 
-  it('tests.yml : Node 24 à chaque push, Node 22 sur un tag, les deux à la main', () => {
-    expect(matrice('branch', 'push')).toEqual([24]);
-    expect(matrice('tag', 'push')).toEqual([22]);
-    expect(matrice('branch', 'workflow_dispatch')).toEqual([22, 24]);
+  it('tests.yml : Node 22 et 24 à chaque push de main (L1368) et à la main, Node 24 sur diag/**, Node 22 sur un tag', () => {
+    expect(matrice('branch', 'push')).toEqual([22, 24]);
+    expect(matrice('branch', 'push', 'diag/main')).toEqual([24]);
+    expect(matrice('tag', 'push', 'v1.2.4')).toEqual([22]);
+    expect(matrice('tag', 'push', 'main')).toEqual([22]);
+    expect(matrice('branch', 'workflow_dispatch', 'x')).toEqual([22, 24]);
+    expect(matrice('tag', 'workflow_dispatch', 'v1.2.4')).toEqual([22]);
     expect(Object.keys(tests.on)).toContain('workflow_call');
     expect(tests.on.push).toEqual({ branches: ['main', 'diag/**'] }); // le tag passe par publish.yml : un seul Node 22 par tag
   });
 
-  it('tests.yml : le contrôle saute la suite d’un commit de version poussé, jamais celle d’un tag ni d’un lancement à la main', () => {
+  it('tests.yml : le contrôle saute la suite d’un commit de version poussé, et celle d’un tag (L1368), jamais celle d’un lancement à la main', () => {
     const steps = tests.jobs.tests!.steps;
     const i = steps.findIndex((s) => s.id === 'suite');
     const j = steps.findIndex((s) => s.run === 'npm test');
-    expect(steps[i]).toMatchObject({ run: 'node scripts/suite-verte.mjs', if: "github.event_name == 'push' && github.ref_type != 'tag'" });
+    expect(steps[i]).toMatchObject({ run: 'node scripts/suite-verte.mjs', if: "github.event_name == 'push'" });
     expect(j).toBeGreaterThan(i);
     expect(steps[j]!.if).toBe("steps.suite.outputs.verte != 'true'");
     expect(steps.filter((s) => /npm (run )?test\b/.test(s.run ?? ''))).toHaveLength(1);

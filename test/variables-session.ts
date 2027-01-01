@@ -14,6 +14,9 @@ export const VARIABLES_SESSION = [
   'CADENCE_SINCE', 'CADENCE_TODAY', 'CADENCE_FUMEE_PAQUET', 'CADENCE_FUMEE_RACINE', 'CADENCE_COMMIT_PROGRAMME',
 ] as const;
 
+/** L1348 : `CADENCE_ACCEPTATION=1`, tapé à la main, demande les tests d'acceptation de la salle ; le produit, lui, y met toujours le chemin absolu d'un acceptation-<lot>.json. */
+const demandeALaMain = (nom: string, valeur: string | undefined): boolean => nom === 'CADENCE_ACCEPTATION' && valeur === '1';
+
 export function retirerVariablesSession(env: NodeJS.ProcessEnv = process.env): void {
-  for (const k of VARIABLES_SESSION) delete env[k];
+  for (const k of VARIABLES_SESSION) if (!demandeALaMain(k, env[k])) delete env[k];
 }

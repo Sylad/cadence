@@ -1,0 +1,173 @@
+{
+  "note": "Champs que rend L1382 (P6 à P10, P15, P16, P18), d'après les types du § 6.2 de la fiche v11 ; absents de src/ à l'écriture. Valeurs composées, sauf celles que les critères 13, 16 et 21 fixent (record 74, 47 %, 23 h 29, 42 lots). Durées en minutes, coûts en dollars, instants en UTC.",
+  "passes": [
+    {
+      "projet": "alpha",
+      "lot": "N211",
+      "debut": "2026-03-17T11:10:00.000Z",
+      "fin": "2026-03-17T12:02:00.000Z",
+      "cout": 4.2,
+      "passages": [
+        {"nom": "Session", "debut": "2026-03-17T11:10:00.000Z", "fin": "2026-03-17T11:48:00.000Z"},
+        {"nom": "Porte", "debut": "2026-03-17T11:48:00.000Z", "fin": "2026-03-17T12:02:00.000Z"}
+      ]
+    },
+    {
+      "projet": "alpha",
+      "lot": "N211",
+      "debut": "2026-03-17T12:24:00.000Z",
+      "fin": "2026-03-17T13:15:00.000Z",
+      "cout": 2.35,
+      "passages": [
+        {"nom": "Session", "debut": "2026-03-17T12:24:00.000Z", "fin": "2026-03-17T13:01:00.000Z"},
+        {"nom": "Porte", "debut": "2026-03-17T13:01:00.000Z", "fin": "2026-03-17T13:15:00.000Z"}
+      ]
+    },
+    {
+      "projet": "gamma",
+      "lot": "N208",
+      "debut": "2026-03-17T11:31:00.000Z",
+      "fin": "2026-03-17T12:20:00.000Z",
+      "cout": 3.3,
+      "passages": [
+        {"nom": "Session", "debut": "2026-03-17T11:31:00.000Z", "fin": "2026-03-17T12:05:00.000Z"},
+        {"nom": "Porte", "debut": "2026-03-17T12:05:00.000Z", "fin": "2026-03-17T12:20:00.000Z"}
+      ]
+    }
+  ],
+  "moyennes": {"code": 28, "tests": 17, "relecture": 9, "correction": 22},
+  "performance": {
+    "jours": [
+      {"jour": "2026-02-16", "integres": 6, "premierCoup": {"n": 3, "sur": 6}, "duree": 140},
+      {"jour": "2026-02-17", "integres": 9, "premierCoup": {"n": 4, "sur": 9}, "duree": 155},
+      {"jour": "2026-02-18", "integres": 12, "premierCoup": {"n": 8, "sur": 12}, "duree": 122},
+      {"jour": "2026-02-19", "integres": null, "premierCoup": null, "duree": null},
+      {"jour": "2026-02-20", "integres": 0, "premierCoup": null, "duree": null},
+      {"jour": "2026-02-21", "integres": 8, "premierCoup": {"n": 2, "sur": 8}, "duree": 210},
+      {"jour": "2026-02-22", "integres": 14, "premierCoup": {"n": 7, "sur": 13}, "duree": 190},
+      {"jour": "2026-02-23", "integres": 17, "premierCoup": {"n": 9, "sur": 16}, "duree": 175},
+      {"jour": "2026-02-24", "integres": 11, "premierCoup": {"n": 6, "sur": 10}, "duree": 240},
+      {"jour": "2026-02-25", "integres": 20, "premierCoup": {"n": 12, "sur": 19}, "duree": 160},
+      {"jour": "2026-02-26", "integres": 26, "premierCoup": {"n": 15, "sur": 25}, "duree": 118},
+      {"jour": "2026-02-27", "integres": 13, "premierCoup": {"n": 0, "sur": 7}, "duree": 1409},
+      {"jour": "2026-02-28", "integres": 0, "premierCoup": null, "duree": null},
+      {"jour": "2026-03-01", "integres": 19, "premierCoup": {"n": 10, "sur": 18}, "duree": 134},
+      {"jour": "2026-03-02", "integres": 22, "premierCoup": {"n": 13, "sur": 21}, "duree": 150},
+      {"jour": "2026-03-03", "integres": 74, "premierCoup": {"n": 44, "sur": 70}, "duree": 96},
+      {"jour": "2026-03-04", "integres": 31, "premierCoup": {"n": 18, "sur": 30}, "duree": 128},
+      {"jour": "2026-03-05", "integres": 18, "premierCoup": {"n": 9, "sur": 17}, "duree": 171},
+      {"jour": "2026-03-06", "integres": 0, "premierCoup": null, "duree": null},
+      {"jour": "2026-03-07", "integres": 0, "premierCoup": null, "duree": null},
+      {"jour": "2026-03-08", "integres": 16, "premierCoup": {"n": 8, "sur": 15}, "duree": 166},
+      {"jour": "2026-03-09", "integres": 21, "premierCoup": {"n": 12, "sur": 20}, "duree": 143},
+      {"jour": "2026-03-10", "integres": 24, "premierCoup": {"n": 11, "sur": 23}, "duree": 131},
+      {"jour": "2026-03-11", "integres": 12, "premierCoup": {"n": 6, "sur": 11}, "duree": 205},
+      {"jour": "2026-03-12", "integres": 9, "premierCoup": {"n": 5, "sur": 9}, "duree": 260},
+      {"jour": "2026-03-13", "integres": 27, "premierCoup": {"n": 14, "sur": 26}, "duree": 149},
+      {"jour": "2026-03-14", "integres": 23, "premierCoup": {"n": 13, "sur": 22}, "duree": 137},
+      {"jour": "2026-03-15", "integres": 18, "premierCoup": {"n": 9, "sur": 17}, "duree": 126},
+      {"jour": "2026-03-16", "integres": 15, "premierCoup": {"n": 6, "sur": 14}, "duree": 118},
+      {"jour": "2026-03-17", "integres": 11, "premierCoup": {"n": 7, "sur": 15}, "duree": 95}
+    ],
+    "record": {"n": 74, "jour": "2026-03-03"}
+  },
+  "temps": {
+    "fenetre": 1,
+    "groupes": [
+      {"nom": "alpha", "lots": 7, "attente": 52, "code": 41, "tests": 18, "relecture": 12, "correction": 21},
+      {"nom": "Autres", "lots": 4, "attente": 9, "code": 33, "tests": 15, "relecture": 8, "correction": 12}
+    ]
+  },
+  "livraisons": {
+    "n": 4,
+    "hier": 6,
+    "liste": [
+      {"projet": "alpha", "heure": "2026-03-17T13:58:00.000Z", "sha": "1a2b3c4"},
+      {"projet": "beta", "heure": "2026-03-17T12:36:00.000Z", "sha": "5d6e7f8"},
+      {"projet": "gamma", "heure": "2026-03-17T10:15:00.000Z", "sha": "9a8b7c6"},
+      {"projet": "alpha", "heure": "2026-03-17T08:50:00.000Z", "sha": "0f1e2d3"}
+    ]
+  },
+  "couts": {"code": {"total": 31.4, "lots": 9, "sans": 1}, "correction": {"total": 7.05, "lots": 3, "sans": 0}},
+  "journee": [
+    {
+      "machine": "nord",
+      "barres": [
+        {"libelle": "N201", "debut": "2026-03-17T07:05:00.000Z", "fin": "2026-03-17T07:50:00.000Z", "genre": "fini"},
+        {"libelle": "N204", "debut": "2026-03-17T08:20:00.000Z", "fin": "2026-03-17T09:31:00.000Z", "genre": "fini"},
+        {"libelle": "N205", "debut": "2026-03-17T09:02:00.000Z", "fin": "2026-03-17T10:20:00.000Z", "genre": "fini"},
+        {"libelle": "N211", "debut": "2026-03-17T11:10:00.000Z", "fin": "2026-03-17T12:02:00.000Z", "genre": "fini"},
+        {"libelle": "N211", "debut": "2026-03-17T12:24:00.000Z", "fin": "2026-03-17T13:15:00.000Z", "genre": "fini"},
+        {"libelle": "N101", "debut": "2026-03-17T13:37:00.000Z", "fin": null, "genre": "cours"},
+        {"libelle": "N102", "debut": "2026-03-17T14:09:00.000Z", "fin": null, "genre": "cours"},
+        {"libelle": "N103", "debut": "2026-03-17T14:30:00.000Z", "fin": null, "genre": "cours"},
+        {"libelle": "N104/relais-nuit", "debut": "2026-03-17T14:37:00.000Z", "fin": null, "genre": "cours"}
+      ]
+    },
+    {
+      "machine": "sud",
+      "barres": [
+        {"libelle": "N203", "debut": "2026-03-17T07:40:00.000Z", "fin": "2026-03-17T08:41:00.000Z", "genre": "fini"},
+        {"libelle": "N208", "debut": "2026-03-17T11:31:00.000Z", "fin": "2026-03-17T12:20:00.000Z", "genre": "fini"},
+        {"libelle": "N105", "debut": "2026-03-17T13:30:00.000Z", "fin": null, "genre": "cours"},
+        {"libelle": "N106", "debut": "2026-03-17T14:21:00.000Z", "fin": null, "genre": "cours"}
+      ]
+    },
+    {"machine": "est", "barres": []}
+  ],
+  "histoires": {
+    "alpha:N211": {
+      "cle": "alpha:N211",
+      "projet": "alpha",
+      "lot": "N211",
+      "titre": "Le retour en arrière garde la position",
+      "passages": [
+        {"etape": "code", "debut": "2026-03-17T11:10:00.000Z", "fin": "2026-03-17T11:48:00.000Z", "cout": 4.2},
+        {"etape": "tests", "debut": "2026-03-17T11:48:00.000Z", "fin": "2026-03-17T12:02:00.000Z"},
+        {"etape": "attente", "debut": "2026-03-17T12:02:00.000Z", "fin": "2026-03-17T12:10:00.000Z"},
+        {"etape": "relecture", "debut": "2026-03-17T12:10:00.000Z", "fin": "2026-03-17T12:19:00.000Z", "resultat": "à corriger", "defauts": 3},
+        {"etape": "attente", "debut": "2026-03-17T12:19:00.000Z", "fin": "2026-03-17T12:24:00.000Z"},
+        {"etape": "correction", "debut": "2026-03-17T12:24:00.000Z", "fin": "2026-03-17T13:01:00.000Z", "cout": 2.35},
+        {"etape": "tests", "debut": "2026-03-17T13:01:00.000Z", "fin": "2026-03-17T13:15:00.000Z"},
+        {"etape": "attente", "debut": "2026-03-17T13:15:00.000Z", "fin": "2026-03-17T13:20:00.000Z"},
+        {"etape": "relecture", "debut": "2026-03-17T13:20:00.000Z", "fin": "2026-03-17T13:31:00.000Z", "resultat": "conforme"},
+        {"etape": "attente", "debut": "2026-03-17T13:31:00.000Z", "fin": "2026-03-17T14:31:00.000Z"}
+      ],
+      "total": {"duree": 201, "cout": 6.55, "auMoins": true}
+    },
+    "beta:N102": {
+      "cle": "beta:N102",
+      "projet": "beta",
+      "lot": "N102",
+      "titre": "Les tableaux larges se lisent sur un petit écran",
+      "passages": [{"etape": "code", "debut": "2026-03-17T14:09:00.000Z"}],
+      "total": {"duree": 33, "auMoins": true}
+    },
+    "alpha:N105": {
+      "cle": "alpha:N105",
+      "projet": "alpha",
+      "lot": "N105",
+      "titre": "L'export écrit les dates dans un seul format",
+      "question": "Faut-il garder l'ancien format de date dans l'export, ou le remplacer partout ?",
+      "reprendre": "cadence reprendre N105",
+      "passages": [
+        {"etape": "code", "debut": "2026-03-17T13:30:00.000Z", "fin": "2026-03-17T13:52:00.000Z", "cout": 1.1},
+        {"etape": "attente", "debut": "2026-03-17T13:52:00.000Z"}
+      ],
+      "total": {"duree": 72, "cout": 1.1, "auMoins": false}
+    },
+    "gamma:N208": {
+      "cle": "gamma:N208",
+      "projet": "gamma",
+      "lot": "N208",
+      "titre": "La couverture se charge en premier",
+      "passages": [
+        {"etape": "code", "debut": "2026-03-17T11:31:00.000Z", "fin": "2026-03-17T12:05:00.000Z", "cout": 3.3},
+        {"etape": "tests", "debut": "2026-03-17T12:05:00.000Z", "fin": "2026-03-17T12:20:00.000Z"},
+        {"etape": "relecture", "debut": "2026-03-17T12:20:00.000Z", "fin": "2026-03-17T12:29:00.000Z", "resultat": "conforme"},
+        {"etape": "attente", "debut": "2026-03-17T12:29:00.000Z", "fin": "2026-03-17T12:55:00.000Z"}
+      ],
+      "total": {"duree": 84, "cout": 3.3, "auMoins": true}
+    }
+  }
+}

@@ -1,0 +1,424 @@
+// L1348 : critère 10 de la fiche v11 (§ 12) : chaque état du § 8, un cas et ses textes exacts. Jeu figé : test/fixtures/salle-acceptation/ (formes de
+// src/salle/salle-types.ts et du § 6.2, noms inventés). Le serveur calcule la phrase, « À regarder » et la place des lots : chaque état les pose comme
+// les §§ 3, 4.1 et 4.2 les écrivent, et le test lit ce que la page en montre.
+import { afterEach, describe, expect, it } from 'vitest';
+import { a, animations, evenement, fermerTout, lotDe, lots, machineDe, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
+
+afterEach(fermerTout);
+
+const ouvrirSalle = (v: Vue, l = 1920, h = 900) => ouvrir(v, l, h);
+const ETATS = '[data-testid="lot"]';
+
+/** Ce qu'on voit d'une carte : son texte, ses cadres (trait, style, teinte), son fond de barre animé ou non, sa place. */
+async function carte(p: Page, lot: string) {
+  const c = await p.lire((sel: string, nom: string) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility() && (x.textContent ?? '').replace(/\s/g, '').includes(nom));
+    if (!e) return null;
+    const cadres: { style: string; px: number; couleur: string }[] = [];
+    for (const pseudo of [null, '::before', '::after']) {
+      const s = getComputedStyle(e, pseudo);
+      if (pseudo && s.content === 'none') continue;
+      if (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth)) cadres.push({ style: s.borderTopStyle, px: parseFloat(s.borderTopWidth), couleur: s.borderTopColor });
+      if (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth)) cadres.push({ style: s.outlineStyle, px: parseFloat(s.outlineWidth), couleur: s.outlineColor });
+      for (const o of s.boxShadow.split(/,(?![^(]*\))/)) { const m = /(rgba?\([^)]*\)).* ([\d.]+)px inset/.exec(o.trim()); if (m && Number(m[2])) cadres.push({ style: 'solid', px: Number(m[2]), couleur: m[1]! }); }
+    }
+    const r = e.getBoundingClientRect();
+    return { texte: e.textContent ?? '', cadres, x: r.x, y: r.y, w: r.width, h: r.height,
+      bouge: document.getAnimations().some((x) => x.playState === 'running' && e.contains((x.effect as KeyframeEffect).target)) };
+  }, ETATS, lot);
+  if (!c) return null;
+  return { ...c, texte: c.texte.replace(/[\s\u00a0\u202f]+/g, ' '), cadres: c.cadres.map((k) => `${k.style} ${k.px}px ${teinte(k.couleur.match(/[\d.]+/g)!.slice(0, 3).map(Number))}`) };
+}
+/** Le fond de la rivière d'une machine, lu à l'écran au-dessus de son nom ; et la machine telle que la page la dit. */
+async function riviere(p: Page, nom: string) {
+  const r = await p.lire((sel: string, n: string) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => [...x.querySelectorAll('h3')].some((h) => h.textContent!.trim() === n));
+    const h = e?.querySelector('h3')?.getBoundingClientRect();
+    return e && h ? { texte: (e as HTMLElement).innerText.replace(/[\s\u00a0\u202f]+/g, ' '), x: Math.round(h.x), y: Math.round(h.bottom) } : null;
+  }, z('machine'), nom);
+  if (!r) return null;
+  const rgb = await surEcran(p, (px, l, x: number, y: number) => {
+    const vus = new Map<string, number>();
+    for (let i = x; i < x + 90; i++) { const k = [...px.slice((y * l + i) * 4, (y * l + i) * 4 + 3)].join(); vus.set(k, (vus.get(k) ?? 0) + 1); }
+    return [...vus].sort((p1, p2) => p2[1] - p1[1])[0]![0].split(',').map(Number);
+  }, r.x, r.y);
+  return { texte: r.texte, fond: teinte(rgb) };
+}
+const sansMachine = (v: Vue, nom: string) => v.lots.filter((l) => l.machine !== nom);
+const relecture = (lot: string, plus: Partial<PlaceLot>): PlaceLot => ({ cle: `beta:${lot}`, projet: 'beta', lot, titre: 'Les dates suivent la langue', titreCourt: 'Les dates suivent la langue', colonne: 'relecture', actif: false, depuis: a('15:12'), ...plus });
+/** Rien n'a encore été lu : ni machine, ni journal, ni complément. */
+const premierChargement = () => vue((v) => {
+  v.lots = []; v.regarder = []; v.evenements = []; v.moyennes = {}; v.journee = [];
+  for (const m of v.machines) { Object.assign(m, { lu: null }); m.creneaux = undefined; }
+  v.phrase = { etat: 'lecture', titre: 'Lecture en cours', detail: '3 machines' };
+  v.complement = { lu: '', donnees: {} };
+  v.performance = { jours: [], record: null };
+  v.temps = { fenetre: 1, groupes: [] };
+  const c = v.chiffres;
+  Object.assign(c, { enLigne: null, livraisons: null, couts: {}, parJour: null });
+  Object.assign(c.integres, { n: null, record: null });
+  Object.assign(c.premierCoup, { n: null, sur: null, pourcent: null });
+  Object.assign(c.delai, { minutes: null, lots: null });
+});
+const rienEnCours = () => vue((v) => {
+  v.lots = []; v.regarder = []; v.journee = v.machines.map((m) => ({ machine: m.nom, barres: [] }));
+  for (const [n, m] of Object.entries(v.complement.donnees.machines!)) Object.assign(m, { prises: 0, ecartee: undefined, temperature: n === 'est' ? undefined : 60 });
+  v.complement.donnees.file = { n: 0, lots: [], lue: a('15:41') };
+  v.phrase = { etat: 'arret', titre: 'À l’arrêt', detail: 'aucun lot en cours' };
+});
+/** sud ne répond plus depuis 12 h 58 : il garde N106, et le journal a fait passer N105 en Relecture. */
+const muette = () => vue((v) => {
+  Object.assign(machineDe(v, 'sud'), { lu: a('12:58'), erreur: 'la connexion a expiré', erreurDepuis: a('12:58') });
+  v.lots = v.lots.filter((l) => l.lot !== 'N105');
+  v.lots.push(relecture('N105', { cle: 'alpha:N105', projet: 'alpha', note: 'relu sans verdict', rang: 2 }));
+  Object.assign(lotDe(v, 'N106'), { signe: 'muette', note: 'lu à 12 h 58', actif: false, depuis: a('12:40') });
+  v.regarder = [{ niveau: 'rouge', sujet: 'sud', texte: 'ne répond plus depuis 12 h 58, ses lots sont montrés tels qu’à cette heure', depuis: a('12:58') },
+    ...v.regarder.filter((r) => r.sujet !== 'sud' && r.sujet !== 'N105')];
+  v.phrase = { etat: 'coince', titre: 'Ça coince', detail: '1 machine muette, le reste avance' };
+});
+const moteurArrete = () => vue((v) => {
+  v.lots = v.lots.filter((l) => l.machine !== 'nord' || l.lot === 'N102');
+  Object.assign(v.complement.donnees, { moteur: { etat: 'arrete', depuis: a('14:00'), raison: 'arrêt du soir' } });
+  v.complement.donnees.machines!.nord = { places: 3, prises: 1, temperature: 71 };
+  v.regarder = [{ niveau: 'jaune', sujet: 'Moteur', texte: 'arrêté depuis 14 h 00 : arrêt du soir', depuis: a('14:00') }, ...v.regarder.filter((r) => r.sujet !== 'nord' && r.sujet !== 'N101')];
+  v.phrase = { etat: 'arrete', titre: 'Moteur arrêté', detail: 'depuis 14 h 00, 2 se codent, 1 est relu' };
+});
+const correction = () => vue((v) => {
+  v.lots.push(relecture('N111', { colonne: 'correction', actif: true, refus: 3, depuis: a('15:20'), rang: 1 }));
+});
+
+// Joué partout, sans navigateur : un fichier dont tous les tests sont sautés ne fait pas son ménage et compte « non joué » (L1003).
+it('jeu figé du critère 10 : des noms inventés, chaque lot à une seule place', () => {
+  const v = vue();
+  expect([...new Set(v.lots.map((l) => l.projet))].sort()).toEqual(['alpha', 'beta', 'gamma']);
+  expect(new Set(v.lots.map((l) => l.cle)).size).toBe(v.lots.length);
+});
+
+describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les états du § 8', () => {
+  it('critère 10a, Normal : textes de [etat] [phrase] [regarder] [afaire] [evenements] [machine] [relecture] [correction] [entree] [legende]', async () => {
+    const p = await ouvrirSalle(vue());
+    expect(await p.manque('etat', ['15 h 42'])).toEqual([]);
+    expect(await p.manque('connexion', ['En direct, 17 mars'])).toEqual([]);
+    expect(await p.manque('mouvement', ['Arrêter le mouvement'])).toEqual([]);
+    expect(await p.manque('phrase', ['Ça avance', '5 se codent, 1 est relu, 1 pose une question'])).toEqual([]);
+    expect(await p.manque('regarder', ['6 à regarder', 'N105', '« Faut-il garder l’ancien format de date dans l’export, ou le remplacer partout ? »'])).toEqual([]);
+    expect(await p.manque('afaire', ['À faire', '42', 'Le prochain', 'N301', 'alpha', 'Voir la file'])).toEqual([]);
+    expect(await p.manque('evenements', ['Derniers événements', '15 h 37', 'N104/relais-nuit lancé sur nord', 'N108 relu par boréal', 'N108 codé, attend un relecteur', 'N211 intégré', 'Journal complet'])).toEqual([]);
+    expect(await p.manque('parcours', ['Machines', '6 lots, 6 places', 'Code', '6 lots, 28 min en moyenne', 'Tests', '0 lot, 17 min', 'Rien ici', 'Relecture', '1 lot, 9 min en moyenne',
+      'refusé', 'corrigé', 'Correction', '0 en cours, 0 en file', 'Rien à corriger', 'Entrée', '2 lots ratés', '1 place libre'])).toEqual([]);
+    expect((await riviere(p, 'nord'))!.texte).toMatch(/4 lots, 3 places.*71 °C/);
+    expect((await riviere(p, 'sud'))!.texte).toContain('2 lots, 2 places');
+    expect((await riviere(p, 'sud'))!.texte).toContain('88 °C, trop chaude');
+    expect((await riviere(p, 'est'))!.texte).toContain('température inconnue');
+    expect(await teinteDe(p, z('machine'), '4 lots, 3 places')).toBe('jaune');
+    expect(await p.manque('relecture', ['N108', 'par boréal', '6 min'])).toEqual([]);
+    expect(await p.manque('legende', ['Comment lire', 'Barre', 'le temps déjà passé', 'Trait blanc', 'la durée moyenne', 'Jaune', 'à regarder', 'Rouge', 'en panne', 'Cadre tireté', 'en trop, en attente'])).toEqual([]);
+    expect((await carte(p, 'N101'))!.texte).toMatch(/1 h 05.*2 fois plus/);
+  }, 60_000);
+
+  it('critère 10b, Normal : textes de [temps] [histoire] [journee] [resultats] [cadran], puis [plus] à 2464×1290', async () => {
+    const p = await ouvrirSalle(vue());
+    expect(await p.manque('temps', ['Où passe le temps d’un lot', '52 min d’attente sur alpha', 'alpha', '7 lots', 'Autres', '4 lots', '2 h 24', '1 h 17', 'Attente 52 / 9', 'Code 41 / 33', 'Tests 18 / 15', 'Relecture 12 / 8', 'Correction 21 / 12'])).toEqual([]);
+    await p.attendre('l’histoire de N211', 5000, () => document.querySelector('[data-testid="histoire"]')!.textContent!.includes('N211'));
+    expect(await p.manque('histoire', ['Histoire de N211', 'Tout lire', 'alpha, 3 h 21, dont 37 min à corriger, 20 min à relire, 1 h 18 d’attente'])).toEqual([]);
+    expect(await p.manque('journee', ['La journée des machines', 'Une barre, un lot. Pleine : en cours. Contour : fini.', 'nord', 'sud', 'est', 'Aucun lot aujourd’hui'])).toEqual([]);
+    expect(await p.manque('resultats', ['Intégrés aujourd’hui', '11', '15 hier', 'record 74 le 3', 'Tout voir', '15 h 31', 'N211', 'N210', 'N209', 'En ligne aujourd’hui', '4', '6 hier', 'Plus vite qu’avant ?', 'En tableau',
+      'Lots intégrés', 'en baisse', 'rouge sous 8', 'Du premier coup', '47 %', 'pareil', 'rouge sous 40 %', 'Durée d’un lot', '1 h 35', 'plus courte', 'rouge dès 8 h', 'le 16', 'haut : 74 lots', 'haut : 100 %', 'haut : 6 h', 'aujourd’hui'])).toEqual([]);
+    expect(await p.lire(() => document.querySelectorAll('[data-testid="cadran"]').length)).toBe(3);
+    await p.taille(2464, 1290);
+    expect(await p.manque('plus', ['Journal complet', 'Travail hors lot', 'Aucun en ce moment', 'Coût par étape, aujourd’hui', 'au moins 31,40 $', 'compris dans Code', '7,05 $', 'inconnu'])).toEqual([]);
+    expect(await p.texte(z('journal-ouvrir')), 'le journal est à l’écran : pas de bouton').toBe('');
+  }, 60_000);
+
+  it('critère 10a, Tests occupés : la carte [lot] est dans Tests, sur sa rangée, dans la rivière de sa [machine]', async () => {
+    const p = await ouvrirSalle(vue((v) => { Object.assign(lotDe(v, 'N106'), { colonne: 'tests' }); }));
+    const [code, test, voisin] = [await carte(p, 'N102'), await carte(p, 'N106'), await carte(p, 'N105')];
+    expect(test!.x, 'à droite de toute la colonne Code').toBeGreaterThanOrEqual(code!.x + code!.w - 1);
+    expect(test!.y - voisin!.y, 'la rangée qui suit celle de N105, 46 px plus bas').toBeCloseTo(46, 0);
+    expect(test!.texte).toMatch(/N106.*gamma.*21 min/);
+    expect(await p.manque('parcours', ['5 lots, 28 min en moyenne', '1 lot, 17 min'])).toEqual([]);
+    expect(presents(await p.texte(z('parcours')), ['Rien ici'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10b, Tests occupés et Zone rouge : premier coup en rouge, « zone rouge » dans [resultats]', async () => {
+    const p = await ouvrirSalle(vue((v) => {
+      Object.assign(lotDe(v, 'N106'), { colonne: 'tests' });
+      Object.assign(v.chiffres.premierCoup, { n: 2, sur: 15, pourcent: 13, rouge: true });
+      v.performance.jours.at(-1)!.premierCoup = { n: 2, sur: 15 };
+    }));
+    expect(await p.manque('resultats', ['13 %', 'zone rouge', 'rouge sous 40 %'])).toEqual([]);
+    expect(await teinteDe(p, z('resultats'), '13 %')).toBe('rouge');
+    expect(await teinteDe(p, z('resultats'), 'zone rouge')).toBe('rouge');
+  }, 60_000);
+
+  it('critère 10a, Premier chargement : « Lecture en cours » dans [phrase], les titres, aucun 0 et aucune valeur inventée de [etat] à [legende]', async () => {
+    const p = await ouvrirSalle(premierChargement());
+    expect(await p.manque('phrase', ['Lecture en cours', '3 machines'])).toEqual([]);
+    expect(await p.manque('parcours', ['Machines', 'Code', 'Tests', 'Relecture', 'Correction', 'Entrée', 'nord', 'sud', 'est'])).toEqual([]);
+    expect(await p.manque('afaire', ['À faire', '–', 'non mesuré'])).toEqual([]);
+    const textes = [await p.texte(z('afaire')), await p.texte(z('regarder')), await p.texte(z('evenements')), await p.texte(z('parcours'))].join(' ');
+    expect(textes.match(/\d+/g) ?? [], 'aucun nombre : rien n’est lu').toEqual([]);
+    expect(await p.lire(() => document.querySelectorAll('[data-testid="lot"]').length)).toBe(0);
+  }, 60_000);
+
+  it('critère 10b, Premier chargement : [resultats] [cadran] « non mesuré », aucun 0 dans [temps] [histoire] [resultats]', async () => {
+    const p = await ouvrirSalle(premierChargement());
+    const resultats = await p.texte(z('resultats'));
+    expect(await p.manque('resultats', ['Intégrés aujourd’hui', 'En ligne aujourd’hui', 'Plus vite qu’avant ?', 'non mesuré'])).toEqual([]);
+    expect(presents(resultats, ['0', '0 %', '0 min', '0 hier'])).toEqual([]);
+    expect(await p.manque('temps', ['Pas encore assez de lots pour le dire'])).toEqual([]);
+    expect(await p.manque('histoire', ['Touchez un lot pour lire son histoire'])).toEqual([]);
+    expect(presents(`${await p.texte(z('temps'))} ${await p.texte(z('histoire'))}`, ['0', '0 min', '0 lot'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Rien en cours : « À l’arrêt » dans [phrase], places libres, textes de vide de [regarder] [afaire] [relecture] [correction] [entree], eau immobile', async () => {
+    const p = await ouvrirSalle(rienEnCours());
+    expect(await p.manque('phrase', ['À l’arrêt', 'aucun lot en cours'])).toEqual([]);
+    expect(await p.manque('regarder', ['Rien à regarder'])).toEqual([]);
+    expect(await p.manque('afaire', ['0', 'rien en attente'])).toEqual([]);
+    expect(await p.texte(z('afaire-ouvrir')), 'file vide : pas de bouton').toBe('');
+    expect(await p.manque('parcours', ['3 places libres', '2 places libres', '1 place libre', 'Rien ici', 'Rien à corriger', 'Personne n’attend', '0 lot, 28 min en moyenne'])).toEqual([]);
+    expect(await p.manque('entree', ['Personne n’attend'])).toEqual([]);
+    expect(await p.manque('correction', ['Rien à corriger'])).toEqual([]);
+    expect(await p.manque('relecture', ['Rien ici'])).toEqual([]);
+    expect(await animations(p), 'l’eau ne coule pas').toBe(0);
+    // places inconnues : la rivière le dit autrement
+    await p.pousser(vue((v) => { v.lots = sansMachine(v, 'est'); machineDe(v, 'est').creneaux = undefined; delete v.complement.donnees.machines!.est; }));
+    expect(await p.manque('parcours', ['Aucun lot', '6 lots, 5 places'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10b, Rien en cours : textes de vide de [journee] et de [temps]', async () => {
+    const p = await ouvrirSalle(vue((v) => { const r = rienEnCours(); Object.assign(v, { lots: [], regarder: [], phrase: r.phrase, journee: r.journee, complement: r.complement, temps: { fenetre: 14, groupes: [] } }); }));
+    expect((await p.texte(z('journee'))).replaceAll('’', '\'').match(/Aucun lot aujourd'hui/g) ?? []).toHaveLength(3);
+    expect(await p.manque('temps', ['Pas encore assez de lots pour le dire'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Machine muette : rivière rouge sombre, « 1 lot » sans places, « muette depuis 12 h 58 », cartes [lot] tiretées « lu à 12 h 58 » immobiles, [regarder] et [phrase] en rouge', async () => {
+    const p = await ouvrirSalle(muette());
+    const sud = (await riviere(p, 'sud'))!;
+    expect(sud.fond).toBe('rouge');
+    expect(presents(sud.texte, ['1 lot', 'muette depuis 12 h 58'])).toEqual(['1 lot', 'muette depuis 12 h 58']);
+    expect(presents(sud.texte, ['2 places', '1 lot, 2 places', '88 °C', 'place libre'])).toEqual([]);
+    expect(await teinteDe(p, z('machine'), 'muette depuis')).toBe('rouge');
+    expect((await riviere(p, 'nord'))!.fond, 'les autres rivières restent bleues').toBe('bleu');
+    const c = (await carte(p, 'N106'))!;
+    expect(c.texte).toContain('lu à 12 h 58');
+    expect(c.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
+    expect(c.bouge).toBe(false);
+    expect(await p.manque('parcours', ['5 lots, 4 places'])).toEqual([]);
+    // le journal dit la suite de N105 : il a quitté la rivière
+    expect(await p.manque('relecture', ['N105', 'relu sans verdict'])).toEqual([]);
+    expect(await p.lire(() => [...document.querySelectorAll('[data-testid="lot"]')].filter((e) => e.checkVisibility() && e.textContent!.includes('N105')).length)).toBe(1);
+    expect(await p.manque('regarder', ['sud', 'ne répond plus depuis 12 h 58, ses lots sont montrés tels qu’à cette heure'])).toEqual([]);
+    expect(await teinteDe(p, z('regarder'), 'à regarder')).toBe('rouge');
+    expect(await p.manque('phrase', ['Ça coince', '1 machine muette, le reste avance'])).toEqual([]);
+    expect(await teinteDe(p, z('phrase'), 'Ça coince')).toBe('rouge');
+    // le bord de la rivière muette est tireté rouge : le long de son fond, des points rouges clairs et des trous
+    const bord = await surEcran(p, (px, l, [x, y, w, h]: number[]) => {
+      const clair = (i: number) => px[i]! > 200 && px[i + 1]! < 190 && px[i + 2]! < 190;
+      let mieux = { n: 0, trous: 0 };
+      for (let j = y! - 14; j < y! + h! + 14; j++) { let n = 0, trous = 0, avant = false; for (let i = x!; i < x! + w!; i++) { const c2 = clair((j * l + i) * 4); if (c2) n++; if (avant && !c2) trous++; avant = c2; } if (n > mieux.n) mieux = { n, trous }; }
+      return mieux;
+    }, await p.lire((q: string) => { const e = [...document.querySelectorAll(q)].find((x) => x.textContent!.includes('muette depuis'))!.getBoundingClientRect(); return [Math.round(e.x) + 40, Math.round(e.y), 80, Math.round(e.height)]; }, z('machine')));
+    expect(bord.n).toBeGreaterThan(20);
+    expect(bord.trous).toBeGreaterThan(2);
+  }, 60_000);
+
+  it('critère 10a, Machine jamais lue en erreur : rivière rouge sans carte, « lots inconnus », « ne répond pas » dans [regarder]', async () => {
+    const p = await ouvrirSalle(vue((v) => {
+      Object.assign(machineDe(v, 'est'), { lu: null, erreur: 'hôte introuvable', erreurDepuis: a('15:30') });
+      v.regarder.unshift({ niveau: 'rouge', sujet: 'est', texte: 'ne répond pas, ses lots sont inconnus', depuis: a('15:30') });
+      v.phrase = { etat: 'coince', titre: 'Ça coince', detail: '1 machine muette, le reste avance' };
+    }));
+    const est = (await riviere(p, 'est'))!;
+    expect(est.fond).toBe('rouge');
+    expect(est.texte.toLowerCase()).toContain('lots inconnus');
+    expect(await p.manque('parcours', ['Lots inconnus', '6 lots, 5 places'])).toEqual([]);
+    expect(presents(est.texte, ['1 place', '1 place libre', '0 lot'])).toEqual([]);
+    expect(await p.manque('regarder', ['7 à regarder', 'est', 'ne répond pas, ses lots sont inconnus'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Machine figée : « figée depuis 15 h 20 » en jaune dans [machine], rivière bleue, places gardées, cartes [lot] immobiles', async () => {
+    const p = await ouvrirSalle(vue((v) => {
+      Object.assign(machineDe(v, 'sud'), { figeDepuis: a('15:20') });
+      for (const l of v.lots) if (l.machine === 'sud') Object.assign(l, { signe: 'muette', note: 'lu à 15 h 20', actif: false });
+      v.regarder = [{ niveau: 'jaune', sujet: 'sud', texte: 'n’envoie plus rien depuis 15 h 20', depuis: a('15:20') }, ...v.regarder.filter((r) => r.sujet !== 'sud')];
+    }));
+    const sud = (await riviere(p, 'sud'))!;
+    expect(sud.fond).toBe('bleu');
+    expect(presents(sud.texte, ['2 lots, 2 places', 'figée depuis 15 h 20'])).toEqual(['2 lots, 2 places', 'figée depuis 15 h 20']);
+    expect(await teinteDe(p, z('machine'), 'figée depuis')).toBe('jaune');
+    for (const lot of ['N105', 'N106']) expect(await carte(p, lot)).toMatchObject({ bouge: false, texte: expect.stringContaining('lu à 15 h 20') as string });
+    expect(await p.manque('regarder', ['n’envoie plus rien depuis 15 h 20'])).toEqual([]);
+    expect(await p.manque('parcours', ['6 lots, 6 places'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Lot bloqué : carte [lot] à bord rouge de 2 px, « bloqué », première de sa rivière ; [regarder] et [phrase] le disent', async () => {
+    const p = await ouvrirSalle(vue((v) => {
+      Object.assign(lotDe(v, 'N106'), { signe: 'bloque', note: 'bloqué', actif: false, rang: 1 });
+      Object.assign(lotDe(v, 'N105'), { rang: 2 });
+      v.lots.sort((x, y) => Number(y.signe === 'bloque') - Number(x.signe === 'bloque'));
+      v.regarder.unshift({ niveau: 'rouge', sujet: 'N106', projet: 'gamma', texte: 'bloqué : push refusé au sha 94b1293', depuis: a('15:38') });
+      v.phrase = { etat: 'coince', titre: 'Ça coince', detail: '1 lot bloqué, le reste avance' };
+    }));
+    const c = (await carte(p, 'N106'))!;
+    expect(c.cadres).toContain('solid 2px rouge');
+    expect(c.texte).toMatch(/N106.*gamma.*bloqué/);
+    expect(c.bouge).toBe(false);
+    expect(await teinteDe(p, ETATS, 'bloqué')).toBe('rouge');
+    expect(c.y).toBeLessThan((await carte(p, 'N105'))!.y);
+    const barre = await surEcran(p, (px, l, x: number, y: number) => [...px.slice((y * l + x) * 4, (y * l + x) * 4 + 3)], Math.round(c.x + 5), Math.round(c.y + 10));
+    expect(teinte(barre), 'la barre est rouge sombre').toBe('rouge');
+    expect(await p.manque('regarder', ['7 à regarder', 'N106', 'gamma', 'bloqué : push refusé au sha 94b1293'])).toEqual([]);
+    expect(await p.manque('phrase', ['Ça coince', '1 lot bloqué, le reste avance'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Moteur arrêté : [phrase] jaune, « 1 place fermée », « 2 places fermées » dans [parcours], les lots partis continuent', async () => {
+    const p = await ouvrirSalle(moteurArrete());
+    expect(await p.manque('phrase', ['Moteur arrêté', 'depuis 14 h 00'])).toEqual([]);
+    expect(await teinteDe(p, z('phrase'), 'Moteur arrêté')).toBe('jaune');
+    expect(await p.manque('parcours', ['2 places fermées', '1 place fermée'])).toEqual([]);
+    expect(presents(await p.texte(z('parcours')), ['1 place libre', '2 places libres'])).toEqual([]);
+    expect(await p.manque('regarder', ['Moteur', 'arrêté depuis 14 h 00 : arrêt du soir'])).toEqual([]);
+    expect((await carte(p, 'N102'))!.bouge, 'un lot parti avance encore').toBe(true);
+  }, 60_000);
+
+  it('critère 10a, page coupée : « Coupé depuis » dans [connexion], tout reste affiché de [regarder] à [entree], rien ne bouge', async () => {
+    const p = await ouvrirSalle(vue());
+    const avant = await p.texte(z('parcours'));
+    p.serveur.couper();
+    await p.attendre('« Coupé depuis »', 25_000, () => document.querySelector('[data-testid="connexion"]')!.textContent!.includes('Coupé depuis'));
+    expect((await p.texte(z('connexion'))).replace(/[\s\u00a0\u202f]+/g, ' ')).toMatch(/Coupé depuis 15 h 4[23], dernières données affichées/);
+    expect(await teinteDe(p, z('connexion'), 'Coupé depuis')).toBe('rouge');
+    expect(await p.texte(z('parcours'))).toBe(avant);
+    expect(await p.manque('regarder', ['6 à regarder'])).toEqual([]);
+    expect(await animations(p)).toBe(0);
+  }, 60_000);
+
+  it('critère 10a, Correction en cours : carte [lot] pleine dans [correction], « 1 en cours, 0 en file », « 3 refus », barre sur la moyenne de Correction, les flèches coulent', async () => {
+    const p = await ouvrirSalle(correction());
+    expect(await p.manque('correction', ['N111', 'beta', '22 min', '3 refus'])).toEqual([]);
+    expect(await p.manque('parcours', ['1 en cours, 0 en file'])).toEqual([]);
+    const c = (await carte(p, 'N111'))!;
+    expect(c.cadres.filter((k) => k.startsWith('dashed'))).toEqual([]);
+    expect(c.bouge).toBe(true);
+    // 22 min pour une moyenne de 22 : la barre s'arrête à la moitié de la carte
+    const fond = await surEcran(p, (px, l, x: number, y: number, w: number) => [0.02, 0.35, 0.65, 0.98].map((k) => { const i = (y * l + Math.round(x + k * w)) * 4; return [px[i]!, px[i + 1]!, px[i + 2]!]; }), Math.round(c.x), Math.round(c.y + c.h / 2), c.w);
+    expect(fond[1], 'la barre va jusqu’à la moyenne').not.toEqual(fond[3]);
+    expect(Math.max(...fond[2]!.map((v, i) => Math.abs(v - fond[3]![i]!))), 'et pas au-delà').toBeLessThan(40);
+    // les deux flèches : un trait animé à gauche de « refusé » ou de « corrigé », sous Relecture
+    const coulent = await p.lire(() => {
+      const r = document.querySelector('[data-testid="relecture"]')!.getBoundingClientRect(), t = document.querySelector('[data-testid="correction"]')!.getBoundingClientRect();
+      return document.getAnimations().filter((x) => x.playState === 'running').map((x) => (x.effect as KeyframeEffect).target!.getBoundingClientRect())
+        .filter((b) => b.left >= r.left - 20 && b.right <= r.right + 20 && b.top >= r.top && b.bottom <= t.top + 40 && b.height > 20 && b.width < 12).length;
+    });
+    expect(coulent).toBe(2);
+    // en file seulement : tireté, sans mouvement
+    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', refus: 3, note: 'en file', rang: 1 })); }));
+    expect(await p.manque('parcours', ['0 en cours, 1 en file', '3 refus, en file'])).toEqual([]);
+    expect((await carte(p, 'N111'))!.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Entrée ratée : cartes [lot] jaunes « ratée » dans [entree], barrage « fermé », entrée groupée dans [regarder]', async () => {
+    const p = await ouvrirSalle(vue());
+    expect(await p.manque('entree', ['N109', 'N110', 'ratée', '1 h 32', '24 min'])).toEqual([]);
+    expect(await p.manque('parcours', ['Entrée', '2 lots ratés', 'fermé'])).toEqual([]);
+    expect(await teinteDe(p, z('parcours'), 'fermé')).toBe('jaune');
+    expect((await carte(p, 'N109'))!.cadres.filter((k) => k.endsWith('jaune'))).not.toEqual([]);
+    expect(await p.manque('regarder', ['2 lots restés dehors', 'N109, N110 : conformes, 1 h 32 au plus'])).toEqual([]);
+    // des entrées mêlées, puis toutes conformes : le barrage s'ouvre
+    const conforme = relecture('N112', { colonne: 'entree', note: 'conforme', rang: 3 });
+    await p.pousser(vue((v) => { v.lots.push(conforme); }));
+    expect(await p.manque('parcours', ['3 lots, dont 2 ratés', 'fermé'])).toEqual([]);
+    await p.pousser(vue((v) => { v.lots = [...v.lots.filter((l) => l.colonne !== 'entree'), conforme, { ...conforme, cle: 'beta:N113', lot: 'N113', rang: 4 }]; }));
+    expect(await p.manque('parcours', ['2 lots conformes'])).toEqual([]);
+    expect(presents(await p.texte(z('parcours')), ['fermé'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Plus de lots que de places : cadre tireté « en trop » sur la carte [lot], puis « + n autres » [machine-autres]', async () => {
+    const p = await ouvrirSalle(vue());
+    const c = (await carte(p, 'N104'))!;
+    expect(c.texte).toMatch(/N104.*5 min.*en trop/);
+    expect(c.cadres.filter((k) => k.startsWith('dashed') && k.endsWith('jaune'))).not.toEqual([]);
+    expect(await p.manque('regarder', ['nord', '4 lots pour 3 places'])).toEqual([]);
+    await p.pousser(vueChargee());
+    expect(await p.texte(z('machine-autres'))).toMatch(/^\+\s\d+\sautres$/);
+    expect(await teinteDe(p, z('machine-autres'), 'autre'), 'des cartes cachées sont en trop').toBe('jaune');
+  }, 60_000);
+
+  it('critère 10b, Durée > 6 h : « 23 h 29 » dans le tableau de [resultats], le haut du graphique reste à 6 h', async () => {
+    const p = await ouvrirSalle(vue());
+    expect(await p.manque('resultats', ['haut : 6 h'])).toEqual([]);
+    await p.clic(z('tableau-ouvrir'));
+    expect(await p.manque('detail', ['23 h 29', 'non mesuré'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Sans source déclarée : les colonnes de [parcours] viennent des seuls runs', async () => {
+    const p = await ouvrirSalle(sansSource());
+    expect(await p.lire((q: string) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).length, ETATS)).toBe(6);
+    expect(await p.manque('parcours', ['6 lots, 6 places', 'nord', 'sud', 'est'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10b, Sans source déclarée : [resultats] et ses [cadran] « non mesuré », aucune valeur, [temps] sans barre', async () => {
+    const p = await ouvrirSalle(sansSource());
+    const t = (await p.texte(z('resultats'))).replaceAll('’', '\'');
+    expect((t.match(/non mesuré/g) ?? []).length, 'intégrés, en ligne et les trois cadrans').toBeGreaterThanOrEqual(5);
+    expect(presents(t, ['0', '0 %', '0 min', '0 hier', 'zone rouge'])).toEqual([]);
+    expect(await p.manque('temps', ['non mesuré'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Sans configuration : une seule [machine] « locale », les mêmes zones', async () => {
+    const p = await ouvrirSalle(vue((v) => {
+      v.machines = [{ ...machineDe(v, 'nord'), nom: 'locale', libelle: '', creneaux: undefined }];
+      v.lots = v.lots.filter((l) => l.machine === 'nord').map((l) => ({ ...l, machine: 'locale' }));
+      v.complement = { lu: '', donnees: {} };
+      v.regarder = []; v.journee = [];
+    }));
+    expect(await p.lire(() => [...document.querySelectorAll('[data-testid="machine"] h3')].map((e) => e.textContent!.trim()))).toEqual(['locale']);
+    expect((await riviere(p, 'locale'))!.texte).toContain('4 lots');
+    expect(presents((await riviere(p, 'locale'))!.texte, ['3 places', '0 place', 'place libre'])).toEqual([]);
+    for (const zone of ['etat', 'regarder', 'afaire', 'evenements', 'relecture', 'correction', 'entree', 'legende']) expect(await p.texte(z(zone)), zone).not.toBe('');
+  }, 60_000);
+
+  it('critère 10a, Rien de lisible : le panneau « La salle ne peut rien lire » et sa raison, à la place de [parcours]', async () => {
+    // la forme que le serveur envoie pour une configuration fausse (test/salle-maquette-l1126.test.ts)
+    const erreur = 'cadence.yaml : salle.machines[1] : « lire » doit valoir local, ssh, fichier, commande (lu : « sshh »)';
+    const p = await ouvrirSalle(vue((v) => { v.erreur = erreur; }));
+    const ecran = await p.texte('body');
+    expect(presents(ecran, ['La salle ne peut rien lire', erreur])).toEqual(['La salle ne peut rien lire', erreur]);
+    expect(await p.texte(z('parcours'))).toBe('');
+    await p.pousser(vue());
+    expect(presents(await p.texte('body'), ['La salle ne peut rien lire'])).toEqual([]);
+    expect(await p.texte(z('parcours'))).not.toBe('');
+  }, 60_000);
+
+  it('critère 10b, Minuit : les totaux du jour de [resultats] passent à 0 sans recharger', async () => {
+    const p = await ouvrirSalle(vue());
+    await p.lire(() => { (window as unknown as { temoin: number }).temoin = 1; });
+    await p.pousser(vue((v) => {
+      v.maintenant = a('00:01', 1);
+      for (const m of v.machines) m.lu = v.maintenant;
+      v.performance.jours = [...v.performance.jours.slice(1), { jour: '2026-03-18', integres: 0, premierCoup: null, duree: null }];
+      Object.assign(v.chiffres.integres, { n: 0 });
+      Object.assign(v.chiffres.premierCoup, { n: 0, sur: 0, pourcent: null });
+      Object.assign(v.chiffres.delai, { minutes: null, lots: 0 });
+      v.chiffres.livraisons = { n: 0, hier: 4, liste: [] };
+      v.chiffres.enLigne = [];
+      v.evenements = [evenement('23:58', 'INTÉGRÉ', 'alpha:N211', 'sur la principale')];
+    }));
+    expect(await p.manque('etat', ['0 h 01'])).toEqual([]);
+    expect(await p.manque('connexion', ['En direct, 18 mars'])).toEqual([]);
+    expect(await p.manque('resultats', ['Intégrés aujourd’hui 0', '11 hier', 'En ligne aujourd’hui 0', '4 hier'])).toEqual([]);
+    expect(await p.lire(() => (window as unknown as { temoin?: number }).temoin), 'la page n’a pas été rechargée').toBe(1);
+  }, 60_000);
+});
+
+/** `sources` vide (§ 8) : ni journal, ni chiffre ; il reste les runs des machines. */
+function sansSource(): Vue {
+  return vue((v) => {
+    v.sources = []; v.evenements = []; v.regarder = []; v.moyennes = {};
+    v.lots = v.lots.filter((l) => l.machine);
+    const vide = premierChargement();
+    Object.assign(v, { performance: vide.performance, temps: vide.temps, chiffres: vide.chiffres });
+  });
+}

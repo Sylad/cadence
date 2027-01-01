@@ -347,6 +347,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.5",
     "eslint-plugin-sonarjs": "^4.2.3",
     "jscpd": "^4.3.0",

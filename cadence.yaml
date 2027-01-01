@@ -145,6 +145,13 @@ bounds:
   # règle nomme tous les tests test/salle-*.test.ts ; un test neuf de ce nom s'y ajoute (test/porte-rapide-active-l1293.test.ts le vérifie).
   - paths: ['templates/salle/**']
     tests:
+      - test/salle-acceptation-clavier.test.ts
+      - test/salle-acceptation-contraste.test.ts
+      - test/salle-acceptation-direct.test.ts
+      - test/salle-acceptation-etats.test.ts
+      - test/salle-acceptation-limites.test.ts
+      - test/salle-acceptation-resultats.test.ts
+      - test/salle-acceptation-tailles.test.ts
       - test/salle-affichages-l1297.test.ts
       - test/salle-chiffres-l1298.test.ts
       - test/salle-chiffres.test.ts

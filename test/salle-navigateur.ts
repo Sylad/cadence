@@ -87,10 +87,12 @@ async function retirerProfil(profil: string): Promise<void> {
 /**
  * Un onglet de Chrome sans tête, de `largeur` × `hauteur` px, lancé avec `envChrome()`. Son profil vit autant que Chrome, pas que le test qui l'ouvre :
  * `fermer` le retire une fois Chrome sorti ; jamais fermé, il part au ménage de fin de fichier (tempDir partagé, L1273).
+ * L1348 : `barres` garde les barres de défilement classiques (15 px de la largeur) ; `texte` est la taille de texte réglée dans le navigateur, en px.
  */
-export async function navigateur(largeur: number, hauteur = 1400) {
+export async function navigateur(largeur: number, hauteur = 1400, o: { barres?: boolean; texte?: number } = {}) {
   const profil = realpathSync(tempDir({ partage: true }));
-  const chrome: ChildProcess = spawn(CHROME!, ['--headless', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--hide-scrollbars',
+  const chrome: ChildProcess = spawn(CHROME!, ['--headless', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profil}`,
+    ...(o.barres ? [] : ['--hide-scrollbars']), ...(o.texte ? [`--blink-settings=defaultFontSize=${o.texte}`] : []),
     `--window-size=${largeur},${hauteur}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: envChrome() });
   const port = await new Promise<string>((ok, ko) => {
     let err = '';
@@ -102,10 +104,13 @@ export async function navigateur(largeur: number, hauteur = 1400) {
   await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
   let n = 0;
   const attentes = new Map<number, (r: Reponse) => void>();
-  ws.onmessage = (m) => { const r = JSON.parse(String(m.data)) as Reponse; if (r.id && attentes.has(r.id)) { attentes.get(r.id)!(r); attentes.delete(r.id); } };
+  const ecoutes: ((method: string, params: Record<string, unknown>) => void)[] = [];
+  ws.onmessage = (m) => { const r = JSON.parse(String(m.data)) as Reponse & { method?: string; params?: Record<string, unknown> }; if (r.method) for (const f of ecoutes) f(r.method, r.params ?? {}); if (r.id && attentes.has(r.id)) { attentes.get(r.id)!(r); attentes.delete(r.id); } };
   const envoyer = (method: string, params: Record<string, unknown> = {}) => new Promise<Reponse>((ok) => { const id = ++n; attentes.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
   await envoyer('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: 1, mobile: false });
   return {
+    /** Une commande du protocole de Chrome, et ce qu'il annonce de lui-même (`Network.requestWillBeSent`…) une fois son domaine ouvert (L1348). */
+    envoyer, ecouter: (f: (method: string, params: Record<string, unknown>) => void) => { ecoutes.push(f); },
     aller: async (url: string) => { await envoyer('Page.enable'); await envoyer('Page.navigate', { url }); },
     /** Évalue une expression (une promesse est attendue) et rend sa valeur ; une exception lève avec son message. */
     eval: async <T>(expression: string): Promise<T> => {

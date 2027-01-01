@@ -8633,14 +8633,18 @@ lots:
       - { date: 2026-12-31, text: "Absorbé par la Salle v3 (L1347, L1349 ; D-149) : à clore avec elle, ne pas coder à part" }
   - id: L1290
     title: "Un lot récurrent (every:) ne se perd plus : raf done le remet à faire avec last: au lieu de le clore, et un lot échu est tirable (cadence suivant, tour, moteur) et compté en ⚠ (vécu : 7 mises à jour mensuelles closes le 17-11, jamais reparties)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche demande C1 et C3 sur ol-companion L249, la consigne du run interdit de lire hors de son dossier ; le lot réel L746 de cadence suffit-il ? Recommandation : oui pour intégrer, puis jouer `raf todo L249` et `cadence suivant` sur ol-companion avant de relancer les récurrences closes." }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche demande C1 et C3 sur ol-companion L249, la consigne du run interdit de lire hors de son dossier ; le lot réel L746 de cadence suffit-il ? Recommandation : oui pour intégrer, puis jouer `raf todo L249` et `cadence suivant` sur ol-companion avant de relancer les 7 récurrences closes le 17-11." }
       - { date: 2026-12-30, text: "Entrée refusée le 30-12 à 19 h 52 par le cliquet de qualité : src/lead/lead.ts passe à 402 lignes (400 permises). Geste : sortir quelques lignes de lead.ts dans un module voisin, rejouer node scripts/qualite.mjs --contre main, puis revue-auto.sh suite. Branche lead/L1290, relue conforme." }
-    review: { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: 7224d4bda077229ec42e4f0cecf2483715f223d1, time: "19:52", instant: "2026-12-30T18:52:31.431Z" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto f58f325964484170115e05035615aba8463a975a (.cadence/revues/cadence-L1290.md), reporté sur main f034546d4", commit: f034546d4b17c85571364ed575a41fbb2c691365, time: "11:29", instant: "2027-01-01T10:29:38.464Z" }
+    prior_reviews:
+      - { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: 7224d4bda077229ec42e4f0cecf2483715f223d1, time: "19:52", instant: "2026-12-30T18:52:31.431Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1291
     title: "Lot à part de l'arbitrage de L1276 (.cadence/decisions/cadence-L1276.txt) : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'"
     status: done

@@ -20,28 +20,69 @@ interface Revue { depot: string; lot: string; sha: string; horsFiche: Defaut[]; 
  */
 type Geste = { titre: string } & ({ args: string[] } | { joindre: string });
 
+/**
+ * Un sous-lot qui porte un cas : au plan (`id` ; ouvert ou abandonné, un sous-lot clos ne compte pas, le cas est revenu), en attente, ou à ajouter
+ * (`neuf`, ses notes). `textes` : ce qu'il dit, écritures en attente comprises ; `avis` : ceux (revue, second avis) dont un défaut l'a reconnu ici.
+ */
+interface Connu { titre: string; textes: string[]; avis: Set<boolean>; id?: string; neuf?: string[] }
+
 const uneLigne = (t: unknown): string => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim() : '');
 const parent = (r: Pick<Revue, 'lot'>): string => r.lot.split('/')[0]!;
 
 /** Les défauts hors fiche du fichier de revue. */
 export const horsFicheDe = (fichier: string): Defaut[] => (existsSync(fichier) ? sousLotsDeRevue(readFileSync(fichier, 'utf8')) : []);
 
-/**
- * Le titre du sous-lot, qui dit aussi si deux défauts sont le même cas : le fichier sans ses numéros de ligne (ils bougent d'une passe à l'autre ; le
- * lieu complet est dans la note) et le scénario entier ; sans scénario, la commande qui le montre.
- */
-function titre(r: Pick<Revue, 'lot'>, d: Defaut): string {
+/** Le début du titre d'un sous-lot : le fichier sans ses numéros de ligne (ils bougent d'une passe à l'autre ; le lieu complet est dans la note). */
+function tete(r: Pick<Revue, 'lot'>, d: Defaut): string {
   const ou = uneLigne(d.ou).replace(/:\d+(?:[-:]\d+)*/g, '');
-  return `Hors fiche de ${parent(r)}${ou ? ` (${ou})` : ''} : ${uneLigne(d.scenario) || uneLigne(d.preuve)}`;
+  return `Hors fiche de ${parent(r)}${ou ? ` (${ou})` : ''} : `;
 }
 
-const preuve = (d: Defaut): string => `preuve : ${uneLigne(d.preuve)} ;`;
-const note = (r: Pick<Revue, 'sha' | 'lot'>, d: Defaut): string => `défaut ${d.id} de la revue auto ${r.sha.slice(0, 9)} de ${r.lot}, hors de sa fiche${d.ou ? `, ${uneLigne(d.ou)}` : ''} ; `
-  + `${preuve(d)} sortie : ${uneLigne(d.sortie)}`;
+/** Le scénario entier ; sans scénario, la commande qui le montre. */
+const scenario = (d: Defaut): string => uneLigne(d.scenario) || uneLigne(d.preuve);
+const titre = (r: Pick<Revue, 'lot'>, d: Defaut): string => `${tete(r, d)}${scenario(d)}`;
+/** Vrai pour un défaut du second avis (moteur-revues.ts préfixe ses ids) : son `D1` n'est pas celui de la revue. */
+const duSecondAvis = (d: Defaut): boolean => d.id.startsWith('avis2-');
 
-/** Les écritures en attente (plan tenu par un programme) portent-elles déjà ce défaut, titre et preuve ? */
-const enAttente = (attente: string[][], t: string, d: Defaut, id?: string): boolean => attente.some((argv) => argv.some((a) => a.includes(preuve(d)))
-  && (argv.includes(t) || (!!id && argv[0] === 'note' && argv.includes(id))));
+const preuve = (d: Defaut): string => `preuve : ${uneLigne(d.preuve)} ;`;
+/** La preuve et ce qu'elle a montré : ce qui reconnaît un cas redit en d'autres mots. */
+const montre = (d: Defaut): string => `${preuve(d)} sortie : ${uneLigne(d.sortie)}`;
+const formulation = (d: Defaut): string => `scénario : ${scenario(d)}`;
+
+/** La note d'un défaut sur le sous-lot `sous` ; titré en d'autres mots, elle garde aussi les siens. */
+const note = (r: Pick<Revue, 'sha' | 'lot'>, d: Defaut, sous: string): string => `défaut ${d.id} de la revue auto ${r.sha.slice(0, 9)} de ${r.lot}, hors de sa fiche${d.ou ? `, ${uneLigne(d.ou)}` : ''} ; `
+  + `${montre(d)}${sous === titre(r, d) ? '' : ` ; ${formulation(d)}`}`;
+
+/** `texte` porte-t-il `morceau` en entier, et non comme le début d'un plus long ? `suites` : ce qui peut le suivre dans une note. */
+const porte = (texte: string, morceau: string, suites: string[]): boolean => texte.split(morceau).slice(1).some((s) => s === '' || suites.some((x) => s.startsWith(x)));
+
+/** Les sous-lots du lot déjà au plan ou en attente. */
+function connus(r: Omit<Revue, 'cli'>): Connu[] {
+  const attente = readPending(r.depot).map((w) => w.argv);
+  const avis = (t: string): Set<boolean> => new Set(r.horsFiche.filter((d) => titre(r, d) === t).map(duSecondAvis));
+  const auPlan = planLoader(r.depot)().lots().filter((l) => l.parent === parent(r) && l.status !== 'done').map((l) => ({
+    titre: l.title, id: l.id, avis: avis(l.title),
+    textes: [...l.notes.map((n) => n.text), ...attente.filter((a) => a[0] === 'note' && a.includes(l.id)).flat()],
+  }));
+  const enAttente = attente.flatMap((a) => {
+    const t = a[0] === 'add' ? a.find((x) => x.startsWith(`Hors fiche de ${parent(r)} `)) : undefined;
+    return t === undefined ? [] : [{ titre: t, textes: a, avis: avis(t) }];
+  });
+  return [...auPlan, ...enAttente];
+}
+
+/**
+ * Le sous-lot qui porte déjà ce cas : même titre (fichier et scénario entier) ; sinon, redit en d'autres mots par l'autre avis ou une autre passe, même
+ * fichier, même preuve et même sortie. Un avis ne redit pas deux fois : ses deux ids sont deux cas.
+ */
+function memeCas(tous: Connu[], r: Pick<Revue, 'lot'>, d: Defaut): Connu | undefined {
+  return tous.find((c) => c.titre === titre(r, d))
+    ?? tous.find((c) => !c.avis.has(duSecondAvis(d)) && c.titre.startsWith(tete(r, d)) && c.textes.some((x) => porte(x, montre(d), [' | ', ' ; scénario : '])));
+}
+
+/** `c` dit-il déjà la preuve de ce défaut et, titré en d'autres mots, sa formulation ? */
+const dejaDit = (c: Connu, r: Pick<Revue, 'lot'>, d: Defaut): boolean => c.textes.some((x) => x.includes(preuve(d)))
+  && (c.titre === titre(r, d) || c.textes.some((x) => porte(x, formulation(d), [' | '])));
 
 /** La fenêtre qu'exige `plan.requirePlanned` d'un sous-lot dont le lot n'en a pas ; le moteur n'en choisit pas, le lead l'ajuste. */
 function fenetre(r: Omit<Revue, 'cli'>): { refus: string; args: string[] } | null {
@@ -54,26 +95,29 @@ function fenetre(r: Omit<Revue, 'cli'>): { refus: string; args: string[] } | nul
   }
 }
 
-/** Le sous-lot du lot qui porte ce cas : ouvert ou abandonné. Un sous-lot clos ne compte pas, le cas est revenu. */
-const memeCas = (lots: Lot[], r: Pick<Revue, 'lot'>, t: string): Lot | undefined => lots.find((l) => l.parent === parent(r) && l.title === t && l.status !== 'done');
-
 /**
- * Ce qui manque au plan, relu maintenant : un ajout par cas neuf (ses preuves en note), une note par preuve neuve d'un cas qui a déjà son sous-lot,
- * jointe à son ajout quand il attend encore. Les ajouts à joindre viennent d'abord : un raf joué applique l'attente.
+ * Ce qui manque au plan, relu maintenant : un ajout par cas neuf (ses preuves en note) ; d'un cas qui a déjà son sous-lot, ce qu'il n'en dit pas
+ * encore (preuve, formulation), en note ou joint à son ajout en attente. Les ajouts à joindre viennent d'abord : un raf joué applique l'attente.
  */
 function gestes(r: Omit<Revue, 'cli'>): Geste[] {
   if (!r.horsFiche.length) return [];
-  const lots = planLoader(r.depot)().lots(), attente = readPending(r.depot).map((w) => w.argv);
-  const neufs = new Map<string, Defaut[]>(), notes: Geste[] = [], joints: Geste[] = [];
+  const tous = connus(r), joints: Geste[] = [], notes: Geste[] = [];
   for (const d of r.horsFiche) {
-    const t = titre(r, d), la = memeCas(lots, r, t);
-    if (enAttente(attente, t, d, la?.id)) continue;
-    if (!la && attente.some((a) => a[0] === 'add' && a.includes(t))) joints.push({ titre: t, joindre: note(r, d) });
-    else if (!la) neufs.set(t, [...(neufs.get(t) ?? []), d]);
-    else if (!la.notes.some((n) => n.text.includes(preuve(d)))) notes.push({ args: ['note', la.id, '--', note(r, d)], titre: t });
+    const c = memeCas(tous, r, d), sous = c?.titre ?? titre(r, d), texte = note(r, d, sous);
+    if (!c) {
+      tous.push({ titre: sous, textes: [texte], avis: new Set([duSecondAvis(d)]), neuf: [texte] });
+      continue;
+    }
+    c.avis.add(duSecondAvis(d));
+    if (!c.neuf && dejaDit(c, r, d)) continue;
+    c.textes.push(texte);
+    if (c.neuf) c.neuf.push(texte);
+    else if (c.id) notes.push({ titre: sous, args: ['note', c.id, '--', texte] });
+    else joints.push({ titre: sous, joindre: texte });
   }
-  const planned = neufs.size ? fenetre(r)?.args ?? [] : [];
-  const ajouts = [...neufs].map(([t, ds]) => ({ args: ['add', '--under', parent(r), ...planned, `--note=${ds.map((d) => note(r, d)).join(' | ')}`, '--', t], titre: t }));
+  const neufs = tous.filter((c) => c.neuf);
+  const planned = neufs.length ? fenetre(r)?.args ?? [] : [];
+  const ajouts = neufs.map((c) => ({ titre: c.titre, args: ['add', '--under', parent(r), ...planned, `--note=${c.neuf!.join(' | ')}`, '--', c.titre] }));
   return [...joints, ...ajouts, ...notes];
 }
 
@@ -96,6 +140,9 @@ function joindre(r: Revue, t: string, texte: string): boolean {
   }
   return false;
 }
+
+/** L'id au plan du sous-lot titré `t`, ouvert ou abandonné. */
+const idAuPlan = (lots: Lot[], r: Pick<Revue, 'lot'>, t: string): string | undefined => lots.find((l) => l.parent === parent(r) && l.title === t && l.status !== 'done')?.id;
 
 /**
  * Écrit au plan ce qui y manque et rend ce que la ligne du salon en dit. Un refus de raf n'arrête rien : la revue se note quand même, la cause est
@@ -124,7 +171,7 @@ export function creerSousLots(r: Revue): string {
       r.refusSousLot = `raf ${g.args[0]} refusé : ${uneLigne(x.sortie)}`;
       continue;
     }
-    const id = memeCas(planLoader(r.depot)().lots(), r, g.titre)?.id;
+    const id = idAuPlan(planLoader(r.depot)().lots(), r, g.titre);
     if (readPending(r.depot).length > avant) enFile.add(g.titre);
     else if (id) touches.add(id);
   }

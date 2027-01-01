@@ -156,17 +156,17 @@ export function isReleaseOnly(sha: string, root: string): boolean {
   const files = changedFiles(root, sha);
   // Les noms d'abord : un fichier hors version refuse le commit sans qu'aucun contenu ne soit lu.
   if (!files.length || !files.every((f) => CHANGELOG.test(f) || WHATS_NEW.test(f) || README.test(f) || VERSION_JSON.test(f) || isFragmentPath(f))) return false;
-  return (
-    files.length > 0 &&
-    files.every((f) => {
-      if (CHANGELOG.test(f) || WHATS_NEW.test(f)) return true;
-      if (isFragmentPath(f)) return fileAt(root, sha, f) === null;
-      if (README.test(f)) return withoutWhatsNew(fileAt(root, `${sha}^`, f)) === withoutWhatsNew(fileAt(root, sha, f));
-      if (!VERSION_JSON.test(f)) return false;
-      const before = sansVersion(fileAt(root, `${sha}^`, f));
-      return before !== null && before === sansVersion(fileAt(root, sha, f));
-    })
-  );
+  return files.every((f) => isReleaseChange(f, () => fileAt(root, `${sha}^`, f), () => fileAt(root, sha, f)));
+}
+
+/** Ce que `cadence release` change dans ce fichier, et rien d'autre ; `avant` et `apres` : son texte, null s'il est absent, lu seulement au besoin. */
+export function isReleaseChange(f: string, avant: () => string | null, apres: () => string | null): boolean {
+  if (CHANGELOG.test(f) || WHATS_NEW.test(f)) return true;
+  if (isFragmentPath(f)) return apres() === null;
+  if (README.test(f)) return withoutWhatsNew(avant()) === withoutWhatsNew(apres());
+  if (!VERSION_JSON.test(f)) return false;
+  const before = sansVersion(avant());
+  return before !== null && before === sansVersion(apres());
 }
 
 /** Le commit a été acquitté par « raf ignore » : par son sha, ou par son sujet exact. */

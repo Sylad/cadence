@@ -10,10 +10,10 @@ import { writeUnlessDry } from '../plan/plan-dry.js';
 export const DOCS_RELEASE_FILE = '.cadence/docs-release.yaml';
 
 const ENTETE = ' Documents relus contre leurs sources (docs.release de cadence.yaml), écrit par « cadence docs confirm ».\n'
-  + ' sources : empreinte du contenu relu ; un changement de source l\'annule. sha : le commit relu.';
+  + ' sources : empreinte du document et de ses sources relus ; un changement de source l\'annule. sha : le commit relu.';
 
-/** Une confirmation : le commit relu, l'empreinte du contenu des sources à ce commit, le jour et la raison. */
-export interface Confirmation { sha: string; sources: string; date: Day; reason: string }
+/** Une confirmation : le commit relu, l'empreinte du document et de ses sources à ce commit, le jour et la raison. */
+interface Confirmation { sha: string; sources: string; date: Day; reason: string }
 
 const CHAMPS = ['sha', 'sources', 'date', 'reason'] as const;
 
@@ -50,8 +50,6 @@ export function ecrireConfirmation(root: string, document: string, c: Confirmati
     doc.contents = doc.createNode({}) as never;
     doc.commentBefore ??= ENTETE;
   }
-  // toujours entre guillemets : un sha tout en chiffres se relirait en nombre
-  const noeud = doc.createNode(c, { defaultStringType: 'QUOTE_DOUBLE', defaultKeyType: 'PLAIN' } as never);
-  doc.set(document, noeud);
+  doc.set(document, doc.createNode(c)); // yaml met entre guillemets un texte qui se relirait en nombre ou en date
   writeUnlessDry(join(root, DOCS_RELEASE_FILE), doc.toString({ lineWidth: 0 }));
 }

@@ -1547,8 +1547,8 @@
 ## Documents à relire avant une version (L1364)
 
 - Clé `docs.release` de `cadence.yaml` (`doc`, `from`), lue par `lireRelease` (`src/docsync/docs-config.ts`, stricte) ; sans elle, `cadence release` ne change pas.
-- Calcul : `etatDocs` (`src/docsync/docs-release.ts`), lu dans les commits depuis la dernière version, jamais dans les fichiers modifiés non commités. Paire claire et sombre : `pendantDe`.
-- Confirmations : `.cadence/docs-release.yaml` (`src/docsync/docs-release-file.ts`), lues au commit HEAD ; écrites par `cadence docs confirm <doc> --reason "<vérifié contre quoi>"` (`src/cli/docs-command.ts`). Une confirmation tient par l'empreinte des sources : un rebase ne l'annule pas, un changement de source si.
+- Calcul : `etatDocs` (`src/docsync/docs-release.ts`), lu dans les commits depuis la dernière version, jamais dans les fichiers modifiés non commités. Paire claire et sombre : `pendantDe`, `pendantSeul`, `pendantRetire`. Un changement du document ne compte que si HEAD le garde (`commitsGardes`) ; une fusion ne couvre qu'elle-même.
+- Confirmations : `.cadence/docs-release.yaml` (`src/docsync/docs-release-file.ts`), lues au commit HEAD ; écrites par `cadence docs confirm <doc> --reason "<vérifié contre quoi>"` (`src/cli/docs-command.ts`). Une confirmation tient par l'empreinte du document et de ses sources : un rebase ne l'annule pas, un changement de source si.
 - Arrêt : `documentsRelus` (`src/release/release.ts`), avant toute porte, en `--dry-run` comme en vrai, et à la reprise `--suite` tant que le tag n'est pas poussé.
 - Commit de confirmation seul = commit de plan (`isDocsReleaseFile`, `src/plan/plan-side.ts` ; `isPlanOnly`, `src/plan/audit.ts`).
 - Piège : confirmer en dernier. `src/cli.ts` et `v2/src/run/**` sont sources de plusieurs documents ; une correction faite après annule la confirmation.

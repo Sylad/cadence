@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { ecrireConfirmation, lireConfirmations } from '../src/docsync/docs-release-file.js';
-import { etatDocs, pendantDe } from '../src/docsync/docs-release.js';
+import { etatDocs, lignesPerimes, pendantDe } from '../src/docsync/docs-release.js';
 import { readDocsConfig } from '../src/docsync/docs-config.js';
 import { isPlanOnly } from '../src/plan/audit.js';
 import { planLoader } from '../src/plan/plan-config.js';
@@ -339,6 +339,206 @@ describe('cadence docs confirm', () => {
     const mele = change(dir, 'docs: documents relus avant la version', FICHIER, 'src/cli.ts');
     const plan = planLoader(dir)();
     expect([seul, mele].map((s) => isPlanOnly(s, plan, dir))).toEqual([true, false]);
+  });
+});
+
+const fusionner = (dir: string, branche: string, ...options: string[]) =>
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@e.invalid', 'merge', '-q', '--no-ff', '-m', 'fusion', ...options, branche], { cwd: dir, encoding: 'utf8' });
+/** Une branche ouverte sur HEAD ; rend le nom de celle qu'on quitte. */
+const brancher = (dir: string, nom: string): string => {
+  const base = git(dir, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(dir, 'checkout', '-q', '-b', nom);
+  return base;
+};
+const annuler = (dir: string, sha: string) => git(dir, '-c', 'user.name=t', '-c', 'user.email=t@e.invalid', 'revert', '--no-edit', sha);
+
+describe('docs.release : histoires réelles d\'un dépôt (fusion, revert, rebase, renommage, clone)', () => {
+  it('une source revenue au contenu confirmé, le document changé entre-temps : la confirmation ne vaut plus', async () => {
+    const dir = depot();
+    const r = [{ doc: ['README.md'], from: ['src/cli.ts'] }]; // un document sans pendant : l'empreinte du pendant masquerait la faute
+    change(dir, 'refactor: cli', 'src/cli.ts');
+    await confirmer(dir, 'README.md');
+    commiter(dir);
+    const b = change(dir, 'feat: commande en plus', 'src/cli.ts');
+    change(dir, 'docs: commande en plus', 'README.md');
+    expect(perimes(dir, r)).toEqual([]);
+    annuler(dir, b);
+    expect(perimes(dir, r)).toEqual(['README.md']);
+  });
+
+  it('une source changée puis remise à son contenu publié ne sonne pas ; le document corrigé puis annulé, si', () => {
+    const dir = depot();
+    annuler(dir, change(dir, 'feat: run', RUN));
+    expect(perimes(dir)).toEqual([]);
+    change(dir, 'feat: run', RUN);
+    const doc = change(dir, 'docs: run', CLAIR, SOMBRE);
+    expect(perimes(dir)).toEqual([]);
+    annuler(dir, doc);
+    expect(perimes(dir)).toEqual([SOMBRE, CLAIR]);
+  });
+
+  it('une fusion qui jette la correction du document le laisse périmé', () => {
+    const dir = depot();
+    const base = brancher(dir, 'lot');
+    change(dir, 'feat: run', RUN);
+    change(dir, 'docs: run', CLAIR, SOMBRE);
+    git(dir, 'checkout', '-q', base);
+    change(dir, 'docs: autre', CLAIR, SOMBRE);
+    expect(fusionner(dir, 'lot').status).toBe(1);
+    git(dir, 'checkout', '--ours', CLAIR, SOMBRE);
+    commiter(dir, 'fusion : document de la branche principale gardé');
+    expect(perimes(dir)).toEqual([SOMBRE, CLAIR]);
+  });
+
+  it('une fusion qui récrit le document ne couvre pas une source changée avant elle', () => {
+    const dir = depot();
+    const base = brancher(dir, 'lot');
+    change(dir, 'docs: branche', CLAIR, SOMBRE);
+    git(dir, 'checkout', '-q', base);
+    change(dir, 'docs: autre', CLAIR, SOMBRE);
+    const sha = change(dir, 'feat: run', RUN);
+    expect(fusionner(dir, 'lot').status).toBe(1);
+    for (const f of [CLAIR, SOMBRE]) write(dir, f, 'les deux textes réunis\n');
+    commiter(dir, 'fusion : conflit du document résolu');
+    expect(etatDocs(dir, regles).perimes.map((p) => [p.document, p.commits.map((c) => c.sha)])).toEqual([[SOMBRE, [sha]], [CLAIR, [sha]]]);
+  });
+
+  it('une fusion qui écrit les deux côtés d\'une paire ne rattrape pas le côté en retard', () => {
+    const dir = depot();
+    const base = brancher(dir, 'lot');
+    change(dir, 'chore: à côté', 'ailleurs.ts');
+    git(dir, 'checkout', '-q', base);
+    change(dir, 'docs: clair seul', CLAIR);
+    fusionner(dir, 'lot', '--no-commit');
+    for (const f of [CLAIR, SOMBRE]) write(dir, f, 'écrit dans la fusion\n');
+    commiter(dir, 'fusion : paire récrite');
+    expect(perimes(dir)).toEqual([SOMBRE]);
+  });
+
+  it('une source changée dans le commit de fusion même compte, avec ce commit', () => {
+    const dir = depot();
+    const base = brancher(dir, 'lot');
+    change(dir, 'chore: à côté', 'ailleurs.ts');
+    git(dir, 'checkout', '-q', base);
+    change(dir, 'chore: autre', 'autre.ts');
+    fusionner(dir, 'lot', '--no-commit');
+    write(dir, RUN, 'changé dans la fusion\n');
+    commiter(dir, 'fusion');
+    expect(etatDocs(dir, regles).perimes[0]).toMatchObject({ sources: [RUN], commits: [{ sha: git(dir, 'rev-parse', 'HEAD'), sujet: 'fusion' }] });
+  });
+
+  it('une source renommée hors des motifs compte sous son ancien nom', () => {
+    const dir = depot();
+    mkdirSync(join(dir, 'ailleurs'));
+    git(dir, 'mv', RUN, 'ailleurs/run.ts');
+    commit(dir, 'refactor: déplacé', AT);
+    expect(etatDocs(dir, regles).perimes.map((p) => p.sources)).toEqual([[RUN], [RUN]]);
+  });
+
+  it('un pendant confirmé le reste après un rebase : un changement d\'un seul côté est suivi de la même façon', async () => {
+    const dir = depot();
+    const base = brancher(dir, 'lot');
+    change(dir, 'docs: clair seul', CLAIR);
+    await confirmer(dir, SOMBRE, 'couleur propre au clair');
+    commiter(dir);
+    git(dir, 'checkout', '-q', base);
+    change(dir, 'chore: à côté', 'ailleurs.ts');
+    git(dir, 'checkout', '-q', 'lot');
+    git(dir, '-c', 'user.name=t', '-c', 'user.email=t@e.invalid', 'rebase', '-q', base);
+    expect(perimes(dir)).toEqual([]);
+    change(dir, 'docs: sombre seul', SOMBRE);
+    expect(perimes(dir)).toEqual([CLAIR]);
+  });
+
+  it('un pendant supprimé ou renommé met l\'autre dans la liste, qui le dit, jusqu\'à sa confirmation', async () => {
+    for (const geste of [['rm', '-q', SOMBRE], ['mv', SOMBRE, 'docs/autre-dark.svg']]) {
+      // la règle ne nomme que les sombres : le clair est couvert comme pendant, même son sombre parti
+      const dir = depot(CLE.replace('fonctionnement-lot-*.svg', '*-dark.svg'));
+      change(dir, 'docs: une autre paire', 'docs/b-dark.svg', 'docs/b-light.svg');
+      git(dir, ...geste);
+      change(dir, 'docs: un seul reste', CLAIR);
+      const r = await cli(dir, 'release', 'minor', '--dry-run');
+      expect([r.code, r.out], geste[0]).toEqual([1, expect.stringContaining(`${SOMBRE} n'est plus dans le dépôt`)]);
+      expect((await confirmer(dir, CLAIR, 'le sombre est retiré exprès')).code).toBe(0);
+      commiter(dir);
+      expect((await cli(dir, 'release', 'minor', '--dry-run')).code, geste[0]).toBe(0);
+    }
+  });
+
+  it('deux documents aux mêmes sources et commits gardent chacun leur raison d\'être listés', () => {
+    const dir = depot();
+    change(dir, 'docs: clair seul', CLAIR);
+    const etat = etatDocs(dir, [...regles, { doc: ['README.md'], from: [CLAIR] }]);
+    const lignes = lignesPerimes(dir, etat);
+    expect(lignes).toContain('  README.md');
+    expect(lignes[lignes.indexOf(`  ${SOMBRE}`) + 1]).toContain(`${CLAIR} a changé sans ${SOMBRE}`);
+  });
+
+  it('un clone superficiel est refusé avec la commande qui le complète ; elle suffit', async () => {
+    const dir = depot();
+    change(dir, 'feat: run', RUN);
+    change(dir, 'chore: à côté', 'ailleurs.ts');
+    git(dir, 'push', '-q', 'origin', 'HEAD');
+    const clone = join(tempDir(), 'clone');
+    git(dir, 'clone', '-q', '--depth', '1', `file://${git(dir, 'remote', 'get-url', 'origin')}`, clone);
+    const refus = await cli(clone, 'release', 'minor', '--dry-run');
+    expect(refus.code).toBe(2);
+    const commande = /git fetch [-\w ]*\w/.exec(refus.err)![0];
+    git(clone, ...commande.split(' ').slice(1));
+    expect(perimes(clone)).toEqual([SOMBRE, CLAIR]);
+  });
+
+  it('un chemin à espace : la commande imprimée se tape telle quelle', () => {
+    const dir = depot();
+    change(dir, 'docs: page', 'docs/le run.md');
+    git(dir, 'tag', 'v1.2.4');
+    git(dir, 'push', '-q', 'origin', 'HEAD', 'v1.2.4');
+    change(dir, 'feat: run', RUN);
+    const lignes = lignesPerimes(dir, etatDocs(dir, [{ doc: ['docs/le run.md'], from: [RUN] }]));
+    const commande = lignes.find((l) => l.includes('cadence docs confirm'))!;
+    const mots = execFileSync('bash', ['-c', `cadence() { printf '%s\\n' "$@"; }; ${commande}`], { encoding: 'utf8' }).split('\n');
+    expect(mots.slice(0, 3)).toEqual(['docs', 'confirm', 'docs/le run.md']);
+  });
+});
+
+describe('docs.release : version préparée, pas encore commitée', () => {
+  it('la confirmation conseillée à la reprise passe quand seul le numéro de version d\'une source attend son commit ; un autre changement, non', async () => {
+    const dir = depot('docs:\n  release:\n    - doc: README.md\n      from: [package.json, src/cli.ts]\n');
+    change(dir, 'feat: cli', 'src/cli.ts');
+    const paquet = (o: object) => write(dir, 'package.json', `${JSON.stringify({ name: 'outil-essai', version: '1.3.0', ...o }, null, 2)}\n`);
+    paquet({ bin: 'x' });
+    expect((await confirmer(dir, 'README.md')).err).toContain('package.json pas encore commité');
+    paquet({});
+    expect(await confirmer(dir, 'README.md')).toMatchObject({ code: 0 });
+    git(dir, 'add', FICHIER);
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@e.invalid', 'commit', '-qm', 'docs: relus', '--', FICHIER], { cwd: dir });
+    commiter(dir, 'release: 1.3.0');
+    expect(etatDocs(dir, [{ doc: ['README.md'], from: ['package.json', 'src/cli.ts'] }], '1.3.0').perimes).toEqual([]);
+  });
+
+  it('un commit au sujet d\'une version qui change aussi le produit compte', () => {
+    const dir = depot();
+    change(dir, 'release: 1.3.0', RUN);
+    expect(etatDocs(dir, regles, '1.3.0').perimes).toHaveLength(2);
+  });
+
+  it('à la reprise, le commit de la version reprise ne compte pas comme un changement de source', () => {
+    const dir = depot('docs:\n  release:\n    - doc: README.md\n      from: [package.json]\n');
+    write(dir, 'package.json', `${JSON.stringify({ name: 'outil-essai', version: '1.3.0' }, null, 2)}\n`);
+    commiter(dir, 'release: 1.3.0');
+    const out: string[] = [];
+    try {
+      releaseMarquee({ rest: [], suite: true, dryRun: false, root: dir, today: DAY, out: (l) => out.push(l) });
+    } catch { /* la suite de la reprise (CI, push) n'est pas l'objet */ }
+    expect(out.join('\n')).toContain('release --suite : reprise de 1.3.0');
+    expect(out.join('\n')).not.toContain('à relire');
+  });
+
+  it('docs confirm refuse une option qu\'il ne lit pas, sans rien écrire', async () => {
+    const dir = depot();
+    change(dir, 'feat: run', RUN);
+    const r = await cli(dir, 'docs', 'confirm', CLAIR, '--reason', 'relu', '--dry-run');
+    expect([r.code, r.err, existsSync(join(dir, FICHIER))]).toEqual([2, expect.stringContaining('--dry-run'), false]);
   });
 });
 

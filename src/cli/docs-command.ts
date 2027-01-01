@@ -1,10 +1,11 @@
 // L1364 : `cadence docs confirm <doc> --reason "<vérifié contre quoi>"` (docs/releasing.md) — le document a été relu contre ses sources, il reste juste.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { readDocsConfig } from '../docsync/docs-config.js';
 import { COMMANDE_COMMIT, etatDocs, type EtatDocs, raisonVide } from '../docsync/docs-release.js';
 import { DOCS_RELEASE_FILE, ecrireConfirmation, lireConfirmations, texteConfirmations } from '../docsync/docs-release-file.js';
-import { git } from '../git.js';
+import { fileAt, git } from '../git.js';
+import { isReleaseChange } from '../plan/audit.js';
 import { RafError } from '../plan/plan.js';
 import type { EarlyCtx } from './context.js';
 
@@ -20,11 +21,19 @@ function trouver(c: EarlyCtx, nom: string, etat: EtatDocs): string {
   return vus[0]!;
 }
 
-/** Les fichiers modifiés ou neufs de l'arbre de travail, chemins depuis la racine ; un renommage y met ses deux noms. */
-const nonCommites = (root: string): string[] =>
-  git(root, ['status', '--porcelain', '-z', '-uall', '--no-renames']).split('\0').filter(Boolean).map((l) => l.slice(3));
+/**
+ * Les fichiers modifiés ou neufs de l'arbre de travail, chemins depuis la racine ; un renommage y met ses deux noms. Ce qu'une version préparée y a écrit
+ * (le numéro de version) ne compte pas : `cadence release --suite` conseille cette commande avant le commit de version.
+ */
+const nonCommites = (root: string): string[] => {
+  const lu = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : null);
+  return git(root, ['status', '--porcelain', '-z', '-uall', '--no-renames']).split('\0').filter(Boolean).map((l) => l.slice(3))
+    .filter((f) => !isReleaseChange(f, () => fileAt(root, 'HEAD', f), () => lu(f)));
+};
 
 function confirmer(c: EarlyCtx, nom: string): number {
+  const autre = Object.keys(c.values).find((o) => o !== 'reason');
+  if (autre) throw new RafError(`docs confirm : --${autre} ne va pas avec cette commande (${USAGE})`);
   const raison = c.values.reason;
   if (raisonVide(raison)) throw new RafError(`docs confirm : --reason dit contre quoi le document a été vérifié, avec tes mots (${USAGE})`);
   const config = join(c.root, 'cadence.yaml');

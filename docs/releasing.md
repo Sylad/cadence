@@ -113,13 +113,20 @@ the document, the sources and the commits. One listed document stops the command
 
 - the document is wrong: fix it and commit it. A commit that changes the source and the document together counts as done;
 - the document is still right: `cadence docs confirm <doc> --reason "<checked against what>"` records the sha it was reread at, the reason and a
-  fingerprint of its sources in `.cadence/docs-release.yaml`, then prints the command that commits this file. The release reads the committed file only.
-  A source that changes again cancels the confirmation.
+  fingerprint of the document and its sources in `.cadence/docs-release.yaml`, then prints the command that commits this file. The release reads the
+  committed file only. A source that changes again cancels the confirmation; a rebase does not.
+
+What counts is what the version would publish: a document and sources back to their published content are not listed, a fix that a merge dropped does not
+count, and a merge that rewrites the document does not stand for a rereading of the sources changed before it.
 
 A light and a dark version of one image (`x-light.svg` and `x-dark.svg`, `clair` and `sombre` too) change together: one changed without the other is
-listed. `cadence release --suite` without a level, which resumes a prepared version, checks again until the tag is pushed.
+listed, and so is the one left when the other is removed or renamed.
 
-Everything is read in the commits: an uncommitted fix does not count, and `docs confirm` refuses while the document or one of its sources is uncommitted.
+`cadence release --suite` without a level, which resumes a prepared version, checks again until the tag is pushed.
+
+Everything is read in the commits: an uncommitted fix does not count, and `docs confirm` refuses while the document or one of its sources is uncommitted
+(the version number a prepared release has just written excepted). A shallow clone that misses commits since the latest version is refused (exit code 2)
+with the command that completes it.
 A pattern that matches no tracked file is refused (exit code 2), so a renamed page does not leave the check silently. Without the key, nothing changes.
 Cadence does not judge whether a page is true: it says which ones to reread. Declare the files a document really speaks of; a list as wide as the
 repository would ring at every version.

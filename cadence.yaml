@@ -20,7 +20,7 @@ docs:
     - doc: docs/fonctionnement-service-*.svg
       from: [scripts/mise-en-service.mjs]
     - doc: docs/quickstart-*.svg
-      from: [src/plan/plan-init.ts, src/cli/lead-commands.ts, v2/src/run/cli.ts, skills/lead/SKILL.md, skills/deliver/SKILL.md]
+      from: [src/plan/plan-init.ts, src/cli/lead-commands.ts, v2/src/run/cli.ts, skills/deliver/SKILL.md]
     - doc: docs/with-your-tools-*.svg
       from: [src/plan/plan-config.ts, src/plan/plan-commit.ts, src/docsync/docs-config.ts, src/hook/hook.ts, src/deliver/deliver.ts]
     # l'image fixe et l'image animée de la salle

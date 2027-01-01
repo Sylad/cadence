@@ -1,5 +1,15 @@
 # Carte
 
+## Fournée L1337 : le tirage, sa vitesse et ce qu'il écarte (L1337, L1129, L1097, L1121, L1226)
+
+- Workflow : `leadTourEntries(…, portee)` (src/lead/lead.ts) ; `tirage` (`cadence suivant`, moteur) saute l'audit de dérive, l'avis de revue et l'état affiché, `tour` calcule tout. Les versions de fichiers se lisent par lots (`filesAt`, src/git.ts) : jamais un appel git par lot, plafond 50 dans test/suivant.test.ts.
+- Mesures L1337 (3 tirages par côté, node v22.23.5, banc de deux clones du plan de cadence, charge 1,4 à 3,4) : `suivant` 32,5 / 33,0 / 32,5 s avant, 4,1 / 3,7 / 3,8 s après ; `lead tour` 33,5 / 32,5 / 35,2 s avant, 9,1 / 9,5 / 9,0 s après. Il reste au tour l'audit (3,5 s), que lui affiche. Le vrai dossier parent n'a pas été mesuré.
+- Un lot dont le titre ou `after:` nomme un lot ouvert du même plan attend (src/lead/prealable.ts, L1129) ; `lead tour` et `lead release` ne l'offrent pas non plus (`sansPrealable`). Le titre ne dit que quel lot, le statut vient du plan. Piège : « sorti de Lx » retient aussi ; lancer le lot à la main. Un surnom de projet (« pandora L83 ») se lit comme un lot d'ici.
+- « non tirable » : en tête de note, ou `drawable: false` au plan (`nonDrawable`, src/lead/tirage.ts, L1097). Au milieu d'une note, il n'écarte plus.
+- `reserve` (L1121) : les machines de `moteur.affinite` quand celle d'ici (`etat: registre`) n'en est pas ; la garde « hors ordre » (v2/src/run/ordre.ts) passe ce lot, et `lancement:` choisit parmi elles seulement (`permises`).
+- Écran (CLI) : « projet : dépôt plein, N lots attendent (…) » à la ligne `tirables` (src/lead/depots-pleins.ts, L1226) ; une machine sans réponse est dite, `lead release` l'attend 5 s au plus, créneaux déjà écrits.
+- Retrait d'un lot : dans l'ordre inverse des commits (L1226, L1121, L1097, L1129, L1337) ; seuls L1226 et L1097 se retirent isolément sans conflit.
+
 ## Mise en service : la copie qu'un processus vivant a chargée (L1389)
 
 - Workflow : à chaque bascule du lien `service`, scripts/mise-en-service.mjs note (scripts/copies-tenues.mjs, `noterTenues`, avant puis après) chaque processus dont un argument mène à une copie par un lien, dans `<root>/tenues/<pid>-<départ>-<boot>.json`. La purge garde ces copies (`copiesTenues`) tant que le processus vit ; un zombie est mort. `copiesUtilisees` ne voit que les chemins directs (cwd, argument qui nomme `releases/<sha>`).

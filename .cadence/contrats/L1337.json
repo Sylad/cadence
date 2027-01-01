@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "FOURNÉE de corrections en un seul run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "suivre la fiche tmp/fiches/cadence-L1337.md (L1337, L1129, L1097, L1121, L1226)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "un commit par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:11"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "une seule porte à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La porte est jouée par le run après ma session ; je ne l'ai pas lancée."
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tous tenus sauf lead tour sous 5 s (9 à 10 s sur le banc) et le retrait isolé de L1337, L1129 et L1121 ; le vrai dossier parent n'est pas mesuré."
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-creneau-libre-l927.test.ts:83"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la fiche ne pose aucune question."
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:9"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:9"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun écran web touché, aucune capture."
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune sonde ni capture."
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:49"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:93"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune commande de la fournée n'écrit d'état ; le tirage relit le plan à l'ouverture du dépôt."
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Le binaire cadence est interdit dans la session : les commandes sont jouées par run() en test, et `cadence run` conseillé par les messages n'a pas été lancé."
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu : la décision manquante (L1113, drawable: false) est posée dans le dernier commit, le plan n'est pas modifié ; aucun fichier ne le prouve."
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La ligne est dans le message du dernier commit, pas dans un fichier : question sur L1113 (drawable: false)."
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Chaque série de trois tient dans 15 min, mais les mesures ont été refaites après les corrections de relecture ; le total n'a pas été chronométré."
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Un passage de trop : les tests des trois fichiers ont été rejoués commit par commit après regroupement des corrections, pour vérifier que chaque commit tient."
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu (aucune suite entière jouée), mais aucun fichier commité ne le prouve ; joués : les tests des fichiers touchés et leurs voisins."
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu : consigne donnée au relecteur ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, élargi aux 180 fichiers de test qui citent les commandes touchées ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun rouge de porte dans cette session."
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la demande ne mesure ni la porte ni la suite."
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune mesure de porte demandée."
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait pendant la session et par la relecture ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:119"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:119"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:122"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:130"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:67"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:115"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:115"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:271"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:49"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:108"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:49"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Les messages sont comparés en test, mais `cadence run` n'a pas été tapé : binaire interdit dans la session."
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune clé de cache neuve ; filesAt lit par sha et chemin exacts (test/git.test.ts)."
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:6"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:161"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Pour toute garde qui lit un verdict (src/push/push-review.ts), jouer conforme, non conforme, indécis, déployé et vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune garde lisant un verdict de revue n'est modifiée."
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "sur plan natif et plan en lecture seule",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : même raison que le point 47."
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Faite (une relecture, 6 défauts) ; dite dans le dernier commit, aucun fichier ne le prouve."
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait (sous-agent neuf general-purpose) ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "4 défauts corrigés sur 6 ; restent L1113 (décision du lead) et le retrait isolé de trois lots en conflit."
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:123"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce run n'est pas une correction de revue."
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu (une seule) ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La ligne est dans le message du dernier commit, pas dans un fichier."
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "viser moins\n  de 5 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "suivant tient (3,5 à 4,1 s sur le banc) ; lead tour reste à 9 à 10 s (33 s avant) : il affiche l'audit, 3,5 s à lui seul. Mesures dans .cadence/carte.md."
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "option qui les saute",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:185"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "reste\n      prochainLot, 13,7 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:165"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Introduction",
       "citation": "Un seul run, une seule session, une seule porte, une seule relecture pour 5 lots du même endroit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Une session et une relecture ; la porte reste à jouer par le run."
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Méthode, 1",
       "citation": "Pour chaque lot, d'abord montrer que le défaut existe encore sur main (commande ou test rouge)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait pour les cinq lots (tests rouges vus d'abord) ; un rouge ne laisse pas de fichier commité."
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Méthode, 1",
       "citation": "Déjà corrigé : ne rien coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun des cinq défauts n'était déjà corrigé."
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Méthode, 1",
       "citation": "donner la commande qui le prouve et le sha qui l'a corrigé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun des cinq défauts n'était déjà corrigé."
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Méthode, 2",
       "citation": "UN commit par lot, indépendant des autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Un commit par lot, chacun compile et passe ses tests dans la série, mais L1337, L1129 et L1121 partagent des lignes avec les suivants."
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Méthode, 2",
       "citation": "message `fix(Lx): …` avec SON identifiant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu : voir git log ; un message de commit n'est pas un fichier."
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Méthode, 2",
       "citation": "Chaque commit doit pouvoir être retiré seul",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "git revert essayé sur les cinq : sans conflit pour L1226 et L1097, en conflit pour L1337, L1129 et L1121 ; retirer dans l'ordre inverse des commits."
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Méthode, 2",
       "citation": "Deux lots qui disent la même chose : un seul commit qui cite les deux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun doublon parmi les cinq lots."
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Méthode, 3",
       "citation": "Entre deux lots, seulement les tests des fichiers touchés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, voir le point 26 ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Méthode, 3",
       "citation": "La porte ne joue qu'une fois, à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La porte est jouée par le run, après ma session."
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Méthode, 4",
       "citation": "Un lot qui résiste plus de 30 min se laisse de côté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun lot laissé de côté."
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Méthode, 4",
       "citation": "le dire, rendre les autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun lot laissé de côté."
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Méthode, 5",
       "citation": "Rapport final, une ligne par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Le rapport est le message final de la session, pas un fichier."
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Méthode, 5",
       "citation": "corrigé | déjà corrigé (preuve) | laissé (raison), sha, test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Le rapport est le message final de la session, pas un fichier."
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Méthode, 6",
       "citation": "Lire d'abord TOUS les lots et les fichiers communs, puis coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait ; aucun fichier commité ne le prouve."
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Méthode, 6",
       "citation": "ne pas relire un fichier déjà lu, sauf s'il a changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Non contrôlé : je ne peux pas l'affirmer pour toute la session."
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Méthode, 7",
       "citation": "Un seul fichier changelog.d/ par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1337.md:1"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Méthode, 7",
       "citation": "Aucun autre lot du plan n'est touché",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu : .cadence/raf.yaml n'est pas modifié par la fournée ; une absence n'a pas de ligne à citer."
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Fichiers attendus",
       "citation": "Fichiers attendus : src/lead/suivant.ts, src/lead/suivant-runs.ts, src/lead/ (tour), garde « hors ordre » de v2/src/run/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/ordre.ts:4"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Lots",
       "citation": "chaque mesure ou attendu écrit est un critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Chaque mesure est traitée ; lead tour sous 5 s n'est pas atteint, et les mesures « 0 run », « 0 lot », « 0 refus » ne se lisent qu'en service."
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Lots, L1337",
       "citation": "viser moins de 5 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "suivant tient sur le banc ; lead tour est à 9 à 10 s (voir le point 59)."
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Lots, L1337, Note",
       "citation": "option qui les saute",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:185"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Lots, L1337, Note",
       "citation": "reste prochainLot, 13,7 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:165"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Lots, L1129",
       "citation": "ne pas tirer un lot dont le titre ou une clé after: nomme un lot pas encore intégré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:49"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Lots, L1129",
       "citation": "une clé after: nomme un lot pas encore intégré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:67"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Lots, L1129",
       "citation": "mesure : 0 run rendu « lot préalable non fait »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Mesure à lire en service ; le cas vécu (L1046 et L1047) est couvert par test/tirage.test.ts."
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Lots, L1097",
       "citation": "un titre qui cite un AUTRE lot (« reprend avatar-pandora L83, non tirable là-bas ») écarte le lot à tort",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:137"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Lots, L1097",
       "citation": "Ne reconnaître que le marqueur en tête de note datée (« non tirable (date) : … »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:137"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Lots, L1097",
       "citation": "ou un champ drawable: false",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tirage.test.ts:161"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Lots, L1097",
       "citation": "Mesure : 0 lot écarté dont aucune note ne commence par le marqueur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La règle est testée (test/tirage.test.ts) ; la mesure sur les vrais plans se lit en service."
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Lots, L1121",
       "citation": "ne pas désigner un projet que la machine courante ne peut pas lancer",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-ordre-l930.test.ts:79"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Lots, L1121",
       "citation": "délégué seulement, D-57",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:93"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Lots, L1121",
       "citation": "réservé à une autre machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-ordre-l930.test.ts:95"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Lots, L1121",
       "citation": "Mesure : 0 refus hors ordre qui désigne un lot non lançable sur la machine (moteur.log / sorties de run)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Mesure à lire en service dans moteur.log ; le refus vécu du 09-12 est couvert par v2/test/run-garde-ordre-l930.test.ts."
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Lots, L1226",
       "citation": "écarte ou marque « dépôt plein » les lots d'un dépôt qui a déjà ses runs (L892, 2 par dépôt)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:239"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Lots, L1226",
       "citation": "(et lead release)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:239"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Lots, L1226",
       "citation": "Critère : test avec deux runs vivants dans un dépôt",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/ressources-libres.test.ts:239"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Lots, L1226, Note",
       "citation": "fichiers : src/,test/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/depots-pleins.ts:16"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Complément du lead, P1",
       "citation": "`cadence suivant` sur le dossier parent rend en moins de 10 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Mesuré sur un banc de deux clones (3,5 à 4,1 s) ; le vrai dossier parent est hors du dossier permis, non mesuré. Le relecteur a mesuré 6,2 s sur 14 clones."
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Complément du lead, P1",
       "citation": "but : 5 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Atteint sur le banc (3,5 à 4,1 s), pas chez le relecteur sur 14 clones, machine chargée (6,2 s) ; vrai dossier parent non mesuré."
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Complément du lead, P1",
       "citation": "sortie identique octet pour octet à celle d'avant sur le même état",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Identique octet pour octet pour L1337 seul (cmp sur le banc et sur les 14 clones) ; avec les autres lots la sortie change, c'est leur but. Aucun test commité ne compare à l'ancienne version."
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Complément du lead, P2",
       "citation": "Un test compte les appels git de `suivant` sur un dépôt d'essai à 50 lots et 50 commits",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:165"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Complément du lead, P2",
       "citation": "échoue si le compte croît avec le nombre de lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:165"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Complément du lead, P2",
       "citation": "plafond écrit dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/suivant.test.ts:137"
+      }
     }
   ],
   "alertes": []

@@ -9079,6 +9079,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Cause mesurée le 31-12 : suivant.ts:187, 231 et 309 appellent leadTourEntries (38,5 s sur 54), dont audit de dérive 15,2 s et avis de revue 13,2 s que suivant ne lit pas ; option qui les saute ; reste prochainLot, 13,7 s." }
+      - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : L1113 a « non tirable par le moteur » au milieu d'une note, que la règle de L1097 ne lit plus : il passe premier du tirage. Poser `drawable: false` sur L1113 au plan avant la mise en service ? Recommandation : oui." }
   - id: L1338
     title: "remote-gate : porte.gate.overflow sans effet depuis 3.0.0, clé et page à retirer"
     status: dropped

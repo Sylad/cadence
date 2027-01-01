@@ -555,9 +555,11 @@ The room reads the state files and the sources every 2 s:
 - Measured by `test/salle-moteur-l1126.test.ts` outside any browser: one read of 30 runs and a 2,000-line source under 200 ms;
   the server, idle with a page connected, under 2 % of one core.
 - A line of a log is cut and dated once; what is drawn from the lines is kept until they change (L1347). Measured on 2027-01-01 (node 22, 40 s after
-  60 s of run, 3 machines, 5 runs, an 8 MiB log that gains two lines meanwhile, one client, load 6 to 11 on 32 cores), the server and its
-  children took 1.68, 1.95 and 1.77 % of one core; 4.95, 4.27 and 5.50 % before. On a busier computer each step takes longer: 2.75 % at a load of 17,
-  against 6.15 % before, measured together.
+  60 s of run, 3 machines, 5 runs, an 8 MiB log that gains two lines meanwhile, one client, 32 cores), the server and its children took 1.75, 1.75 and
+  1.95 % of one core at a load of 10 to 13, with the calculations of L1382; 1.37, 1.20 and 1.50 % without them, measured together. On a busier computer
+  each step takes longer: 2.60 % at a load of 24, against 1.70 %.
+- The totals of a log move forward with the lines added to it; a test compares them, step by step, with a count from zero
+  (`test/salle-rangees.test.ts`).
 - Every 5 s the stream sends the event `vie`, with the time of the last view: a page tells a quiet room from a dead server.
 - Measured in headless Chrome by `test/salle-mouvement-l1126.test.ts`: 300 views in a row (runs that advance, leave and arrive)
   leave the page with the same number of DOM nodes and the same kept state as after 50, and a heap that grew by less than 1 MB.

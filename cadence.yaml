@@ -177,6 +177,7 @@ bounds:
       - test/salle-porte-longue-l1208.test.ts
       - test/salle-porte-rouge-l1259.test.ts
       - test/salle-questions-l1189.test.ts
+      - test/salle-rangees.test.ts
       - test/salle-rayures-l1210.test.ts
       - test/salle-revue-11-12-l1126.test.ts
       - test/salle-revue-l1126.test.ts

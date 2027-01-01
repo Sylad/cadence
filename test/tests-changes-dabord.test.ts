@@ -170,8 +170,11 @@ it('après une suite rouge, aucune étape de la CI ne continue : ni condition qu
   type Tache = { needs?: string; if?: string; 'continue-on-error'?: unknown; steps?: Tache[] };
   const jobs = ['tests.yml', 'publish.yml'].map((f) => (parse(readFileSync(join(REPO, '.github/workflows', f), 'utf8')) as { jobs: Record<string, Tache> }).jobs);
   const taches = jobs.flatMap((j) => Object.values(j)).flatMap((t) => [t, ...(t.steps ?? [])]);
-  // sans always(), failure() ni cancelled() dans sa condition, GitHub saute l'étape dès qu'une précédente est rouge
-  expect(taches.filter((t) => /\b(always|failure|cancelled)\s*\(/.test(String(t.if ?? '')) || (t['continue-on-error'] ?? false) !== false)).toEqual([]);
+  // sans always(), failure(), cancelled() ni success() dans sa condition, GitHub saute l'étape dès qu'une précédente est rouge
+  const passeOutre = (t: Tache) => /\b(always|failure|cancelled|success)\s*\(/i.test(String(t.if ?? '')) || (t['continue-on-error'] ?? false) !== false;
+  for (const si of ['always()', '${{ failure() }}', '!cancelled()', "success() || github.ref_type == 'branch'", 'Always ()']) expect(passeOutre({ if: si }), si).toBe(true);
+  expect(passeOutre({ 'continue-on-error': true })).toBe(true);
+  expect(taches.filter(passeOutre)).toEqual([]);
   expect(jobs[1]!.publish!.needs).toBe('node-minimal');
 });
 

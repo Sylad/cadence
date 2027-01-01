@@ -1517,5 +1517,5 @@
 ## Mots en trop et raison de `raf drop` (L1385)
 - Table `ARGUMENTS` et `refusArguments` (src/plan/arguments-raf.ts) : les mots lus par chaque commande de `COMMAND_TABLES` ; `dispatch` (src/cli.ts) refuse avant la mise en attente et avant toute lecture. Une commande neuve sans ligne rougit test/arguments-raf.test.ts. `max: null` = la suite est lue en entier.
 - `raf drop` : un lot, sa raison derrière `--reason` ; le refus rend la commande à coller, la raison tapée reprise. `--reason` sans valeur : rattrapé dans `lireCommande`.
-- Attente (src/cli/attente-commands.ts, `malFormee`) : une écriture d'avant L1385 devenue refusée est écartée en la disant ; `cadence lead tour` (`pendingLot`) ne la compte pas.
+- Attente (src/cli/attente-commands.ts, `malFormee`) : une écriture d'avant L1385 devenue refusée est écartée en la disant ; `cadence lead tour` (`pendingLot`) ne la compte pas. Un `start` en attente se lit par `lotDemarre` (src/plan/started-elsewhere.ts), jamais par `argv[1]`.
 - Reste ignorée : une option que la commande ne lit pas (`raf start L1 --reason x`).

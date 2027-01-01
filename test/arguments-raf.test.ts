@@ -6,8 +6,9 @@ import { OPTIONS_RAF } from '../scripts/options-raf.mjs';
 import { COMMAND_TABLES, run } from '../src/cli.js';
 import { ARGUMENTS, type Forme } from '../src/plan/arguments-raf.js';
 import { planLoader } from '../src/plan/plan-config.js';
+import { startedElsewhere } from '../src/plan/started-elsewhere.js';
 import { holdRepo, readPending } from '../src/repo/repo-held.js';
-import { gitRepo } from './helpers.js';
+import { gitRepo, tempDir } from './helpers.js';
 import { lotsDuPlanReel } from './plan-reel.js';
 
 // Les mots qu'attend chaque commande (src/plan/arguments-raf.ts). Vécu le 31-12 : `raf drop L1131 "raison"`, sans --reason, a abandonné six lots et jeté
@@ -86,6 +87,21 @@ describe('raf drop : la raison est obligatoire', () => {
   it('une raison qui porte apostrophe, guillemets et $ ressort intacte de la commande donnée', async () => {
     const raison = `l'écran "salle" n'a plus de $HOME`;
     expect(conseillee((await raf(projet(), 'drop', 'L1131', raison)).err)).toEqual(['drop', 'L1131', '--reason', raison]);
+  });
+
+  it.each(['- fait autrement', '--force ne sert plus'])('une raison qui commence par un tiret (%s) : la commande donnée passe telle quelle', async (raison) => {
+    const dir = projet();
+    expect((await raf(dir, ...conseillee((await raf(dir, 'drop', 'L1131', '--', raison)).err))).code).toBe(0);
+    expect(planLoader(dir)().lots().find((l) => l.id === 'L1131')!.notes?.map((n) => n.text)).toEqual([`abandonné : ${raison}`]);
+  });
+
+  it.each(['--file', '--config'])('%s : la commande donnée vise le même plan', async (option) => {
+    const dir = projet();
+    writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n`);
+    const fichier = option === '--file' ? PLAN : 'cadence.yaml';
+    const r = await raf(dir, 'drop', 'L1131', 'fait autrement', option, fichier);
+    expect(r.code).toBe(2);
+    expect(conseillee(r.err)).toEqual(['drop', 'L1131', '--reason', 'fait autrement', option, fichier]);
   });
 
   it('une autre erreur de ligne de commande garde son message', async () => {
@@ -175,5 +191,20 @@ describe('branche tenue par un run', () => {
     expect(existsSync(join(dir, '.cadence/plan-en-attente.yaml')) ? readPending(dir) : []).toEqual([]);
     const statuts = (JSON.parse((await raf(dir, 'list', '--json')).out) as { id: string; status: string }[]).map((l) => `${l.id} ${l.status}`);
     expect(statuts).toEqual(['L1131 todo', 'L1147 todo', 'L1162 dropped', 'L1163 todo']);
+  });
+
+  it('un start à deux lots laissé en attente par une ancienne version ne compte pas comme démarré, et se retape', async () => {
+    const dir = projet(), rendre = holdRepo(dir, 'porte', 'cadence verify --gate');
+    const attente = (...argvs: string[][]) => writeFileSync(join(dir, '.cadence/plan-en-attente.yaml'), argvs.map((a) => `- { date: "2026-12-31T09:00:00.000Z", tenu: porte, argv: ${JSON.stringify(a)} }\n`).join(''));
+    try {
+      attente(['start', 'L1131', 'L1147'], ['--json', 'start', 'L1162']);
+      expect([...startedElsewhere(dir, tempDir())]).toEqual([['L1162', 'raf start en attente']]);
+      expect((await raf(dir, 'start', 'L1162')).err).toContain('L1162 : raf start déjà en attente');
+      const r = await raf(dir, 'start', 'L1131');
+      expect(r.code, r.err).toBe(0);
+      expect(readPending(dir).map((w) => w.argv)).toContainEqual(['start', 'L1131']);
+    } finally {
+      rendre();
+    }
   });
 });

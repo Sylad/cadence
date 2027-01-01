@@ -21,6 +21,7 @@ import { passAlreadyClosed, startWouldDropReview } from './passage.js';
 import { regleCloture } from '../../scripts/attente-fin-run.mjs';
 import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
 import { refusArguments } from '../plan/arguments-raf.js';
+import { lotDemarre } from '../plan/started-elsewhere.js';
 import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
@@ -380,7 +381,7 @@ function checked(command: string, argv: string[], c: EarlyCtx, run: Run, holder:
     return { args: [], note: '', avis: [] };
   }
   // Joué à blanc, un second start du même lot dirait « déjà doing » : le message nomme l'attente, où est le premier.
-  if (command === 'start' && readPending(c.root).some((w) => w.argv[0] === 'start' && w.argv[1] === c.rest[0])) throw new RafError(`${c.rest[0]} : raf start déjà en attente (raf attente le montre)`);
+  if (command === 'start' && c.rest[0] && readPending(c.root).some((w) => lotDemarre(w.argv) === c.rest[0])) throw new RafError(`${c.rest[0]} : raf start déjà en attente (raf attente le montre)`);
   const played = checkPlayed(argv, c, run, holder);
   if (command !== 'review' || c.rest[0] === 'enable') return { args: [], ...played };
   return { args: seenArgs(reviewedAt(buildCtx({ ...c, command }).loadPlan(), c.root, c.rest[0]!)), ...played };

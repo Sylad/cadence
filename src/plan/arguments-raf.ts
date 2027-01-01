@@ -129,7 +129,10 @@ const nommes = (mots: readonly string[]): string => `${mots.length > 1 ? 'argume
 /** La raison tapée sans --reason : un seul mot en trop, qui contient une espace (aucun identifiant n'en contient) ; sinon null, elle reste à écrire. */
 const raisonOubliee = (trop: readonly string[]): string | null => (trop.length === 1 && /\s/.test(trop[0]!.trim()) ? trop[0]!.trim() : null);
 
-/** `raf drop` sans raison écrite, ou avec un mot en trop : le refus et la commande à coller, qui reprend la raison tapée quand il y en a une. */
+/** Une option et sa valeur, à coller dans un shell ; `--opt='- x'` quand la valeur commence par un tiret, que raf prendrait sinon pour une option. */
+const optionEcrite = (nom: string, valeur: string): string => `--${nom}${valeur.startsWith('-') ? '=' : ' '}${shellQuote(valeur)}`;
+
+/** `raf drop` sans raison écrite, ou avec un mot en trop : le refus et la commande à coller, qui reprend la raison tapée et le plan visé. */
 function refusDrop(rest: readonly string[], values: Valeurs): string | null {
   const id = rest[0]?.trim() ?? '', trop = rest.slice(1);
   const raison = typeof values.reason === 'string' ? values.reason.trim() : '';
@@ -139,7 +142,8 @@ function refusDrop(rest: readonly string[], values: Valeurs): string | null {
   if (!raison) fautes.push(values.reason === undefined ? 'raison absente' : 'raison vide');
   if (!fautes.length) return null;
   const tapee = raison || raisonOubliee(trop);
-  const commande = `raf drop ${id ? shellQuote(id) : '<id>'} --reason ${tapee ? shellQuote(tapee) : '"pourquoi"'}`;
+  const plan = (['file', 'config'] as const).flatMap((o) => (typeof values[o] === 'string' ? [optionEcrite(o, values[o])] : []));
+  const commande = ['raf drop', id ? shellQuote(id) : '<id>', tapee ? optionEcrite('reason', tapee) : '--reason "pourquoi"', ...plan].join(' ');
   return `raf drop : ${fautes.join(', ')} ; un seul lot par commande, sa raison derrière --reason — usage : ${commande}`;
 }
 

@@ -44,7 +44,7 @@ describe('revue L893 r1 (M2) : une écriture est jouée à blanc avant sa mise e
     try {
       const todo = raf(dir, 'todo', 'L1');
       expect(todo.code).toBe(2);
-      expect(todo.err).toMatch(/L1 a 1 commit\(s\) qui le citent .*refusé avant la mise en attente/);
+      expect(todo.err).toMatch(/refusé avant la mise en attente.*L1 a 1 commit\(s\) qui le citent /);
       // Une transition refusée (raf status sans plan.states) : même refus.
       expect(raf(dir, 'status', 'L2', '--back').code).toBe(2);
       expect(raf(dir, 'note', 'L2', 'ensuite').code).toBe(0);

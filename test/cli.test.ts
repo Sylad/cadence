@@ -10,12 +10,14 @@ import { holdRepo, readPending } from '../src/repo/repo-held.js';
 import { docText } from './docs-text.js';
 import { lotsDuPlanReel } from './plan-reel.js';
 
-function raf(dir: string, ...argv: string[]) {
+const raf = (dir: string, ...argv: string[]) => rafEnv({}, dir, ...argv);
+
+function rafEnv(env: Record<string, string>, dir: string, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
   const code = run(argv, {
     cwd: dir,
-    env: { RAF_TODAY: '2026-09-28' },
+    env: { RAF_TODAY: '2026-09-28', ...env },
     out: (l) => out.push(l),
     err: (l) => err.push(l),
     now: () => new Date('2026-09-28T09:30:00'),
@@ -128,7 +130,9 @@ describe('raf public', () => {
         expect(r.code).toBe(2);
         expect(r.err).toContain('titre public absent');
         expect(readPending(dir)).toEqual([]);
-        const [argv] = conseillees(r.err.replace(/ — refusé avant la mise en attente.*$/, ''));
+        expect(r.err).toMatch(/^raf: refusé avant la mise en attente, rien n'y est ajouté : raf add --visible/);
+        // La commande finit la ligne : collée jusqu'au bout, elle est lue par le shell.
+        const [argv] = conseillees(r.err);
         expect(raf(dir, ...argv!).out).toContain('mis en attente');
       } finally {
         rendre();
@@ -151,6 +155,64 @@ describe('raf public', () => {
       for (const id of ['L495', 'L496']) expect(r.out).toContain(`⚠ ${id} est visible sans titre public, accepté à la mise en attente — raf public ${id} "titre public"`);
       expect(r.out).not.toContain('et non L495 annoncé');
       expect(raf(dir, 'public', 'L495', 'titre public').code).toBe(0);
+    });
+
+    /** Un titre public arrive au plan pendant que des écritures attendent. */
+    const titrer = (dir: string, fichier = PLAN) => {
+      const f = join(dir, fichier);
+      writeFileSync(f, readFileSync(f, 'utf8').replace('    status:', '    public: Un titre\n    status:'));
+      commit(dir, 'chore: titre public');
+    };
+
+    it('un titre public arrivé pendant l\'attente ne défait pas l\'ajout accepté : les écritures suivantes le voient, la sienne comprise', () => {
+      const dir = plan('L494'), rendre = holdRepo(dir, 'porte', 'cadence verify --gate');
+      try {
+        expect(raf(dir, 'add', 'A', '--visible').out).toContain('id prévu : L495');
+        titrer(dir);
+        expect(raf(dir, 'note', 'L495', 'suite')).toMatchObject({ code: 0, err: '' });
+        expect(raf(dir, 'public', 'L495', 'Mon titre')).toMatchObject({ code: 0, err: '' });
+        expect(raf(dir, 'add', 'B').out).toContain('id prévu : L496');
+        // L'écriture neuve, elle, est toujours refusée.
+        expect(raf(dir, 'add', 'C', '--visible').err).toContain('titre public absent');
+        expect(raf(dir, 'visible', 'L496', 'on').err).toContain('n\'a pas de titre public');
+      } finally {
+        rendre();
+      }
+    });
+
+    it('l\'oubli dit à l\'application nomme le plan de l\'écriture (--file, --config)', () => {
+      const dir = plan('L494');
+      writeFileSync(join(dir, 'autre.yaml'), planText(dir));
+      writeFileSync(join(dir, 'autre-cadence.yaml'), 'plan: {}\n');
+      commit(dir, 'chore: autre plan');
+      const rendre = holdRepo(dir, 'porte', 'cadence verify --gate');
+      const ou = ['--file', 'autre.yaml', '--config', 'autre-cadence.yaml'];
+      try {
+        for (const argv of [['add', 'A', '--visible', '--estimate', '2'], ['add', 'B'], ['visible', 'L496', 'on']]) expect(raf(dir, ...argv, ...ou).out).toContain('mis en attente');
+      } finally {
+        rendre();
+      }
+      titrer(dir, 'autre.yaml');
+      const r = raf(dir, 'attente', 'appliquer');
+      for (const id of ['L495', 'L496']) expect(r.out, r.err).toContain(`— raf public ${id} "titre public" --file autre.yaml --config autre-cadence.yaml\n`);
+      expect(raf(dir, 'public', 'L495', 'titre public', ...ou).code).toBe(0);
+      expect(readFileSync(join(dir, 'autre.yaml'), 'utf8')).toContain('public: titre public');
+    });
+
+    it('plan nommé par RAF_FILE : la commande conseillée le nomme, elle écrit le même plan sans la variable', () => {
+      const dir = plan('L401', 'L494'), defaut = planText(dir), autre = () => readFileSync(join(dir, 'autre.yaml'), 'utf8');
+      writeFileSync(join(dir, 'autre.yaml'), defaut);
+      for (const argv of [['add', 'A', '--visible'], ['visible', 'L494', 'on']]) {
+        // L494 est visible au plan réel : il ne l'est plus ici.
+        if (argv[0] === 'visible') expect(raf(dir, 'visible', 'L494', 'off', '--file', 'autre.yaml').code).toBe(0);
+        const avant = autre(), r = rafEnv({ RAF_FILE: 'autre.yaml' }, dir, ...argv);
+        expect(r.code).toBe(2);
+        for (const conseil of conseillees(r.err)) expect(raf(dir, ...conseil).code).toBe(0);
+        expect(autre()).not.toBe(avant);
+        expect(planText(dir)).toBe(defaut);
+      }
+      // --file l'emporte sur la variable, comme pour la commande tapée.
+      expect(rafEnv({ RAF_FILE: 'ailleurs.yaml' }, dir, 'add', 'B', '--visible', '--file', 'autre.yaml').err).not.toContain('ailleurs');
     });
   });
 });

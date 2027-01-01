@@ -71,7 +71,7 @@ describe('L828 : raf add mis en attente annonce l id prévu, l application dit u
     try {
       const r = raf(dir, 'add', 'Trois', '--id', 'L2');
       expect(r.code).toBe(2);
-      expect(r.err).toMatch(/déjà pris : L2 — prochain id libre : L3.*refusé avant la mise en attente/);
+      expect(r.err).toMatch(/refusé avant la mise en attente.*déjà pris : L2 — prochain id libre : L3/);
     } finally {
       unhold();
     }

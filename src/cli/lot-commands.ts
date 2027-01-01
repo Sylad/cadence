@@ -10,12 +10,12 @@ import { short } from '../plan/check.js';
 import { isDay } from '../dates.js';
 import { markClosedLot } from '../deliver/deliver-close.js';
 import { PLAN_ACTIONS } from '../plan/plan-commit.js';
-import { attenteAppliquee, printUncommittedPlan } from '../plan/plan-uncommitted.js';
+import { dejaEnAttente, printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import { resolveCommit } from '../git.js';
 import { loadEntries } from '../news/news.js';
 import { addLot } from './cli-add.js';
 import { declaredFor } from '../plan/resources.js';
-import { refusVisibleSansTitre } from '../plan/titre-public.js';
+import { avecPlanNomme, oubliAccepte, refusVisibleSansTitre } from '../plan/titre-public.js';
 import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { retenuParLeMoteur } from '../lead/hors-moteur.js';
@@ -24,25 +24,25 @@ import { type Ctx, knownLot, touchedLot } from './context.js';
 import { closePass, followupsAtStart, passToClose } from './passage.js';
 
 /**
- * Un lot visible sans titre public (L1390) est refusé à la frappe. Joué par `raf attente appliquer`, il a été accepté plus tôt (ou par une version
+ * Un lot visible sans titre public (L1390) est refusé à la frappe. Rejoué depuis le plan en attente, il a été accepté plus tôt (ou par une version
  * d'avant) et refusé il resterait en attente pour toujours : il est écrit, et la ligne rendue le dit.
  */
 function titreReclame(refus: string): void {
-  if (!attenteAppliquee()) throw new RafError(refus);
+  if (!dejaEnAttente()) throw new RafError(refus);
 }
-const titreManquant = (id: string): string => `⚠ ${id} est visible sans titre public, accepté à la mise en attente — raf public ${id} "titre public"`;
 
 /** raf add "titre" : ajoute un lot ou une sous-tâche. */
 export function cmdAdd(c: Ctx): number | Promise<number> {
-  const { rest, values, io, today, root, loadPlan, refuseLongTitle, need } = c;
+  const { rest, io, today, root, loadPlan, refuseLongTitle, need } = c;
   need(1, 'add "titre"');
+  const values = avecPlanNomme(c.values, io.env);
   const plan = loadPlan();
   let sansTitre = false;
   const id = addLot(plan, values, rest.join(' '), today, {
     refuseLongTitle, declared: declaredFor(root), sansTitre: (refus) => { titreReclame(refus); sansTitre = true; },
   });
   plan.save();
-  if (sansTitre) io.out(titreManquant(id));
+  if (sansTitre) io.out(oubliAccepte(id, values));
   io.out(id);
   return 0;
 }
@@ -230,15 +230,16 @@ export function cmdEstimate(c: Ctx): number | Promise<number> {
 
 /** raf visible <id> on|off. */
 export function cmdVisible(c: Ctx): number | Promise<number> {
-  const { rest, values, loadPlan, newsDir, io } = c;
+  const { rest, loadPlan, newsDir, io } = c;
   if (rest.length !== 2 || (rest[1] !== 'on' && rest[1] !== 'off')) throw new RafError('usage : raf visible <id> on|off');
+  const values = avecPlanNomme(c.values, io.env);
   const plan = loadPlan();
   // Un plan en lecture seule a son propre refus (setVisible).
   const refus = rest[1] === 'on' && !plan.readonly ? refusVisibleSansTitre(plan.lots(), rest[0], () => loadEntries(newsDir), values) : null;
   if (refus) titreReclame(refus);
   plan.setVisible(rest[0], rest[1] === 'on');
   plan.save();
-  if (refus) io.out(titreManquant(rest[0]));
+  if (refus) io.out(oubliAccepte(rest[0], values));
   return 0;
 }
 

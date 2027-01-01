@@ -16,7 +16,7 @@ const CITES = 3;
  * Ce que dit un plan où un lot visible demande un titre public : au moins un lot visible, non abandonné, en porte un (archives comprises). Null quand
  * aucun n'en a : le projet ne s'en sert pas, rien n'est réclamé. Un seul suffit : « tous » se désarmerait au premier oubli.
  */
-function usageDuPlan(lots: readonly Lot[]): string | null {
+export function usageDuPlan(lots: readonly Lot[]): string | null {
   const titres = lots.filter((l) => l.visible && l.public && l.status !== 'dropped').map((l) => l.id);
   if (titres.length === 0) return null;
   const autres = titres.length - CITES;
@@ -28,6 +28,17 @@ const optionsEcrites = (values: Options): string[] => Object.entries(values).fla
   if (v === true) return [`--${nom}`];
   return (Array.isArray(v) ? v : [v]).filter((x) => typeof x === 'string').map((x) => optionEcrite(nom, x));
 });
+
+/** Les options tapées, avec le plan que `RAF_FILE` nomme : la commande conseillée se colle aussi là où la variable n'était posée que pour une commande. */
+export function avecPlanNomme<T extends { file?: string }>(values: T, env: { RAF_FILE?: string }): T {
+  return values.file === undefined && env.RAF_FILE !== undefined ? { ...values, file: env.RAF_FILE } : values;
+}
+
+/** Un lot devenu visible sans titre public, accepté à la mise en attente : la ligne qui le dit, avec la commande sur le même plan. */
+export function oubliAccepte(id: string, { file, config }: Options): string {
+  const ou = optionsEcrites({ file, config }).map((o) => ` ${o}`).join('');
+  return `⚠ ${id} est visible sans titre public, accepté à la mise en attente — raf public ${id} "titre public"${ou}`;
+}
 
 /** `raf add --visible` sans `--public` : le refus et la commande à coller, qui reprend tout ce qui a été tapé ; null quand rien n'est à réclamer. */
 export function refusAjoutSansTitre(lots: readonly Lot[], titre: string, values: Options): string | null {

@@ -85,6 +85,23 @@ describe('raf visible', () => {
       raf(dir, 'drop', 'L3', '--reason', 'plus utile');
       expect(raf(dir, 'visible', 'L3', 'on').code).toBe(0);
     });
+
+    // Forme du titre : finance L32, le lot qui a fait naître cet écart (L271 du plan du dépôt).
+    it('raf check sur une « Revue UX — » non visible conseille des commandes que le plan accepte, avec ou sans titre public demandé', () => {
+      const conseil = (dir: string, id: string) => /\((raf .*), ou (raf add .*) pour un nouveau lot\)/.exec(raf(dir, 'check').out.split('\n').find((l) => l.includes(`${id} est une revue UX`))!)!;
+      const dir = titre();
+      raf(dir, 'add', 'Revue UX — écran Bilans');
+      const [, poser, ajouter] = conseil(dir, 'L3');
+      expect(poser).toBe('raf public L3 "titre public" && raf visible L3 on');
+      expect(raf(dir, 'public', 'L3', 'titre public').code).toBe(0);
+      expect(conseil(dir, 'L3')[1]).toBe('raf visible L3 on');
+      expect(raf(dir, 'visible', 'L3', 'on').code).toBe(0);
+      expect(ajouter).toBe('raf add --visible --public "titre public"');
+      expect(raf(dir, 'add', 'A', '--visible', '--public', 'titre public').code).toBe(0);
+      const sans = projet();
+      raf(sans, 'add', 'Revue UX — écran Bilans');
+      expect(conseil(sans, 'L1').slice(1)).toEqual(['raf visible L1 on', 'raf add --visible']);
+    });
   });
 
   it('off retire visible: ; sans effet sur un lot qui ne l\'a pas', () => {

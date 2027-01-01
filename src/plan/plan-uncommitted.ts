@@ -47,8 +47,14 @@ export function planCommittedNext(on: boolean): void {
   committedNext = on;
 }
 
-/** `raf attente appliquer` joue-t-il une écriture tapée plus tôt ? Personne n'est là pour la retaper. */
-export const attenteAppliquee = (): boolean => committedNext;
+let replayedDry = false;
+/** Avant une mise en attente, les écritures déjà en attente sont rejouées à blanc : elles ont été acceptées, seule l'écriture neuve peut être refusée. */
+export function pendingReplayed(on: boolean): void {
+  replayedDry = on;
+}
+
+/** L'écriture jouée a-t-elle été acceptée plus tôt, à la mise en attente (application, ou rejeu à blanc) ? Personne n'est là pour la retaper. */
+export const dejaEnAttente = (): boolean => committedNext || replayedDry;
 
 /** Dit sur `out` la commande de commit du plan, quand il y a quelque chose à commiter (rien sinon). */
 export function printUncommittedPlan(out: (line: string) => void, ...args: Parameters<typeof uncommittedPlanCommand>): void {

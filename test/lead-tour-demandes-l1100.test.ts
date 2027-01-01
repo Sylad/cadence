@@ -364,11 +364,11 @@ describe('revue L1100 — raf todo et raf status en attente rouvrent ou abandonn
     held(vivant, () => {
       const r = cli(vivant, 'status', 'L1', 'abandonne');
       expect(r.code).not.toBe(0);
-      expect(r.err).toMatch(/passer par raf drop L1 --reason "pourquoi" — refusé avant la mise en attente/);
+      expect(r.err).toMatch(/refusé avant la mise en attente.*passer par raf drop L1 --reason "pourquoi"$/m);
     });
     expect(solo(vivant)).toEqual([]);
     const mort = projetEtats('abandonne', 'dropped');
-    held(mort, () => expect(cli(mort, 'status', 'L1', 'a_faire').err).toMatch(/passer par raf todo L1 — refusé avant la mise en attente/));
+    held(mort, () => expect(cli(mort, 'status', 'L1', 'a_faire').err).toMatch(/refusé avant la mise en attente.*passer par raf todo L1$/m));
     expect(solo(mort).join('\n')).toMatch(/D-1 « à porter » : L1 : abandonné/);
     held(mort, () => expect(cli(mort, 'todo', 'L1').out).toMatch(/en attente/)); // le geste que raf indique, lui, rouvre
     expect(solo(mort)).toEqual([]);

@@ -2,6 +2,7 @@ import { diffDays, type Day } from '../dates.js';
 import type { Commit } from '../git.js';
 import type { Linked } from './link.js';
 import { isOpen, type Lot } from './plan.js';
+import { usageDuPlan } from './titre-public.js';
 import { isDeadRecurrence, isRecurring } from './recurring.js';
 
 interface Issue {
@@ -26,9 +27,12 @@ interface PlanKind {
 }
 
 /** Message de l'écart d'une revue UX sans `visible:` ; la correction dépend de qui tient le plan. */
-function uxReviewMessage(lot: Lot, plan: PlanKind): string {
+function uxReviewMessage(lot: Lot, lots: Lot[], plan: PlanKind): string {
   const head = `${lot.id} est une revue UX (« ${lot.title.slice(0, 60)} ») sans visible: — l'étape UX n'aurait pas lieu`;
-  if (!plan.readonly) return `${head} : poser visible: true dans le plan (raf visible ${lot.id} on, ou raf add --visible pour un nouveau lot)`;
+  // Sans titre public là où le plan en demande un, `raf visible` et `raf add --visible` seraient refusés (L1390).
+  const titres = usageDuPlan(lots) !== null;
+  const poser = titres && !lot.public ? `raf public ${lot.id} "titre public" && ` : '', option = titres ? ' --public "titre public"' : '';
+  if (!plan.readonly) return `${head} : poser visible: true dans le plan (${poser}raf visible ${lot.id} on, ou raf add --visible${option} pour un nouveau lot)`;
   if (plan.hasVisibleField === false) return `${head} : ce plan ne porte pas visible : mapper le champ dans cadence.yaml (plan.fields.visible) si l'outil du projet l'écrit ; sans ce champ, la revue d'ergonomie de cet écran se fait à la main`;
   return `${head} : poser visible: true dans le plan avec l'outil du projet (plan en lecture seule)`;
 }
@@ -70,7 +74,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
     }
     // Sans visible:, le lead ne demande aucune revue UX du lot et la revue de l'écran n'a pas lieu.
     if (isOpen(lot.status) && UX_REVIEW_TITLE.test(lot.title) && !lot.visible) {
-      issues.push({ kind: 'ux-review-not-visible', message: uxReviewMessage(lot, plan) });
+      issues.push({ kind: 'ux-review-not-visible', message: uxReviewMessage(lot, lots, plan) });
     }
     for (const p of lot.problems) issues.push({ kind: 'bad-field', message: `${lot.id} : ${p}` });
     for (const d of lot.after) {

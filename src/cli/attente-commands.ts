@@ -15,7 +15,7 @@ import {
 import { isOpen, type Plan, RafError, setPlanNotice, TENU_AILLEURS } from '../plan/plan.js';
 import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
-import { planCommittedNext } from '../plan/plan-uncommitted.js';
+import { pendingReplayed, planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 import { passAlreadyClosed, startWouldDropReview } from './passage.js';
 import { regleCloture } from '../../scripts/attente-fin-run.mjs';
@@ -310,8 +310,8 @@ function closedByRun(argv: string[], c: EarlyCtx, holder: Holder): string[][] {
  * L'écriture est jouée à blanc, après celles déjà en attente et dans leur ordre, sur le plan gardé en mémoire (rien n'est
  * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et resterait en attente. Elle est jouée par passes comme
  * à l'application (playUntilStuck) : une écriture qui échoue est rejouée après les autres, et l'écriture n'est refusée que si elle échoue encore à la
- * dernière passe. Un start sans objet est sauté ; le registre des demandes (raf demande) a son propre contrôle. Rend la ligne qui dit une sous-tâche
- * laissée au run (closedByRun), ou ''.
+ * dernière passe. La cause finit la ligne : la commande qu'elle conseille se colle jusqu'au bout. Un start sans objet est sauté ; le registre des
+ * demandes (raf demande) a son propre contrôle. Rend la ligne qui dit une sous-tâche laissée au run (closedByRun), ou ''.
  */
 function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { note: string; prevu?: string; avis: string[] } {
   const errs: string[] = [], outs: string[] = [];
@@ -330,6 +330,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
         errs.length = 0;
         outs.length = 0;
         playing = a;
+        pendingReplayed(a !== argv);
         const code = run(a, io); // les écritures du plan sont synchrones
         playing = null;
         // L1044 : l'avis de critère ouvert de l'écriture mise en attente, dit tout de suite (le lead est là, l'application viendra plus tard).
@@ -337,10 +338,11 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
         if (a === argv && (typeof code !== 'number' || code === 0)) avis = errs.filter(estAvisCritereOuvert).map((l) => l.replace(LOT_DEMARRE, LOT_EN_ATTENTE));
         return typeof code !== 'number' || code === 0 ? 0 : { echec: errs.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `raf ${a[0]} échouerait (code ${code})` };
       });
-      if (failed.has(mine)) throw new RafError(`${failed.get(mine)!} — refusé avant la mise en attente, rien n'y est ajouté`);
+      if (failed.has(mine)) throw new RafError(`refusé avant la mise en attente, rien n'y est ajouté : ${failed.get(mine)!}`);
     });
   } finally {
     applying = false;
+    pendingReplayed(false);
     setPlanNotice(c.io.err);
   }
   // Revue L1083 r4 : la règle est dite par le module qui l'applique (regleCloture), plus par un texte écrit ici.

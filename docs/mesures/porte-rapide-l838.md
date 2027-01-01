@@ -219,8 +219,10 @@ sélectionnait pas ; les sortir de la liste ramènerait la durée sous la minute
 La CI de main était rouge le 01-01 (run GitHub 53157020189) : `test/fichiers-joues-l1003.test.ts` énumère les fichiers de tests, et L1389 en avait
 ajouté un qu'il refuse. La porte du lot était verte : ce test manquait à la règle `**`. Quatre autres tests qui énumèrent `test/`, `v2/test/` ou
 `src/` y manquaient aussi. `test/porte-rapide-active-l1293.test.ts` les cherche maintenant (par `test/enumerations-depot.ts`, qui lit les appels à
-`readdir`, `opendir` et `glob`) et rougit quand l'un d'eux n'est pas dans la règle. Il ne voit pas un dossier listé par `git ls-files` ou `find`,
-ni un chemin calculé dans `src/` ou `scripts/`.
+`readdir`, `opendir` et `glob`) et rougit quand l'un d'eux n'est pas dans la règle. Il ne voit pas un dossier listé par `git ls-files`, `find` ou
+`import.meta.glob`, ni un chemin qu'il ne sait pas calculer (reçu de `src/` ou `scripts/`, pile de dossiers à parcourir, objet calculé). Le 01-01,
+il trouve 28 tests, tous dans la règle ; les appels hors de la règle dont le chemin lui est inconnu, relus dans la liste, lisent des dossiers
+temporaires ou ceux du `PATH`.
 
 Chacun joué seul (`npx vitest run <fichier>`, temps de la commande), trois tirages le 01-01 sur Mini-blue (20 cœurs, node v22.23.5), sans charge
 fabriquée :
@@ -228,12 +230,12 @@ fabriquée :
 | Test | Ce qu'il énumère | Tirages (charge 1 min, début → fin) |
 |---|---|---|
 | `salle-l1126` | `src/` | 18,1 s (2,09 → 1,83), 18,7 s (1,83 → 1,77), 18,2 s (1,77 → 1,45) |
-| `porte-rapide-active-l1293` | `test/`, `v2/test/`, par son aide | 15,5 s (1,44 → 1,83), 16,5 s (1,83 → 1,87), 17,5 s (1,87 → 2,25) |
+| `porte-rapide-active-l1293` | `test/`, `v2/test/`, par son aide | 17,8 s (6,62 → 6,10), 17,3 s (6,10 → 5,15), 17,9 s (5,15 → 4,74) |
 | `arguments-raf` | `src/` | 16,5 s (1,09 → 1,33), 15,5 s (1,33 → 1,40), 16,3 s (1,40 → 1,62) |
 | `fichiers-joues-l1003` | `test/`, `v2/test/` | 12,3 s (1,62 → 1,47), 12,6 s (1,47 → 1,55), 11,8 s (1,55 → 1,70) |
 | `inquisition-doc-l1363` | `src/` | 6,8 s (1,70 → 1,91), 6,1 s (1,91 → 1,92), 7,0 s (1,92 → 2,09) |
 
 `fichiers-joues-l1003` était rouge à ces trois tirages (1 test sur 10, avant la correction de `test/copies-tenues.test.ts`). Avant la garde de L1393,
 `porte-rapide-active-l1293` prenait 12,5 s, 10,9 s et 12,6 s. `v2/test/perimetre-l1090.test.ts`, ajouté à la seule règle `v2/src/run/**`, prend
-9,7 s, 10,3 s et 8,9 s (charge 2,26 → 2,53). La liste entière de 61 tests n'a pas été remesurée : bout à bout, les cinq prennent environ 70 s ;
+9,7 s, 10,3 s et 8,9 s (charge 2,26 → 2,53). La liste entière de 61 tests n'a pas été remesurée : bout à bout, les cinq prennent environ 71 s ;
 joués en parallèle avec les autres, ils doivent en ajouter moins.

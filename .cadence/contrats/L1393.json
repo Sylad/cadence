@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "Coder le lot tel que ses notes du plan le décrivent (critères C1 à C4)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:129"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "Ne jouer que les tests touchés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:227 (geste de session : tests touchés et tests qui lisent les fichiers touchés)"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:9545 (geste de session)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:133 (les vrais fichiers de test/ et v2/test/)"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:78"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne montre aucun écran"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne montre aucun écran"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/enumerations-depot.ts:15 (les appels sont lus sur l'arbre de syntaxe, pas par un motif sur le texte)"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne lit aucun état ; un chemin que le détecteur ne sait pas calculer est tu, limite écrite en tête de test/enumerations-depot.ts"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'écrit aucun état"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:138 (remède du message : remettre le test dans la règle)"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:239 (porte-rapide-active-l1293, seul test ajouté dont la durée change par le lot ; les autres ont trois tirages)"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:227"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:227"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:230 (environ 6 minutes en tout)"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:230"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non tenu en entier : inquisition-doc-l1363 et perimetre-l1090, déjà verts, ont été rejoués une fois avec les tests touchés avant le premier commit ; la relecture en a rejoué d'autres"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:240 (geste de session : même la liste de 61 tests n'a pas été jouée)"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:240 (geste de session : interdit écrit dans la demande faite à la relecture, qui n'a joué que des tests ciblés)"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:240 (geste de session)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune suite entière jouée"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(7) EXCEPTION",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(7) EXCEPTION",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "Leçons",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:129 (geste de session)"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:130 (le vrai dépôt)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:159 (perimetre-l1090, jumeau de agents-lecture-l1125)"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:167 (et 179, 183, 196, 218)"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:274"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:186"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : rien n'est lu avant d'agir, le test relit le dépôt à chaque passage"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:138 (et mutation réelle de cadence.yaml, vue rouge puis remise)"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:147"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:135"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(f)",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:161"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:183 (nom voisin ; script écrit dans une chaîne, ligne 185)"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:138"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le message conseille une ligne à ajouter dans cadence.yaml, pas une commande"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(h)",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ni d'identité ; le détecteur réunit exprès deux appels du même test sur le même dossier"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(h)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ni d'identité"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(i)",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune commande modifiée"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(i)",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune commande modifiée"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(j)",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le champ lot n'est pas touché"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(j)",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun nom de projet"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "Relecture",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (geste de session : le fichier en montre le résultat)"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (geste de session)"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (geste de session)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (geste de session : deux défauts, chacun avec sa commande)"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/enumerations-depot.ts:15 (fonction passée telle quelle, __dirname, fichier de l'appel dans le message)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:170 (10 tests vus rouges avec l'ancien détecteur, puis verts)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "Relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce n'est pas une correction de revue"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (geste de session : une seule)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:140 (ligne RELECTURE dans le message du dernier commit)"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "title",
       "citation": "La porte rapide joue aussi le test qui énumère les fichiers de tests",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:179"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "notes, C1",
       "citation": "au moins un describe ou it de premier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:49"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "notes, C1",
       "citation": "qui vérifie un vrai comportement sans /proc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:59"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "notes, C1",
       "citation": "copiesTenues sans dossier tenues rend un ensemble vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:53"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "notes, C1",
       "citation": "note illisible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:59"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "notes, C1",
       "citation": "de nom étranger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:68"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "notes, C2",
       "citation": "test/fichiers-joues-l1003.test.ts vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:49 (test/fichiers-joues-l1003.test.ts : 10 verts)"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "notes, C2",
       "citation": "à la règle bounds '**' de cadence.yaml",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:179"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "notes, C3",
       "citation": "un test rougit quand un",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:133"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "notes, C3",
       "citation": "readdir, glob",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/enumerations-depot.ts:15"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "notes, C3",
       "citation": "preuve par mutation : retirer",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:138 (et mutation réelle de cadence.yaml : 3 rouges)"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "notes, C3",
       "citation": "les autres manquants",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:167 (et 183, 196, 218)"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "notes, C3",
       "citation": "avec leur durée mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:230"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "notes, C4",
       "citation": "tsc et qualité sont joués pendant le run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:240 (geste de session)"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "notes, Hors périmètre",
       "citation": "scripts/copies-tenues.mjs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "interdit tenu : scripts/copies-tenues.mjs n'est pas dans le diff, aucune ligne à citer"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "notes, Hors périmètre",
       "citation": "src/acceptation/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "interdit tenu : src/acceptation/ n'est pas dans le diff, aucune ligne à citer"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "notes, fichiers",
       "citation": "fichiers : test/copies-tenues.test.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copies-tenues.test.ts:49"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "notes, fichiers",
       "citation": "test/porte-rapide-active-l1293.test.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/porte-rapide-active-l1293.test.ts:129"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "notes, fichiers",
       "citation": "test/porte-rapide-active-l1293.test.ts, cadence.yaml",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:167"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "notes, fichiers",
       "citation": "docs/mesures/porte-rapide-l838.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/porte-rapide-l838.md:217"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "notes, fichiers",
       "citation": "changelog.d/L1393.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1393.md:3"
+      }
     }
   ],
   "alertes": [

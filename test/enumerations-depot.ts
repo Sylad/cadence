@@ -1,7 +1,7 @@
 // L1393 : quels fichiers de tests énumèrent un dossier du dépôt (readdir, glob, opendir). Un fichier ajouté à ce dossier n'a aucun lien d'import avec eux : la
 // porte rapide ne les joue que si la règle `**` de bounds (cadence.yaml) les nomme. Le chemin énuméré est calculé sur l'arbre de syntaxe (constantes, join,
 // boucles, paramètres suivis jusqu'aux appels, d'un fichier à l'autre de test/ et v2/test/) : un dossier temporaire, ou un script cité dans une chaîne, n'y mène pas.
-// Limites : un chemin reçu d'ailleurs (src/, scripts/, objet calculé) est inconnu, donc tu ; `git ls-files` et `find` ne sont pas lus.
+// Limites : un chemin inconnu (reçu de src/ ou scripts/, pile de dossiers à parcourir, objet calculé) est tu ; `git ls-files`, `find` et `import.meta.glob` ne sont pas lus.
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,9 +9,12 @@ import ts from 'typescript';
 
 /** Un chemin (ou morceau de chemin) possible, et les fichiers traversés pour le calculer : le test qui passe son dossier à une aide en fait partie. */
 interface Valeur { texte: string; via: string[] }
-interface Enumeration { fichier: string; ligne: number; dossier: string }
+/** `appel` : chemin et ligne du readdir ou du glob, qui peut être dans une aide du test. */
+interface Enumeration { fichier: string; appel: string; dossier: string }
 
 const ENUMERE = new Set(['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync']);
+/** Les méthodes de tableau qui donnent chaque élément à une fonction. */
+const PARCOURT = new Set(['map', 'flatMap', 'forEach', 'filter', 'some', 'every', 'find']);
 const DOSSIERS = ['test', 'v2/test', 'src'];
 const estTest = (f: string) => f.endsWith('.test.ts');
 const dans = (f: string, d: string) => f === d || f.startsWith(`${d}/`);
@@ -51,13 +54,15 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
     return s && s.flags & ts.SymbolFlags.Alias ? verif.getAliasedSymbol(s) : s;
   };
   const appels = new Map<ts.Symbol, ts.CallExpression[]>(), enumerations: ts.CallExpression[] = [];
+  const passages = new Map<ts.Symbol, ts.Expression[]>(); // fonction passée telle quelle, `['src'].flatMap(lister)` → les tableaux parcourus
   const importe = new Map<string, Set<string>>(); // aide → fichiers qui l'importent
   const nomAppele = (c: ts.CallExpression) => {
     const e = c.expression;
     if (ts.isPropertyAccessExpression(e)) return e.name.text;
     if (!ts.isIdentifier(e)) return '';
     const d = verif.getSymbolAtLocation(e)?.declarations?.[0]; // `import { readdirSync as lire }`
-    return d && ts.isImportSpecifier(d) ? (d.propertyName ?? d.name).text : e.text;
+    if (d && (ts.isImportSpecifier(d) || ts.isBindingElement(d))) return (d.propertyName ?? d.name).getText(); // ou `const { readdirSync: lire } = await import(…)`
+    return e.text;
   };
   for (const s of sources) {
     const visiter = (n: ts.Node): void => {
@@ -65,6 +70,8 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
         if (ENUMERE.has(nomAppele(n))) enumerations.push(n);
         const f = ts.isIdentifier(n.expression) ? symbole(n.expression) : undefined;
         if (f) appels.get(f)?.push(n) ?? appels.set(f, [n]);
+        const [a] = n.arguments, passee = a && ts.isIdentifier(a) && ts.isPropertyAccessExpression(n.expression) && PARCOURT.has(n.expression.name.text) ? symbole(a) : undefined;
+        if (passee && ts.isPropertyAccessExpression(n.expression)) passages.get(passee)?.push(n.expression.expression) ?? passages.set(passee, [n.expression.expression]);
       }
       if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier) && n.moduleSpecifier.text.startsWith('.')) {
         const cible = resolve(dirname(s.fileName), n.moduleSpecifier.text.replace(/\.(m?)js$/, '.$1ts'));
@@ -82,6 +89,20 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
   };
   const croise = (a: Valeur[], b: Valeur[], f: (x: string, y: string) => string): Valeur[] =>
     a.flatMap((x) => b.map((y) => ({ texte: f(x.texte, y.texte), via: [...new Set([...x.via, ...y.via])] })));
+
+  /** Ce que rend une fonction, écrite sur place ou nommée. */
+  function rendues(e: ts.Expression): ts.Expression[] {
+    const f = ts.isIdentifier(e) ? (symbole(e)?.declarations ?? []).map((d) => (ts.isVariableDeclaration(d) ? d.initializer : d)).find((d) => d && ts.isFunctionLike(d)) : e;
+    if (!f || !(ts.isArrowFunction(f) || ts.isFunctionExpression(f) || ts.isFunctionDeclaration(f)) || !f.body) return [];
+    if (!ts.isBlock(f.body)) return [f.body];
+    const rend: ts.Expression[] = [];
+    const visiter = (n: ts.Node): void => {
+      if (ts.isReturnStatement(n) && n.expression) rend.push(n.expression);
+      if (!ts.isFunctionLike(n)) ts.forEachChild(n, visiter);
+    };
+    visiter(f.body);
+    return rend;
+  }
 
   /** Les valeurs possibles d'une expression ; un tableau vaut l'union de ses éléments ; [] : inconnue. */
   function valeurs(e: ts.Expression | undefined, vus: ts.Node[] = []): Valeur[] {
@@ -106,7 +127,8 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
       if (t === 'import.meta.dirname') return ici(dirname(chez(e)));
       if (t === 'import.meta.filename') return ici(chez(e));
       if (t === 'import.meta.url') return ici(pathToFileURL(chez(e)).href);
-      return e.name.text === 'pathname' ? v(e.expression).map((x) => ({ ...x, texte: depuisUrl(x.texte) })) : [];
+      if (e.name.text === 'pathname') return v(e.expression).map((x) => ({ ...x, texte: depuisUrl(x.texte) }));
+      return (verif.getSymbolAtLocation(e.name)?.declarations ?? []).flatMap((d) => (ts.isPropertyAssignment(d) ? v(d.initializer) : []));
     }
     if (ts.isCallExpression(e)) {
       if (e.expression.getText() === 'process.cwd') return ici(racine);
@@ -120,12 +142,14 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
         case 'filter': case 'sort': case 'slice': case 'toString': return ts.isPropertyAccessExpression(e.expression) ? v(e.expression.expression) : [];
         case 'map': case 'flatMap': {
           const f = e.arguments[0];
-          return f && ts.isArrowFunction(f) && !ts.isBlock(f.body) ? v(f.body) : [];
+          return f ? rendues(f).flatMap(v) : [];
         }
         case 'concat': return ts.isPropertyAccessExpression(e.expression) ? [...v(e.expression.expression), ...e.arguments.flatMap(v)] : [];
-        default: return [];
+        default: return ts.isIdentifier(e.expression) ? rendues(e.expression).flatMap(v) : [];
       }
     }
+    if (ts.isIdentifier(e) && e.text === '__dirname' && !symbole(e)) return ici(dirname(chez(e)));
+    if (ts.isIdentifier(e) && e.text === '__filename' && !symbole(e)) return ici(chez(e));
     return ts.isIdentifier(e) ? (symbole(e)?.declarations ?? []).flatMap((d) => declaree(d, e, [...vus, e])) : [];
   }
 
@@ -139,8 +163,13 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
     const f = d.parent, rang = f.parameters.indexOf(d), appel = f.parent;
     // `['test', 'v2/test'].flatMap((d) => …)` : le paramètre parcourt le tableau
     if (ts.isCallExpression(appel) && ts.isPropertyAccessExpression(appel.expression) && rang === 0) return lus(appel.expression.expression);
+    // `it.each(['src', 'test'])('…', (d) => …)` : un élément par cas, ou la colonne du paramètre
+    if (ts.isCallExpression(appel) && ts.isCallExpression(appel.expression) && /\.each$/.test(appel.expression.expression.getText())) {
+      const cas = appel.expression.arguments[0];
+      return cas && ts.isArrayLiteralExpression(cas) ? cas.elements.flatMap((c) => (ts.isArrayLiteralExpression(c) ? lus(c.elements[rang]) : rang === 0 ? lus(c) : [])) : rang === 0 ? lus(cas) : [];
+    }
     const s = fonctionDe(f);
-    return [...lus(d.initializer), ...(s ? appels.get(s) ?? [] : []).flatMap((c) => lus(c.arguments[rang]))];
+    return [...lus(d.initializer), ...(s && rang === 0 ? passages.get(s) ?? [] : []).flatMap(lus), ...(s ? appels.get(s) ?? [] : []).flatMap((c) => lus(c.arguments[rang]))];
   }
 
   /** L'option `nom` d'un appel, ou null si elle n'est pas écrite. */
@@ -156,21 +185,22 @@ export function enumerationsDuDepot(racine: string): Enumeration[] {
   };
   /** Vrai quand l'appel descend dans les sous-dossiers : option `recursive`, ou fonction qui s'appelle elle-même. */
   const descend = (c: ts.CallExpression): boolean => {
-    if (option(c, 'recursive')?.kind === ts.SyntaxKind.TrueKeyword) return true;
+    const recursif = option(c, 'recursive');
+    if (recursif && recursif.kind !== ts.SyntaxKind.FalseKeyword) return true;
     for (let n: ts.Node = c; n; n = n.parent) {
       const s = ts.isFunctionLike(n) ? fonctionDe(n) : undefined, f = n;
       if (s && (appels.get(s) ?? []).some((a) => a.getSourceFile() === f.getSourceFile() && a.pos >= f.pos && a.end <= f.end)) return true;
     }
     return false;
   };
-  const depuisRacine = (p: string) => relative(racine, resolve(racine, p)).split(sep).join('/');
+  const depuisRacine = (p: string) => relative(racine, resolve(racine, depuisUrl(p))).split(sep).join('/');
 
   const trouvees = enumerations.flatMap((c) => {
     const glob = nomAppele(c).startsWith('glob'), cwd = glob ? option(c, 'cwd') : null, profond = !glob && descend(c);
     const bases = valeurs(c.arguments[0]), lus = cwd ? croise(valeurs(cwd), bases, (x, y) => resolve(racine, x, y)) : bases;
     return lus.flatMap(({ texte, via }) => DOSSIERS.filter((d) => (glob ? accolades(depuisRacine(texte)).some((m) => motifVise(m, d))
       : vise(depuisRacine(texte), d) || (profond && (depuisRacine(texte) === '' || dans(d, depuisRacine(texte))))))
-      .flatMap((dossier) => testsDe([...via, chez(c)], importe).map((f) => ({ fichier: depuisRacine(f), ligne: c.getSourceFile().getLineAndCharacterOfPosition(c.getStart()).line + 1, dossier }))));
+      .flatMap((dossier) => testsDe([...via, chez(c)], importe).map((f) => ({ fichier: depuisRacine(f), appel: `${depuisRacine(chez(c))}:${c.getSourceFile().getLineAndCharacterOfPosition(c.getStart()).line + 1}`, dossier }))));
   });
   return [...new Map(trouvees.map((t) => [`${t.fichier} ${t.dossier}`, t])).values()].sort((a, b) => a.fichier.localeCompare(b.fichier));
 }

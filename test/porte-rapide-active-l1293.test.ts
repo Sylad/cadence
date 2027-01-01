@@ -131,15 +131,23 @@ describe('L1393 — un test qui énumère test/, v2/test/ ou src/ est dans la r�
   const manquants = (regle: string[]) => [...new Set(lus.filter((e) => !regle.includes(e.fichier)).map((e) => e.fichier))];
 
   it('aucun ne manque', () => {
-    const dits = lus.filter((e) => !TOUJOURS.includes(e.fichier)).map((e) => `${e.fichier} (énumère ${e.dossier}/, ligne ${e.ligne})`);
+    const dits = lus.filter((e) => !TOUJOURS.includes(e.fichier)).map((e) => `${e.fichier} (énumère ${e.dossier}/, appel en ${e.appel})`);
     expect(dits, 'la porte rapide ne jouerait pas ces tests quand un lot ajoute un fichier au dossier : les ajouter à `paths: [\'**\']` de bounds, dans cadence.yaml').toEqual([]);
   });
 
   it('chacun retiré de la règle est nommé, lui seul', () => {
     const noms = [...new Set(lus.map((e) => e.fichier))];
-    // ce test-ci (par son aide), celui de la CI rouge, une fonction récursive, un glob, un dossier passé à une aide de test/
-    expect(noms).toEqual(expect.arrayContaining(['porte-rapide-active-l1293', 'fichiers-joues-l1003', 'git-tampon-l1215', 'salle-l1126', 'retrait-vagues-l850'].map((t) => `test/${t}.test.ts`)));
+    // ce test-ci (par son aide), celui de la CI rouge, une fonction récursive, un glob, un dossier passé à une aide de test/ ; relecture du 01-01 :
+    // une fonction passée telle quelle à flatMap (L768, L493) et `__dirname` (L485) n'étaient pas lus
+    expect(noms).toEqual(expect.arrayContaining(['porte-rapide-active-l1293', 'fichiers-joues-l1003', 'git-tampon-l1215', 'salle-l1126', 'retrait-vagues-l850',
+      'porte-sans-attente-creneau-l768', 'probe-L493-vite-devdependency', 'probe-L485-bords'].map((t) => `test/${t}.test.ts`)));
     for (const n of noms) expect(manquants(TOUJOURS.filter((t) => t !== n))).toEqual([n]);
+  });
+
+  it('l\'appel cité est la ligne du readdir ou du glob, même dans une aide du test', () => {
+    const [fichier, ligne] = lus.find((e) => e.fichier === 'test/retrait-vagues-l850.test.ts')!.appel.split(':');
+    expect(fichier).toBe('test/declarations-vivantes.ts');
+    for (const [f, l] of [[fichier, ligne], ...lus.map((e) => e.appel.split(':'))]) expect(readFileSync(join(RACINE, f), 'utf8').split('\n')[Number(l) - 1], `${f}:${l}`).toMatch(/readdir|glob|opendir/i);
   });
 
   /** Les dossiers énumérés par un dépôt factice dont `test/a.test.ts` contient `code` (et `test/aide.ts`, `aide`). */
@@ -159,6 +167,14 @@ describe('L1393 — un test qui énumère test/, v2/test/ ou src/ est dans la r�
     ['boucle', "for (const d of ['docs', 'test', 'src']) readdirSync(join(import.meta.dirname, '..', d))", ['src', 'test']],
     ['racine, récursif', "readdirSync(process.cwd(), { recursive: true })", ['src', 'test', 'v2/test']],
     ['racine, à plat', "readdirSync(process.cwd())", []],
+    ['fonction passée telle quelle', "const lister = (d: string): string[] => readdirSync(join(process.cwd(), d));\n['src', 'docs', 'test'].flatMap(lister)", ['src', 'test']],
+    ['__dirname', "readdirSync(join(__dirname, '..', 'src'))", ['src']],
+    ['URL sans pathname', "readdirSync(new URL('../src/', import.meta.url))", ['src']],
+    ['it.each', "it.each(['src', 'docs'])('%s', (d) => { readdirSync(d); });\nit.each([['a', 'test']])('%s', (n, d) => { readdirSync(d); })", ['src', 'test']],
+    ['chemin rendu par une fonction', "function chemin(d: string) { return join(process.cwd(), d); }\nreaddirSync(chemin('src'))", ['src']],
+    ['chemin dans un objet', "const D = { code: 'src' };\nreaddirSync(D.code)", ['src']],
+    ['import dynamique renommé', "const { readdirSync: lire } = await import('node:fs');\nlire('src')", ['src']],
+    ['recursive en variable', "const recursive = true;\nreaddirSync('.', { recursive })", ['src', 'test', 'v2/test']],
     ['glob et cwd', "globSync('*.test.ts', { cwd: join(process.cwd(), 'test') })", ['test']],
     ['glob à accolades', "globSync('{src,v2/test}/**/*.ts')", ['src', 'v2/test']],
     ['glob sur tout', "glob('**/*.ts')", ['src', 'test', 'v2/test']],

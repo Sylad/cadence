@@ -1,5 +1,4 @@
 # Connaissances du projet
-- dans `agents/`, `skills/` et `templates/`, écrire la version d'un outil en « x.y » : un x.y.z non publié, de majeure égale ou supérieure à celle du paquet, rougit `test/golden-master-version-montee-l1106.test.ts`, que la porte rapide joue toujours. (L1294, 2026-12-31)
 - `/flux` peut livrer ensemble la vue de connexion et celle du compteur du jour. `premiereVue` les sépare à la ligne vide. (L1329, 2026-12-31)
 - setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
 - `principal` fournit la cible des liens à restaurer, tandis que `arbre` change aussi le dossier conseillé pour la remise à niveau. (L1239, 2026-12-31)
@@ -40,3 +39,4 @@
 - la parité porte ↔ CI (`key`, src/porte/ci-parity.ts:229) coupe la commande à sa première option : `vitest run --exclude x` et `vitest run` y sont la même commande. (L1327, 2027-01-01)
 - cinq noms de test existent en double (`cli.test.ts` dans `test/` et `v2/test/`, `banc.test.ts`…) ; une page qui cite l'un fait jouer la suite complète quand on supprime l'autre, car la recherche ne lit que le nom, pas le chemin. (L1265, 2027-01-01)
 - les 19 anciens runs Cadence avec porte rouge examinés ont `duree_s` mais aucun `portes[].fin`. (L1386, 2027-01-01)
+- Ruff 0.17.6 avec `--stdin-filename` et `--check` ne produit pas les mêmes diagnostics qu’en lisant les fichiers sur disque. (L1387, 2027-01-01)

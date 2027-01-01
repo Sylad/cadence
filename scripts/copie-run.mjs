@@ -123,6 +123,12 @@ export const cleRun = (yaml) => (yaml && typeof yaml === 'object' ? yaml.run : u
 /** L1116 : run.links du cadence.yaml analysé `yaml` du dépôt `repo`, refusé mal formé (cadence run le lit avant de créer son worktree). */
 export const liensDuDepot = (repo, yaml) => lireLiens(cleRun(yaml), join(repo, 'cadence.yaml'));
 
+/** Les node_modules et .venv de `racine` (quatre niveaux au plus), chemins relatifs ; `suffixe` : ceux qu'une préparation a mis de côté (L1377). */
+export function dossiersDeDependances(racine, suffixe = '') {
+  const r = spawnSync('find', [racine, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', `node_modules${suffixe}`, '-o', '-name', `.venv${suffixe}`, ')', '-type', 'd', '-prune', '-print'], { encoding: 'utf8' });
+  return r.stdout.split('\n').filter(Boolean).map((d) => d.slice(racine.length + 1));
+}
+
 /**
  * Les dossiers de run.links liés (lien symbolique, L1116) ; dépendances non suivies (node_modules, .venv, et porte.worktreeDeps) liées en dur dans le
  * worktree : rapide, et les outils les voient chez eux ; puis les fichiers ignorés de porte.worktreeFiles, copiés. `porte` : la clé porte: du cadence.yaml du worktree (absente ou autre chose qu'un objet : rien de plus) ; `run` : sa clé run:. Rend les lignes à dire au lancement.
@@ -134,8 +140,7 @@ export function copierDeps(repo, wt, porte, run) {
   let liens = [];
   try { liens = lireLiens(run, 'cadence.yaml'); } catch (e) { dire(`⚠ ${e.message} — rien n'est lié`); }
   lignes.push(...lierLiens(repo, wt, liens));
-  const r = spawnSync('find', [repo, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', 'node_modules', '-o', '-name', '.venv', ')', '-type', 'd', '-prune', '-print'], { encoding: 'utf8' });
-  const trouves = r.stdout.split('\n').filter(Boolean).map((d) => d.slice(repo.length + 1));
+  const trouves = dossiersDeDependances(repo);
   // Une dépendance déclarée qui est un lien est reprise par son contenu (sa cible liée en dur), comme verify --gate la copie
   const declares = chemins(p.worktreeDeps, 'worktreeDeps', dire), absentes = declares.filter((n) => !existsSync(join(repo, n)));
   for (const n of [...new Set([...trouves, ...declares.filter((x) => !absentes.includes(x))])]) {

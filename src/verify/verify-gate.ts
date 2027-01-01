@@ -29,6 +29,7 @@ import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
+import { ligneSansOutil, preparerCopie, type Preparation } from '../../scripts/preparation-copie.mjs'; // L1377 : porte.gate.install dans la copie jetable
 import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
@@ -226,6 +227,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * L990 : avant toute étape, une acceptation scellée par la session qui code dans les commits que le push enverrait
  * (`verify-gate-avant.ts`) la rend rouge (code 1, noté), sans rien jouer.
  * L1331 : avant le verdict, une ligne par étape verte dont une commande a pris plus de 70 % de son délai (verify-gate-delai.ts) ; le code n'en dépend pas.
+ * L1377 : `porte.gate.install` déclarée est jouée d'abord dans la copie jetable (jamais en place) ; une porte dont tous les rouges sortent alors en code 127
+ * (outil introuvable) n'a rien jugé : code 2, aucun verdict.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
  * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).
  */
@@ -482,10 +485,13 @@ async function playLocal(ctx: GateCtx, o: {
     out(`verify --gate ${short} : porte jouée dans une copie jetable ${dir} (${why}) ; dépendances copiées : ${copied.length ? copied.join(', ') : 'aucune'}`);
     // Sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
+    const lancer = (cmd: string): Promise<Ran & { plafond?: true }> => sh(cmd, dir, { timeoutMs, group, env, mem });
+    const commande = config.gate?.install;
+    const preparation = commande ? await preparerCopie({ qui: `verify --gate ${short}`, racine: dir, principal: repo, commande, out }, lancer) : undefined;
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
-    const jouer = chronometrer((cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono);
-    const done = await runSteps(allSteps, jouer, out, config, { short, horloge, detail: detailDe(ctx, short), relire: ctx.relire });
+    const jouer = chronometrer(lancer, timeoutMs, ctx.chrono);
+    const done = await runSteps(allSteps, jouer, out, config, { short, horloge, detail: detailDe(ctx, short), relire: ctx.relire, preparation });
     gardee = done.code === 1 && ctx.garder === true;
     if (done.code === 1) out(ligneCopie(repo, short, dir, gardee));
     out(done.summary);
@@ -558,15 +564,17 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 
 async function runSteps(
   steps: Step[], run: (cmd: string) => Promise<Jouee>, out: (line: string) => void, config: PorteConfig,
-  { short, detail, horloge, relire }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire'] },
+  { short, detail, horloge, relire, preparation }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire']; preparation?: Preparation },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
+  const codes: number[] = []; // un par commande jouée, parties comprises (L1377)
   const delais: string[] = []; // L1331 : dites à la fin, après les lignes des étapes et avant le verdict
   for (const step of steps) {
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
     // Revue L1127 : l'alerte d'horloge part avant CHAQUE commande (partie de la porte, rejeu), pas seulement en tête d'étape : `runGate` joue toutes les parties
     const { exec, atteint, temps } = suiviCommandes((cmd) => (horloge.avant(out), run(cmd)));
     const r = await runGate(exec, step.gate);
+    codes.push(...(r.parts ?? [r]).map((p) => p.code));
     const delai = lignesDelai(short, step, temps); // avant les rejeux, qui ont chacun leur délai ; gardées si l'étape est verte
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);
@@ -607,6 +615,8 @@ async function runSteps(
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   for (const l of delais) out(l);
+  const absent = ligneSansOutil(preparation, codes);
+  if (absent) return { code: 2, summary: `verify --gate ${short} : ${absent} — aucun verdict noté, la rejouer une fois l'environnement réparé : cadence verify --gate --sha ${short}` };
   if (red > 0) return { code: 1, summary: `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
   const perdue = relire?.() ?? null; // L1354 : lue avant de dire « vert », qu'une preuve perdue rendrait faux
   return perdue === null ? { code: 0, summary: `verify --gate ${short} : vert` }

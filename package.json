@@ -36,6 +36,8 @@
     "scripts/derives-du-plan.d.mts",
     "scripts/passage-clos.mjs",
     "scripts/passage-clos.d.mts",
+    "scripts/preparation-copie.mjs",
+    "scripts/preparation-copie.d.mts",
     "scripts/environnement-porte.mjs",
     "scripts/environnement-porte.d.mts",
     "scripts/ecarts-lockfile.mjs",

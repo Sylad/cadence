@@ -8,6 +8,13 @@
 - Reprise après question : aucun processus, donc aucune copie tenue. `relierDocAnalyse` (scripts/reponse-revue.mjs) remplace `docs/analyse.md` de la copie disparue (champ `doc_analyse` de l'état ; état d'avant L1389 : `releases/<sha12>` ou `node_modules/@sylad/cadence`) par celle de la copie qui reprend ; brief, hooks et réglages sont déjà relus à chaque session.
 - Laissé : deux mises en service en même temps, la purge de l'une peut retirer l'installation inachevée de l'autre (sauf npm ou tsc en cours, vus par leur cwd).
 - Tests : test/copies-tenues.test.ts, test/mise-en-service.test.ts (L1389), v2/test/run-analyse-permise-l840.test.ts (L1389).
+## porte.gate.install en local aussi (L1377)
+
+- scripts/preparation-copie.mjs : `preparerRun` (boucle de porte de v2/src/run/run.ts) et `preparerCopie` (`playLocal`, src/verify/verify-gate.ts) ; sur l'hôte, toujours `fillByInstall` (src/porte/remote-gate.ts). Jamais dans l'arbre principal.
+- Piège : node_modules et .venv d'un run sont liés en dur à l'arbre principal, et les scripts d'une .venv le visent : ils sont mis de côté (`*.avant-install`) pendant la commande, qui part de rien comme sur l'hôte.
+- Code 127 : le code de sortie seul, jamais le texte. Run : rendu `porte-rouge` par le chemin de L932 (`signal: 127`) ; verify --gate : code 2, rien noté. Sans la clé, un 127 garde sa correction.
+- `preparation` dans l'état du run : une installation par commande ; oubliée après un 127, la reprise la rejoue.
+- Tests : v2/test/preparation-copie.test.ts, test/verify-gate.test.ts ; joués par la porte du run (suite entière) et la CI, avant main.
 
 ## Suites des revues de L1294, L1368 et L1274 (L1373)
 

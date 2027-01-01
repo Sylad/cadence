@@ -61,7 +61,7 @@ export interface PorteConfig {
      * l'une ou l'autre.
      */
     overflow?: string;
-    /** `gate.install` : commande qui installe les dépendances, jouée sur l'hôte dans un worktree au sha pour remplir le cache de l'empreinte (lockfiles, fichiers Python, cette commande). */
+    /** `gate.install` : commande qui installe les dépendances, jouée sur l'hôte dans un worktree au sha pour remplir le cache de l'empreinte (lockfiles, fichiers Python, cette commande) ; L1377 : aussi dans la copie d'une porte locale (scripts/preparation-copie.mjs). */
     install?: string;
     /**
      * `gate.refs` : références git (`main`, `origin/main`…) poussées avec le sha, pour qu'une commande de la porte qui les lit (merge-base, diff contre main)

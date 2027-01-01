@@ -155,7 +155,7 @@ regles:
     tests: ["R14 — le dossier distant est .cadence-gate/<nom du projet> et aucune autre clé n'est lue", "R14 — gate: {dir: x} refusé comme clé inconnue"]
   - id: R15
     cas: [C1, C2, C3]
-    enonce: "gate.install (facultatif, commande non vide) est la commande qui installe les dépendances ; elle est toujours jouée sur l'hôte, dans un worktree au sha, pour remplir le cache de son empreinte. Sans gate.install, aucune installation distante n'est faite : le cache n'est rempli que par la copie des dépendances locales si R16 la permet ; sinon la porte se replie en local (R5) avec la cause."
+    enonce: "gate.install (facultatif, commande non vide) est la commande qui installe les dépendances ; pour une porte sur l'hôte, elle est toujours jouée sur l'hôte, dans un worktree au sha, pour remplir le cache de son empreinte (une porte locale la joue dans sa copie, L1377). Sans gate.install, aucune installation distante n'est faite : le cache n'est rempli que par la copie des dépendances locales si R16 la permet ; sinon la porte se replie en local (R5) avec la cause."
     statut: hypothese
     si_faux: "Si le lead préfère une autre convention (commande déduite du lockfile, ou aucune clé install), seule la façon de remplir un cache change ; le cache et le verdict restent ceux de R3 et R8. La clé est un ajout facultatif à la config (D1)."
     tests: ["R15 — gate.install déclaré : joué sur l'hôte, dans un worktree au sha, une fois par empreinte", "R15 — gate.install vide refusé", "R15 — sans gate.install et copie locale refusée par R16 : repli local dit"]

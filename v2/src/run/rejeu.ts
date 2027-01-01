@@ -76,7 +76,7 @@ function lancer(c: string, e: Joueur, out: (l: string) => void, ms: number, work
 
 /** Une commande de la porte ; en échec (pas un délai dépassé, pas un signal), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests
  * sensibles seulement ; `signal` : tuée par un signal au rejeu aussi, aucune correction (L932). */
-type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number };
+type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number; code?: number | null }; // code : celui de la commande rouge (L1377)
 function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): Jouee {
   const { r, plafond, memoire, signal } = lancer(c, e, out, ms, workers);
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
@@ -88,7 +88,7 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
     return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
   }
   const seul = r.status === null || r.status === 124 || r.error ? { vert: false, dit: '\nla commande n\'est pas allée au bout : rouge, rien n\'est rejoué seul ni excusé (L1345)' } : rejeuSeul(e, c, tout, out, memoire); // `node --test` attrape le signal du délai et sort en 1 (`error` le dit), `timeout` rend 124
-  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
+  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout, code: r.status };
 }
 
 /** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
@@ -104,7 +104,7 @@ export function jouerCommandes<J extends Joueur>(cmds: string[], e: J, out: (l: 
     for (const c of horloge ? cmds : []) {
       horloge!.avant(out);
       const r = jouerCommande(c, e, out, delai, workers.workers), sortie = horloge!.sous(r.sortie, out); // une sortie est gardée à tout rouge : test, signal, plafond, excusé au rejeu
-      if (!r.ok) return { p: { ok: false, sortie, signal: r.signal }, dites, excuses: excuses() };
+      if (!r.ok) return { p: { ok: false, sortie, signal: r.signal, code: r.code }, dites, excuses: excuses() };
       dites.push(...lignesARelire(r.stdout));
     }
   } finally { horloge?.fin(); }

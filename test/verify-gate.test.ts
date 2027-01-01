@@ -778,3 +778,61 @@ describe('aide de cadence verify --gate (L397, L854)', () => {
     expect(aide).not.toMatch(/vague|repris|verdict rejoué/);
   });
 });
+
+// Cas vécu (L1377 au plan, .cadence/raf.yaml, « vécu 01-01 : maritime UXW-58 ») : trois suites en 127, « outil introuvable, worktree non préparé ». Ces tests
+// tournent à la porte rapide d'un lot qui touche verify-gate.ts, à la suite entière de la porte de fin et en CI, avant l'arrivée sur main.
+describe('verifyGate : porte.gate.install dans la copie jetable (L1377)', () => {
+  const SUITES = '  test:\n' + ['back', 'front', 'e2e'].map((d) => `    - { dir: ${d}, run: ../node_modules/.bin/suite }\n`).join('');
+  const INSTALLE = 'mkdir -p node_modules/.bin && printf "#!/bin/sh\\nexit 0\\n" > node_modules/.bin/suite && chmod +x node_modules/.bin/suite';
+  function troisSuites(install: string | null, inPlace = false): { repo: string; sha: string } {
+    const { repo } = project(`porte:\n${install === null ? '' : `  gate:\n    install: |\n      ${install}\n`}${SUITES}${inPlace ? 'verify:\n  inPlace: true\n' : ''}`, inPlace);
+    for (const d of ['back', 'front', 'e2e']) { mkdirSync(join(repo, d)); writeFileSync(join(repo, d, 'suite.txt'), d); }
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', 'trois suites');
+    return { repo, sha: git(repo, 'rev-parse', 'HEAD').trim() };
+  }
+
+  it('jouée une fois dans la copie, avant les trois suites, sa durée dite : vert, l\'arbre principal intact', async () => {
+    const { repo, sha } = troisSuites(INSTALLE);
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(0);
+    expect(r.text.match(/environnement préparé en \d+,\d s/g)).toHaveLength(1);
+    expect(r.text.indexOf('environnement préparé')).toBeLessThan(r.text.indexOf('✓ tests'));
+    expect(existsSync(join(repo, 'node_modules', '.bin'))).toBe(false);
+    expect(leftovers(repo)).toBe(1);
+  });
+
+  it('en échec : la cause sur une ligne, les trois suites en 127 ne sont pas un verdict (code 2, rien noté)', async () => {
+    const { repo, sha } = troisSuites('echo "registre injoignable" >&2; exit 7');
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(2);
+    expect(r.text).toMatch(/^verify --gate \w{7} : environnement non préparé : porte\.gate\.install .* en échec \(code 7, \d+,\d s\) : registre injoignable$/m);
+    expect(r.text.split('\n').at(-1)).toContain('aucun verdict noté');
+    expect(r.text).not.toContain(': rouge (');
+    expect(verdictFor(repo, sha)).toBeNull();
+  });
+
+  it('en échec avec un vrai rouge à côté (code 1) : la porte reste rouge, le verdict est noté', async () => {
+    const { repo } = troisSuites('exit 7');
+    writeFileSync(join(repo, 'cadence.yaml'), readFileSync(join(repo, 'cadence.yaml'), 'utf8').replace('dir: e2e, run: ../node_modules/.bin/suite', 'dir: e2e, run: "false"'));
+    git(repo, 'commit', '-q', '-am', 'vrai rouge');
+    const sha = git(repo, 'rev-parse', 'HEAD').trim(), r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(verdictFor(repo, sha)).not.toBeNull();
+  });
+
+  it('sans la clé : trois suites en 127 restent un rouge noté, comme avant', async () => {
+    const { repo, sha } = troisSuites(null);
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(r.text).not.toMatch(/préparé/);
+  });
+
+  it('en place (verify.inPlace: true) : jamais jouée dans l\'arbre principal', async () => {
+    const { repo, sha } = troisSuites(INSTALLE, true);
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(r.text).not.toMatch(/préparé/);
+    expect(existsSync(join(repo, 'node_modules', '.bin'))).toBe(false);
+  });
+});

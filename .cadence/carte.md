@@ -1594,6 +1594,7 @@
 
 - salle-passes.ts : les runs finis ou clos des 14 jours (`passes`), rendus par `--etat` et la lecture locale, jamais dans la vue. Absents d'une machine = version ancienne = inconnus, jamais zéro.
 - salle-runs.ts rapproche chaque `LANCÉ` du run lu (10 min, même machine d'abord) ; salle-calculs.ts en tire tout le reste, fonctions pures ; `suiviDesCalculs` (salle-parcours.ts) les garde tant que lignes, passes, runs et minute sont les mêmes.
+- Deux copies d'un run lues sur deux machines : la plus avancée compte (`runsLus`, salle-runs.ts ; la vue a sa règle, `depassee`, salle-serveur.ts). Un total en $ s'additionne brut et s'arrondit une fois.
 - Un run non lu ne se mesure pas et sort son lot de « où passe le temps » ; son coût est compté dans `sans`.
 - Un journal est relu par son ajout seul (`suiteDe`, salle-sources.ts) ; ses octets déjà lus sont comparés en entier, et une heure seule fait tout relire.
 - Le premier `INTÉGRÉ` d'un lot fait son jour ; une fournée (`lots` d'un run) intègre les lots qu'elle porte encore, mais compte une fois au premier coup et dans la durée. Un porté en sort par une ligne parlante ou un run à lui, postérieurs (`porteurDe`, salle-runs.ts ; `portesAu`, salle-chiffres.ts ; `absorbe`, salle-lots.ts : même règle, trois lecteurs) ; le porteur relancé seul n'est plus la fournée.

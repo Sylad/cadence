@@ -9475,12 +9475,15 @@ lots:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1363.md" }
   - id: L1382
     title: "Salle v3, serveur, suite : moyennes, performance sur 30 jours, temps par étape, coûts et histoire d'un lot (D-149)"
-    status: todo
+    status: done
     estimate: 1
     after: [ L1347 ]
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+    review: { date: 2027-01-02, verdict: "conforme : revue auto ad29fb2872b1dd0e49ead8dfc3476067f0b103dc (.cadence/revues/cadence-L1382.md), reporté sur main c95ed187c", commit: c95ed187c855081f29e5ad2013bba8277e22844d, time: "12:00", instant: "2027-01-02T11:00:31.099Z" }
+    started: 2027-01-02
+    finished: 2027-01-02
   - id: L1383
     title: "Salle v3, page, suite : résultats, cadrans à zone rouge, fenêtres de détail, et remplacement de l'ancienne page (D-149, D-108)"
     public: La salle des machines montre si l'on va plus vite qu'avant

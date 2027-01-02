@@ -1,6 +1,4 @@
 # Connaissances du projet
-- `npx tsx -e` qui importe `src/cli.ts` échoue (await de premier niveau dans `scripts/ecriture.mjs`) ; pour sonder un hook, importer `src/hook/claude-hook.ts` directement. (L1280, 2026-12-31)
-- 8 des 15 agents personnels installés ici ont un en-tête refusé par le parseur YAML de Cadence. (L1327, 2026-12-31)
 - `git merge-tree --write-tree` exige une base d’objets accessible en écriture. Dans la copie de revue, son échec silencieux fait refuser le véritable revert de L851. (L1361, 2026-12-31)
 - `jiti`, déjà installé dans ce dépôt, permet de sonder directement les hooks TypeScript hors ligne lorsque `npx tsx` échoue. (L1366, 2026-12-31)
 - un Agent lancé en arrière-plan reçoit immédiatement son `tool_result` avec le statut `async_launched`, avant sa notification de fin. (L1274, 2026-12-31)
@@ -43,3 +41,4 @@
 - Vitest exécute les huit contrôles du jeu figé au vert malgré les six erreurs TypeScript. (L1348, 2027-01-02)
 - `vueChargee()` change la colonne sans recalculer la règle de placement du lot. (L1348, 2027-01-02)
 - `Vue` (test/salle-acceptation.ts) réunit `VueSalle` et ses propres types : un champ du même nom ajouté à `VueSalle` avec un type différent casse `tsc`, sans conflit git. (L1382, 2027-01-02)
+- après un report sur main, `.cadence/carte.md` peut garder l'ancienne version d'une ligne à côté de la neuve, dans une autre section, sans marque de conflit (vu sur L1382, lignes 1578 et 1592). (L1382, 2027-01-02)

@@ -42,3 +42,4 @@
 - `Vue` (test/salle-acceptation.ts) réunit `VueSalle` et ses propres types : un champ du même nom ajouté à `VueSalle` avec un type différent casse `tsc`, sans conflit git. (L1382, 2027-01-02)
 - après un report sur main, `.cadence/carte.md` peut garder l'ancienne version d'une ligne à côté de la neuve, dans une autre section, sans marque de conflit (vu sur L1382, lignes 1578 et 1592). (L1382, 2027-01-02)
 - après un run sorti en rc=1, `mini-blue/<lot>` ne porte que le main de départ ; le travail est sur `mini-blue/<lot>--cadence/run-…`. (L1349, 2027-01-02)
+- `serveurDeVues()` envoie un événement `vie` toutes les 5 s. Remplacer `EventSource` ne coupe pas le flux déjà ouvert. (L1349, 2027-01-02)

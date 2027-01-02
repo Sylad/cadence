@@ -32,15 +32,15 @@ docs/fonctionnement-service-light.svg:
   date: 2027-01-01
   reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : copies tenues par un processus vivant gardées (L1389), refus notés (L1363) ; contrôle d'ancêtre, lots cités clos et retour arrière restent justes."
 docs/quickstart-dark.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: dc5ce61479414edcf58c5fb209fa3ad0605783919a2c883a5e85515aba774cf5
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec de cadence run (L1327) ne change ni les commandes ni les étapes montrées."
+  sha: 00957ee12802af332c911024634127eb62ac1fd4
+  sources: 55f5079bbc04e23b25ed9ff45684b69baaf58850c93b84f529f15b8fa9309223
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1327 (spec prête exigée d'un lot visible), L1121 (garde hors ordre) et L1226 (dépôt plein dit au tour) : mêmes quatre étapes (dossier parent, lead, run, relire et livrer), aucune n'est ajoutée ni changée."
 docs/quickstart-light.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: dc5ce61479414edcf58c5fb209fa3ad0605783919a2c883a5e85515aba774cf5
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec de cadence run (L1327) ne change ni les commandes ni les étapes montrées."
+  sha: 00957ee12802af332c911024634127eb62ac1fd4
+  sources: 55f5079bbc04e23b25ed9ff45684b69baaf58850c93b84f529f15b8fa9309223
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1327 (spec prête exigée d'un lot visible), L1121 (garde hors ordre) et L1226 (dépôt plein dit au tour) : mêmes quatre étapes (dossier parent, lead, run, relire et livrer), aucune n'est ajoutée ni changée."
 docs/with-your-tools-dark.svg:
   sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
   sources: fed9b2092e15923f1725b372dfc6c888bf14b2d9feaba6c87e60e1f621bd918b

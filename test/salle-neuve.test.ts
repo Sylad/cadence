@@ -326,6 +326,12 @@ describe('revue du 01-01', () => {
     expect(await n.eval(fleches)).toBe(0);
   }, 60_000);
 
+  it('les traits de l’eau qui disent un état ont leur couleur pleine : le canal au repos se voit jusque sur le bassin (fiche, § 9)', async () => {
+    const { n } = await ouverte(1920, 900);
+    const traits = await n.eval<string[][]>(`[...document.querySelectorAll('#eau path[stroke="#9db2d8"], #eau path[stroke="#7fb0f5"]')].map((t) => [t.getAttribute('stroke'), getComputedStyle(t).strokeOpacity, getComputedStyle(t).opacity])`);
+    expect(new Set(traits.map(String))).toEqual(new Set(['#7fb0f5,1,1', '#9db2d8,1,1']));
+  }, 60_000);
+
   it('page coupée : les durées du détail ne bougent pas plus que celles des cartes', async () => {
     const { n, attendre, couper } = await ouverte(1920, 900);
     couper(); // le serveur tombe vraiment : un flux resté ouvert enverrait sa « vie » (toutes les 5 s) et lèverait la coupure, selon le moment

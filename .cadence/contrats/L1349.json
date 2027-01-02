@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.js"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1349-salle-neuve.png"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger le seul défaut de /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1349.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:335"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "le test doit être vert quel que soit le moment où la page s'affiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:335"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "Commits : message en plusieurs -m",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1349.md"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "sans heredoc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1349.md"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "ni ligne qui commence par le nom d un outil interdit (kubectl, helm, ssh, gh, raf, cadence)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1349.md"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "un commit refusé se réécrit ainsi, sans question au lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun commit n'a été refusé"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:2"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:2"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1349-salle-neuve.png"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1349-salle-neuve.png"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:30"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:121"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:259"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la seule commande conseillée par la page est « cadence salle » (panneau repris de l'ancienne page, texte de la fiche) ; cadence est interdit dans cette session, elle n'a pas été jouée"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manquait"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manquait"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot ; fluidité non vérifiée, dite au rapport"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot ; fluidité non vérifiée, dite au rapport"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot ; fluidité non vérifiée, dite au rapport"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot ; fluidité non vérifiée, dite au rapport"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot ; fluidité non vérifiée, dite au rapport"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la suite entière n'a pas été jouée, aucun rouge de la porte n'était à comprendre"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(7)",
       "citation": "trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ni la suite"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(7)",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune mesure de la porte ou de la suite n'est demandée"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:268"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:27"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:259"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(f)",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun appariement de textes : les états viennent de champs fixes"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun appariement de textes : les états viennent de champs fixes"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(g)",
       "citation": "Après un rebase avec conflit, rejouer la commande `porte.build` de cadence.yaml (tsc puis scripts/qualite.mjs --contre main) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : pas de rebase ; les conflits de git am ont été résolus puis le build a été rejoué, vert, mais ce n'est pas le cas visé"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(h)",
       "citation": "Comparer deux copies d'un même run dans chaque état (question, répondu, répondu puis tué, clos)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne choisit pas entre deux copies d'un même run, la vue vient du serveur (L1347)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "(h)",
       "citation": "vérifier que la plus avancée reste affichée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne choisit pas entre deux copies d'un même run, la vue vient du serveur (L1347)"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "(i)",
       "citation": "Additionner les coûts bruts de plusieurs runs réels et comparer leur somme arrondie une seule fois au total affiché",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la page neuve (4.1 à 4.10) n’affiche aucun coût"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "(j)",
       "citation": "Typer le jeu figé d'un écran avec le type de sortie du serveur importé de `src/`, sans le recopier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-jeu-fige.ts"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "(j)",
       "citation": "le comparer à la vue réelle figée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:221"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:268"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:268"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1349.json"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "title",
       "citation": "Salle v3, page neuve sous /neuve/ : parcours des lots en rivières, état\n  et points à regarder (D-149)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "notes",
       "citation": "fiche v11 et ses six choix validés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Balayage avant relecture",
       "citation": "la première vue de la page est retardée de 0 à 1 400 ms",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:335"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "",
       "citation": "Error: Cannot find package 'axe-core' imported from",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:398"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "",
       "citation": "Périmètre : la ligne L1349a du § 13, et rien d'autre ; paragraphes et critères qu'elle cite.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "",
       "citation": "Polices jointes en base64 (L1349a) : base64 -d.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/polices/OFL-Staatliches.txt"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "",
       "citation": "aucun nom de projet, de machine ou de lot tiré de ces dessins dans le code, les tests, les images ou la doc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1349-salle-neuve.png"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "",
       "citation": "noms inventés (alpha, beta) dans le jeu figé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1349-salle-neuve.png"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "",
       "citation": "Fiche et dessin en désaccord : la fiche gagne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "",
       "citation": "le dire au rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "",
       "citation": "Maquette v11 validée : ne rien redessiner.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Qui tranche",
       "citation": "CSS de référence, à reprendre tel quel (classes et seuils compris)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:1"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Qui tranche",
       "citation": "Ce qui n'est écrit nulle part ici se comporte comme dans `docs/salle.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "§ 0, choix 1",
       "citation": "Ranger les lots en code du plus long au plus court, les rouges et les jaunes d'abord ?",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:102"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "§ 13, L1349a",
       "citation": "page neuve dans `templates/salle/neuve/`, servie sous `/neuve/`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "§ 13, L1349a",
       "citation": "`/vue`, `/flux` et `/histoire` gardent leur adresse à la racine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "§ 13, L1349a",
       "citation": "`FICHIERS` et `serveurDeVues()` adaptés (`/neuve/` rend son `index.html`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "§ 13, L1349a",
       "citation": "4.1 à 4.10, toutes les dispositions, l'eau, polices",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "§ 13, L1349a",
       "citation": "l'ancienne page reste en place",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "§ 13, L1349a",
       "citation": "tests `a` des critères 5 à 12, 14, 15 et 17 verts ; 20",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "§ 13, L1348",
       "citation": "La page neuve garde `window.salleEtat()` avec son compteur `vues`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.js:101"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "§ 13",
       "citation": "Tout lot qui ajoute ou supprime un `test/salle-*.test.ts` met à jour la règle `templates/salle/**` de `bounds` dans `cadence.yaml`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:172"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "§ 13",
       "citation": "Chaque lot L1347a à L1349b écrit son paragraphe de `docs/salle.md` (en anglais, comme ce fichier)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:352"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "§ 4",
       "citation": "Un titre est toujours au-dessus ou à gauche de ce qu'il nomme, jamais dessous",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:72"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "§ 4",
       "citation": "`data-testid` entre crochets.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "§ 4",
       "citation": "Textes mot pour mot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "§ 4",
       "citation": "Pluriels accordés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "§ 4",
       "citation": "Blocs HTML positionnés en grille.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/eau.mjs:60"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "§ 4",
       "citation": "SVG seulement pour l'eau, les flèches, le barrage et les cadrans",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/eau.mjs:60"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "§ 4",
       "citation": "tout texte est du texte HTML",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:110"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "§ 4",
       "citation": "Jamais de mise à l'échelle de l'ensemble",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:110"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "§ 4",
       "citation": "4.1, 4.2, 4.3, 4.4, 4.5 à 4.10, 4.12 à 4.14, 4.15, 4.11, 4.16",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-clavier.test.ts:71"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "§ 4",
       "citation": "bleu clair souligné, sur la ligne du titre ou du total qu'ils complètent, jamais dessous",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:296"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "§ 4",
       "citation": "24 px de haut au moins, 44 sous 640 px.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:18"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "§ 4.1",
       "citation": "Heure « 17 h 57 » en 64 px, secondes « :00 » en 16 px à sa droite.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "§ 4.1",
       "citation": "« En direct, 31 décembre » (point vert)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "§ 4.1",
       "citation": "Sans aucun message du serveur depuis 20 s : « Coupé depuis 13 h 03, dernières données affichées » (rouge)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "§ 4.1",
       "citation": "mouvements arrêtés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:500"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "§ 4.1",
       "citation": "retour seul au message suivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "§ 4.1",
       "citation": "« Arrêter le mouvement » / « Relancer le mouvement », `aria-pressed`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:217"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "§ 4.1",
       "citation": "retenu dans `localStorage` (`salle.mouvement`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:217"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "§ 4.1",
       "citation": "les secondes sont masquées et l'heure change à la minute",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "§ 4.1",
       "citation": "titre 30 px puis 2 lignes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "§ 4.1",
       "citation": "rien lu encore : « Lecture en cours » + « N machines »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:363"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "§ 4.1",
       "citation": "un lot bloqué, un run arrêté en route, une machine muette ou une source illisible : « Ça coince » (rouge) + décompte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "§ 4.1",
       "citation": "termes nuls omis",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "§ 4.1",
       "citation": "puis « le reste avance » s'il reste une carte active",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "§ 4.1",
       "citation": "Passe avant le moteur arrêté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "§ 4.1",
       "citation": "« Moteur arrêté » (jaune) + « depuis 20 h 00 » puis au plus trois termes de la liste ci-dessous, ou « aucun lot en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:490"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "§ 4.1",
       "citation": "au moins une carte active : « Ça avance » (point vert) + trois termes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "§ 4.1",
       "citation": "Aucun lot actif mais un travail hors lot : « <nom> en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "§ 4.1",
       "citation": "sinon : « À l'arrêt » (sans point) + trois termes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "§ 4.1",
       "citation": "tout à zéro : « aucun lot en cours », puis « N à faire » si la file n'est pas vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "§ 4.1",
       "citation": "Termes, dans cet ordre, non nuls : « N se codent », « N en tests », « N sont relus », « N se corrigent »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "§ 4.1",
       "citation": "Un point de couleur ne va jamais sans son mot.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "§ 4.1",
       "citation": "Seule `[phrase]` est en `aria-live=\"polite\"`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:23"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "§ 4.2",
       "citation": "toujours ouvert, jamais repliable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "§ 4.2",
       "citation": "Titre « 4 à regarder » (jaune ; rouge si une entrée est rouge).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:36"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "§ 4.2",
       "citation": "Le nombre compte les entrées, pas les lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "§ 4.2",
       "citation": "entrées montrées + N de « et N autres » = ce nombre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "§ 4.2",
       "citation": "Zéro : « Rien à regarder » en blanc, sans ligne.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:36"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "§ 4.2",
       "citation": "Chaque entrée : sujet en gras + projet en texte second, puis son texte.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:36"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "§ 4.2",
       "citation": "5 lignes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:373"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "§ 4.2",
       "citation": "les autres, 3 lignes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/ajouts.css:10"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "§ 4.2",
       "citation": "Ordre : celui du tableau, puis de la plus ancienne à la plus récente.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "§ 4.2",
       "citation": "sont montrées ; s'il en reste, bouton « et N autres »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1534,10 @@
       "ou": "§ 4.2",
       "citation": "qui ouvre le détail avec toutes les entrées, textes entiers",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:74"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1546,10 @@
       "ou": "§ 4.2",
       "citation": "Sous 1920 px de large, toutes sont montrées.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1558,10 @@
       "ou": "§ 4.2",
       "citation": "coupée à la fin de la 5e ligne avec « … », jamais dans le détail",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:380"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1570,10 @@
       "ou": "§ 4.3",
       "citation": "titre au-dessus du total (72 px)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1582,10 @@
       "ou": "§ 4.3",
       "citation": "à droite du total « Le prochain » puis lot et projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1594,10 @@
       "ou": "§ 4.3",
       "citation": "toute la file dans le détail, une ligne par lot, rang, lot, projet, titre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:140"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1606,10 @@
       "ou": "§ 4.3",
       "citation": "en tête « 42 lots, file lue à 17 h 57 »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:140"
+      }
     },
     {
       "n": 135,
@@ -1216,7 +1618,10 @@
       "ou": "§ 4.3",
       "citation": "La file exclut les lots placés par les règles 1 à 9",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts"
+      }
     },
     {
       "n": 136,
@@ -1225,7 +1630,10 @@
       "ou": "§ 4.3",
       "citation": "total, liste et rangs comptent les mêmes lots, et « Le prochain » est le premier de la liste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 137,
@@ -1234,7 +1642,10 @@
       "ou": "§ 4.3",
       "citation": "File vide : « 0 », « rien en attente », sans bouton.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:2"
+      }
     },
     {
       "n": 138,
@@ -1243,7 +1654,10 @@
       "ou": "§ 4.3",
       "citation": "File inconnue : « – », « non mesuré »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:2"
+      }
     },
     {
       "n": 139,
@@ -1252,7 +1666,10 @@
       "ou": "§ 4.3",
       "citation": "bouton présent seulement si `suivre` a des lots, liste intitulée « les prochains connus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:147"
+      }
     },
     {
       "n": 140,
@@ -1261,7 +1678,10 @@
       "ou": "§ 4.4",
       "citation": "les lignes les plus récentes en haut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:55"
+      }
     },
     {
       "n": 141,
@@ -1270,7 +1690,10 @@
       "ou": "§ 4.4",
       "citation": "texte à la ligne, jamais coupé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/ajouts.css:13"
+      }
     },
     {
       "n": 142,
@@ -1279,7 +1702,10 @@
       "ou": "§ 4.4",
       "citation": "4 lignes ; en six bandes, autant que la hauteur en laisse ; sous 640 px, 2.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.js:29"
+      }
     },
     {
       "n": 143,
@@ -1288,7 +1714,10 @@
       "ou": "§ 4.4",
       "citation": "absent quand 4.15 est affiché",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/ajouts.css:6"
+      }
     },
     {
       "n": 144,
@@ -1297,7 +1726,10 @@
       "ou": "§ 4, parcours",
       "citation": "Cinq colonnes, titres en 32 px, sous-titre 14 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:42"
+      }
     },
     {
       "n": 145,
@@ -1306,7 +1738,10 @@
       "ou": "§ 4.5",
       "citation": "lots = somme des lots de chaque machine ; places = somme des places connues, hors machines muettes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 146,
@@ -1315,7 +1750,10 @@
       "ou": "§ 4, parcours, 4.6",
       "citation": "« 7 lots, 30 min en moyenne »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 147,
@@ -1324,7 +1762,10 @@
       "ou": "§ 4, parcours, 4.7",
       "citation": "sans « en moyenne », dit dans la bulle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:64"
+      }
     },
     {
       "n": 148,
@@ -1333,7 +1774,10 @@
       "ou": "§ 4, parcours, 4.8",
       "citation": "« 1 lot, 8 min en moyenne »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 149,
@@ -1342,7 +1786,10 @@
       "ou": "§ 4, parcours, 4.9",
       "citation": "mêlées : « 4 lots, dont 3 ratés » (jaune dès qu'une est ratée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:70"
+      }
     },
     {
       "n": 150,
@@ -1351,7 +1798,10 @@
       "ou": "§ 4, parcours",
       "citation": "Moyenne absente : seulement le nombre de lots.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:64"
+      }
     },
     {
       "n": 151,
@@ -1360,7 +1810,10 @@
       "ou": "§ 4.5",
       "citation": "une rivière par machine, ordre de la configuration, pas de rivière sans nom",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:82"
+      }
     },
     {
       "n": 152,
@@ -1369,7 +1822,10 @@
       "ou": "§ 4.5",
       "citation": "nom (28 px)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:42"
+      }
     },
     {
       "n": 153,
@@ -1378,7 +1834,10 @@
       "ou": "§ 4.5",
       "citation": "lots = toutes ses cartes de run, question, blocage et correction compris, plus les cachées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 154,
@@ -1387,7 +1846,10 @@
       "ou": "§ 4.5",
       "citation": "ou les `prises` du complément dépassent les places",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 155,
@@ -1396,7 +1858,10 @@
       "ou": "§ 4.5",
       "citation": "Places à 0 : « 2 lots, fermée », jamais jaune.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 156,
@@ -1405,7 +1870,10 @@
       "ou": "§ 4.5",
       "citation": "Places inconnues : « 4 lots ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 157,
@@ -1414,7 +1882,10 @@
       "ou": "§ 4.5",
       "citation": "ses places sont traitées comme inconnues, même si le complément les donne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 158,
@@ -1423,7 +1894,10 @@
       "ou": "§ 4.5",
       "citation": "sans lot connu : « lots inconnus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 159,
@@ -1432,7 +1906,10 @@
       "ou": "§ 4.5",
       "citation": "ses dernières places connues restent affichées et comptées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:282"
+      }
     },
     {
       "n": 160,
@@ -1441,7 +1918,10 @@
       "ou": "§ 4.5",
       "citation": "puis première vraie parmi : « muette depuis 12 h 58 » (rouge) ; « figée depuis 12 h 58 » (jaune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:92"
+      }
     },
     {
       "n": 161,
@@ -1450,7 +1930,10 @@
       "ou": "§ 4.5",
       "citation": "dans la bulle du nom et en tête du détail de la machine, pas à l'écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:108"
+      }
     },
     {
       "n": 162,
@@ -1459,7 +1942,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "une rangée de 46 px par carte, puis par place libre, 2 rangées au moins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:67"
+      }
     },
     {
       "n": 163,
@@ -1468,7 +1954,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "de la même rivière",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:342"
+      }
     },
     {
       "n": 164,
@@ -1477,7 +1966,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "case « L36, en correction » dans Code ; sa vraie carte est dans Correction",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:76"
+      }
     },
     {
       "n": 165,
@@ -1486,7 +1978,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Places libres = places − max(`prises` du complément, places tenues), jamais moins de 0.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:67"
+      }
     },
     {
       "n": 166,
@@ -1495,7 +1990,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Une seule mention, « 1 place libre », sur la première rangée libre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:67"
+      }
     },
     {
       "n": 167,
@@ -1504,7 +2002,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "moteur arrêté : « 1 place fermée », « 2 places fermées »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:93"
+      }
     },
     {
       "n": 168,
@@ -1513,7 +2014,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Places à 0, inconnues, ou machine muette, figée ou en lecture : aucune mention.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:93"
+      }
     },
     {
       "n": 169,
@@ -1522,7 +2026,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Rivière sans carte ni place libre : « Aucun lot »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:93"
+      }
     },
     {
       "n": 170,
@@ -1531,7 +2038,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "muette ou jamais lue sans carte : « Lots inconnus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:93"
+      }
     },
     {
       "n": 171,
@@ -1540,7 +2050,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Aucun lot en tests nulle part : une case tiretée « Rien ici » sur la première rangée de Tests.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:99"
+      }
     },
     {
       "n": 172,
@@ -1549,7 +2062,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "bloquées ; question ou lentes ; autres runs en `vol`, du plus long au plus court ; en attente ; en trop ; puis places libres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts"
+      }
     },
     {
       "n": 173,
@@ -1558,7 +2074,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Hauteur permise au parcours (H = hauteur utile, multipliée par la taille de texte ÷ 16)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:56"
+      }
     },
     {
       "n": 174,
@@ -1567,7 +2086,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "pas de limite ; 12 rangées par machine, 6 sous 640 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/rangees.mjs:26"
+      }
     },
     {
       "n": 175,
@@ -1576,7 +2098,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "Rangées = (hauteur permise − 76 − 20 × (machines − 1)) ÷ 46.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:56"
+      }
     },
     {
       "n": 176,
@@ -1585,7 +2110,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "la rivière qui a le plus de rangées en perd une, jamais sous 2 ; à égalité, la plus basse à l'écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:60"
+      }
     },
     {
       "n": 177,
@@ -1594,7 +2122,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "les places libres partent les premières, puis les dernières cartes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:67"
+      }
     },
     {
       "n": 178,
@@ -1603,7 +2134,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "la dernière rangée devient le bouton « + n autres »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:117"
+      }
     },
     {
       "n": 179,
@@ -1612,7 +2146,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "jaune si une cachée est jaune, rouge ou en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:67"
+      }
     },
     {
       "n": 180,
@@ -1621,7 +2158,10 @@
       "ou": "§ 4.6 et 4.7",
       "citation": "`#salle` passe en hauteur automatique et la page défile",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:60"
+      }
     },
     {
       "n": 181,
@@ -1630,7 +2170,10 @@
       "ou": "§ 4.8",
       "citation": "il porte Relecture, Correction et Entrée, et fait au moins 444 px de haut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:42"
+      }
     },
     {
       "n": 182,
@@ -1639,7 +2182,10 @@
       "ou": "§ 4.8",
       "citation": "moins haut : il s'étire jusqu'au bas de la dernière",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:42"
+      }
     },
     {
       "n": 183,
@@ -1648,7 +2194,10 @@
       "ou": "§ 4.8",
       "citation": "3 rangées ; au-delà, 2 cartes et « + n autres »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:67"
+      }
     },
     {
       "n": 184,
@@ -1657,7 +2206,10 @@
       "ou": "§ 4.8",
       "citation": "Ordre : bloquées, actives, puis les autres ; dans chaque groupe, la plus longue d'abord.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts"
+      }
     },
     {
       "n": 185,
@@ -1666,7 +2218,10 @@
       "ou": "§ 4.8",
       "citation": "titre, « 1 en cours, 1 en file », 3 rangées, même règle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:512"
+      }
     },
     {
       "n": 186,
@@ -1675,7 +2230,10 @@
       "ou": "§ 4.8",
       "citation": "« 3 refus » en cours, « 3 refus, en file » en file, « en file » seul sans refus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:512"
+      }
     },
     {
       "n": 187,
@@ -1684,7 +2242,10 @@
       "ou": "§ 4.8",
       "citation": "« En cours » : plein, mouvement ; « en file » : cadre tireté.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:512"
+      }
     },
     {
       "n": 188,
@@ -1693,7 +2254,10 @@
       "ou": "§ 4.8",
       "citation": "Un lot bloqué en correction : carte rouge « bloqué ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:9"
+      }
     },
     {
       "n": 189,
@@ -1702,7 +2266,10 @@
       "ou": "§ 4.8",
       "citation": "84 px de haut au moins, 150 au plus : « refusé » (descend), « corrigé » (monte)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:77"
+      }
     },
     {
       "n": 190,
@@ -1711,7 +2278,10 @@
       "ou": "§ 4.8",
       "citation": "Mot à côté de sa flèche.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:77"
+      }
     },
     {
       "n": 191,
@@ -1720,7 +2290,10 @@
       "ou": "§ 4.8",
       "citation": "Tirets qui coulent si Correction n'est pas vide, trait plein sinon.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:319"
+      }
     },
     {
       "n": 192,
@@ -1729,7 +2302,10 @@
       "ou": "§ 4.8",
       "citation": "Vide : Relecture « Rien ici » tireté ; Correction « Rien à corriger ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:383"
+      }
     },
     {
       "n": 193,
@@ -1738,7 +2314,10 @@
       "ou": "§ 4.9",
       "citation": "4 rangées ; au-delà, 3 cartes et « + n autres »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:67"
+      }
     },
     {
       "n": 194,
@@ -1747,7 +2326,10 @@
       "ou": "§ 4.9",
       "citation": "Ratées d'abord, puis la plus ancienne.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts"
+      }
     },
     {
       "n": 195,
@@ -1756,7 +2338,10 @@
       "ou": "§ 4.9",
       "citation": "Fermé et jaune s'il y a au moins une entrée ratée, avec le mot « fermé » au-dessus de lui",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:536"
+      }
     },
     {
       "n": 196,
@@ -1765,7 +2350,10 @@
       "ou": "§ 4.9",
       "citation": "sinon absent, l'eau passe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:536"
+      }
     },
     {
       "n": 197,
@@ -1774,7 +2362,10 @@
       "ou": "§ 4.9",
       "citation": "Vide : « Personne n'attend ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:383"
+      }
     },
     {
       "n": 198,
@@ -1783,7 +2374,10 @@
       "ou": "§ 4.10",
       "citation": "« Barre / le temps déjà passé », « Trait blanc / la durée moyenne », « Jaune / à regarder », « Rouge / en panne », « Cadre tireté / en trop, en attente »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:75"
+      }
     },
     {
       "n": 199,
@@ -1792,7 +2386,10 @@
       "ou": "§ 4.10",
       "citation": "Une ligne dont rien à l'écran n'a l'usage reste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:75"
+      }
     },
     {
       "n": 200,
@@ -1801,7 +2398,10 @@
       "ou": "Carte de lot",
       "citation": "un `<button>` de 40 px de haut (pas de 46), 48 px en disposition empilée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:54"
+      }
     },
     {
       "n": 201,
@@ -1810,7 +2410,10 @@
       "ou": "Carte de lot",
       "citation": "Ligne 1 : nom du lot (16 px gras), projet ; à droite, durée (17 px gras).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:61"
+      }
     },
     {
       "n": 202,
@@ -1819,7 +2422,10 @@
       "ou": "Carte de lot",
       "citation": "Ligne 2 : titre court ; à droite, la note du signe, sinon « par <modèle> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:56"
+      }
     },
     {
       "n": 203,
@@ -1828,7 +2434,10 @@
       "ou": "Carte de lot",
       "citation": "Jamais coupés : le lot, la durée, la note.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:362"
+      }
     },
     {
       "n": 204,
@@ -1837,7 +2446,10 @@
       "ou": "Carte de lot",
       "citation": "Le titre puis le projet se coupent avec « … ».",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:21"
+      }
     },
     {
       "n": 205,
@@ -1846,7 +2458,10 @@
       "ou": "Carte de lot",
       "citation": "Seul un nom avec « / » cède, et seulement après la barre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:21"
+      }
     },
     {
       "n": 206,
@@ -1855,7 +2470,10 @@
       "ou": "Carte de lot",
       "citation": "ligne 1, le lot ; ligne 2, la note du signe, sinon le projet, et la durée à droite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:56"
+      }
     },
     {
       "n": 207,
@@ -1864,7 +2482,10 @@
       "ou": "Carte de lot",
       "citation": "Le titre est dans la bulle et le détail.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:32"
+      }
     },
     {
       "n": 208,
@@ -1873,7 +2494,10 @@
       "ou": "Carte de lot",
       "citation": "carte ordinaire, note « en tests » à défaut d'une autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:52"
+      }
     },
     {
       "n": 209,
@@ -1882,7 +2506,10 @@
       "ou": "Carte de lot",
       "citation": "ou, sur barre jaune, blanc et jaune",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:67"
+      }
     },
     {
       "n": 210,
@@ -1891,7 +2518,10 @@
       "ou": "Carte de lot",
       "citation": "largeur = durée du passage ÷ (2 × moyenne de l'étape), plafonnée à la carte ; au moins 9 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:103"
+      }
     },
     {
       "n": 211,
@@ -1900,7 +2530,10 @@
       "ou": "Carte de lot",
       "citation": "Sans moyenne : pas de barre.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:103"
+      }
     },
     {
       "n": 212,
@@ -1909,7 +2542,10 @@
       "ou": "Carte de lot",
       "citation": "durée et barre figées à `posee`, sinon `fin`, sinon `dernier`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:19"
+      }
     },
     {
       "n": 213,
@@ -1918,7 +2554,10 @@
       "ou": "Carte de lot",
       "citation": "La moyenne est toujours à la moitié de la carte : repère blanc de 2 × 5 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:103"
+      }
     },
     {
       "n": 214,
@@ -1927,7 +2566,10 @@
       "ou": "Carte de lot",
       "citation": "pointillé vertical dans les intervalles de la colonne Code",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:46"
+      }
     },
     {
       "n": 215,
@@ -1936,7 +2578,10 @@
       "ou": "Carte de lot",
       "citation": "Aucun des deux ne traverse un texte.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:66"
+      }
     },
     {
       "n": 216,
@@ -1945,7 +2590,10 @@
       "ou": "Carte de lot",
       "citation": "bleu clair ; jaune sur barre jaune ; `#ff9c94` sur barre rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:63"
+      }
     },
     {
       "n": 217,
@@ -1954,7 +2602,10 @@
       "ou": "Carte de lot",
       "citation": "Elle seule respire.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:114"
+      }
     },
     {
       "n": 218,
@@ -1963,7 +2614,10 @@
       "ou": "Carte de lot",
       "citation": "pas de barre, la durée est l'attente depuis la ligne qui l'a mise là",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:7"
+      }
     },
     {
       "n": 219,
@@ -1972,7 +2626,10 @@
       "ou": "Carte de lot",
       "citation": "Titre entier dans la bulle et le détail.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:32"
+      }
     },
     {
       "n": 220,
@@ -1981,7 +2638,10 @@
       "ou": "Carte de lot",
       "citation": "Clic, Entrée ou Espace : le lot devient celui de l'histoire (4.13), `aria-pressed`, le focus reste.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-clavier.test.ts:71"
+      }
     },
     {
       "n": 221,
@@ -1990,7 +2650,10 @@
       "ou": "Carte de lot",
       "citation": "Échap ou second clic : retour au lot par défaut.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:238"
+      }
     },
     {
       "n": 222,
@@ -1999,7 +2662,10 @@
       "ou": "Carte de lot",
       "citation": "Travail hors lot : un `<div>`, pas un bouton, sans histoire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:108"
+      }
     },
     {
       "n": 223,
@@ -2008,7 +2674,10 @@
       "ou": "Carte de lot",
       "citation": "bulle avec nom, détail, début, places",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:108"
+      }
     },
     {
       "n": 224,
@@ -2017,7 +2686,10 @@
       "ou": "§ 3, signe d'une carte",
       "citation": "un seul, le premier vrai. Il donne la couleur et la note",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:9"
+      }
     },
     {
       "n": 225,
@@ -2026,7 +2698,10 @@
       "ou": "§ 3, en trop",
       "citation": "Un lot à la fois lent et en trop garde la note du lent et prend aussi le cadre tireté.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:59"
+      }
     },
     {
       "n": 226,
@@ -2035,7 +2710,10 @@
       "ou": "§ 4.16, pour les boutons de 4.1 à 4.10",
       "citation": "un seul `<dialog>` modal, 640 px de large au plus, hauteur 90dvh au plus, défilement interne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:107"
+      }
     },
     {
       "n": 227,
@@ -2044,7 +2722,10 @@
       "ou": "§ 4.16, pour les boutons de 4.1 à 4.10",
       "citation": "titre et bouton « Fermer » toujours visibles, Échap, focus rendu au bouton d'origine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-clavier.test.ts:88"
+      }
     },
     {
       "n": 228,
@@ -2053,7 +2734,10 @@
       "ou": "§ 4.16",
       "citation": "toutes ses cartes : lot, projet, étape, durée, état",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:140"
+      }
     },
     {
       "n": 229,
@@ -2062,7 +2746,10 @@
       "ou": "§ 5",
       "citation": "La page lit les mêmes seuils par `matchMedia`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/rangees.mjs:6"
+      }
     },
     {
       "n": 230,
@@ -2071,7 +2758,10 @@
       "ou": "§ 5",
       "citation": "Seuils en `em` (16 px)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:138"
+      }
     },
     {
       "n": 231,
@@ -2080,7 +2770,10 @@
       "ou": "§ 5",
       "citation": "3 zones : 292 px, milieu, 340 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 232,
@@ -2089,7 +2782,10 @@
       "ou": "§ 5",
       "citation": "la même, plus 4.15 sous le milieu, en 2 colonnes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le bloc 4.15 est de L1349b (L1383) ; la disposition est en place, sa place reste vide"
+      }
     },
     {
       "n": 233,
@@ -2098,7 +2794,10 @@
       "ou": "§ 5",
       "citation": "4 zones : 400 px, parcours et bas, 4.15 en colonne, 480 px ; colonnes de cartes bornées à 480, 240, 400, 400 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 234,
@@ -2107,7 +2806,10 @@
       "ou": "§ 5",
       "citation": "6 bandes : état et à regarder 290, à faire et événements 230, parcours, temps et histoire, intégrés et en ligne 230, plus vite 304",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 235,
@@ -2116,7 +2818,10 @@
       "ou": "§ 5",
       "citation": "la journée passe sous le parcours, l'histoire devient une liste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la journée (4.14) et l'histoire (4.13) sont de L1349b (L1383) ; les 6 bandes sont en place"
+      }
     },
     {
       "n": 236,
@@ -2125,7 +2830,10 @@
       "ou": "§ 5",
       "citation": "3 zones, hauteur mini 900",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 237,
@@ -2134,7 +2842,10 @@
       "ou": "§ 5",
       "citation": "panneau gauche 264, le reste à droite : parcours, bas, journée, résultats",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 238,
@@ -2143,7 +2854,10 @@
       "ou": "§ 5",
       "citation": "en état normal, état, à regarder et parcours tiennent dans 1440×780",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 239,
@@ -2152,7 +2866,10 @@
       "ou": "§ 5",
       "citation": "état, à regarder, à faire, événements en 2 colonnes, puis chaque machine est un bloc suivi de ses cartes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 240,
@@ -2161,7 +2878,10 @@
       "ou": "§ 5",
       "citation": "empilée en une colonne, marges 12 px, heure 40 px, cartes de 48 px, histoire en liste, dialogue plein écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait pour la colonne unique, les marges, l'heure, les cartes et le dialogue plein écran ; l'histoire en liste (4.13) est de L1349b (L1383)"
+      }
     },
     {
       "n": 241,
@@ -2170,7 +2890,10 @@
       "ou": "§ 5",
       "citation": "les rivières deviennent un canal vertical de 24 px entre les blocs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/eau.mjs:19"
+      }
     },
     {
       "n": 242,
@@ -2179,7 +2902,10 @@
       "ou": "§ 5",
       "citation": "une carte en tests est dans le bloc de sa machine, note « en tests »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 243,
@@ -2188,7 +2914,10 @@
       "ou": "§ 5",
       "citation": "les titres Code et Tests deviennent une ligne chacun avant les machines",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:165"
+      }
     },
     {
       "n": 244,
@@ -2197,7 +2926,10 @@
       "ou": "§ 5",
       "citation": "le barrage est un trait horizontal sous la zone Entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/eau.mjs:19"
+      }
     },
     {
       "n": 245,
@@ -2206,7 +2938,10 @@
       "ou": "§ 5",
       "citation": "« Aucun défilement » est garanti jusqu'à 4 machines",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 246,
@@ -2215,7 +2950,10 @@
       "ou": "§ 5",
       "citation": "Texte courant 14 / 18 ; nom de lot 16 ; durée 17 ; titres de bloc 26 ; titres de colonne 32 ; totaux 72 ; heure 64 (40 sous 640 px).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:26"
+      }
     },
     {
       "n": 247,
@@ -2224,7 +2962,10 @@
       "ou": "§ 5",
       "citation": "Tout est en `rem` avec `html{font-size:62.5%}`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:9"
+      }
     },
     {
       "n": 248,
@@ -2233,7 +2974,10 @@
       "ou": "§ 6",
       "citation": "Une valeur `null` ne devient jamais 0.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:121"
+      }
     },
     {
       "n": 249,
@@ -2242,7 +2986,10 @@
       "ou": "§ 6",
       "citation": "au-delà, la valeur n'est plus montrée comme actuelle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:127"
+      }
     },
     {
       "n": 250,
@@ -2251,7 +2998,10 @@
       "ou": "§ 6.2",
       "citation": "la page ne recalcule que les durées qui avancent et le nombre de rangées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:19"
+      }
     },
     {
       "n": 251,
@@ -2260,7 +3010,10 @@
       "ou": "§ 6.2, donnée périmée",
       "citation": "La durée d'une carte de machine muette ou figée s'arrête à l'heure `lu`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:19"
+      }
     },
     {
       "n": 252,
@@ -2269,7 +3022,10 @@
       "ou": "§ 8",
       "citation": "titres et rivières vides, « Lecture en cours », aucune valeur inventée, aucun 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:363"
+      }
     },
     {
       "n": 253,
@@ -2278,7 +3034,10 @@
       "ou": "§ 8",
       "citation": "textes de vide de chaque zone, eau immobile",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:383"
+      }
     },
     {
       "n": 254,
@@ -2287,7 +3046,10 @@
       "ou": "§ 8",
       "citation": "rivière en fond rouge sombre, bord tireté rouge, nom inchangé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:405"
+      }
     },
     {
       "n": 255,
@@ -2296,7 +3058,10 @@
       "ou": "§ 8",
       "citation": "même rivière, sans carte, « lots inconnus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:439"
+      }
     },
     {
       "n": 256,
@@ -2305,7 +3070,10 @@
       "ou": "§ 8",
       "citation": "rivière normale sans mouvement, « figée depuis » jaune",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:453"
+      }
     },
     {
       "n": 257,
@@ -2314,7 +3082,10 @@
       "ou": "§ 8",
       "citation": "carte à bord rouge 2 px, barre rouge sombre, « bloqué »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:470"
+      }
     },
     {
       "n": 258,
@@ -2323,7 +3094,10 @@
       "ou": "§ 8",
       "citation": "les lots partis continuent normalement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:490"
+      }
     },
     {
       "n": 259,
@@ -2332,7 +3106,10 @@
       "ou": "§ 8",
       "citation": "« Coupé depuis », tout reste affiché, rien ne bouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:500"
+      }
     },
     {
       "n": 260,
@@ -2341,7 +3118,10 @@
       "ou": "§ 8",
       "citation": "carte pleine dans Correction, barre sur la moyenne de Correction, « 1 en cours, 0 en file », les deux flèches coulent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:512"
+      }
     },
     {
       "n": 261,
@@ -2350,7 +3130,10 @@
       "ou": "§ 8",
       "citation": "carte jaune dans Entrée, barrage jaune fermé, entrée groupée dans « À regarder »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:536"
+      }
     },
     {
       "n": 262,
@@ -2359,7 +3142,10 @@
       "ou": "§ 8",
       "citation": "colonnes tirées des seuls runs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:570"
+      }
     },
     {
       "n": 263,
@@ -2368,7 +3154,10 @@
       "ou": "§ 8",
       "citation": "une machine `locale`, mêmes zones",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:584"
+      }
     },
     {
       "n": 264,
@@ -2377,7 +3166,10 @@
       "ou": "§ 8",
       "citation": "panneau actuel « La salle ne peut rien lire »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:597"
+      }
     },
     {
       "n": 265,
@@ -2386,7 +3178,10 @@
       "ou": "§ 8",
       "citation": "les types absents du tableau sont omis ; ligne d'origine dans la bulle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:152"
+      }
     },
     {
       "n": 266,
@@ -2395,7 +3190,10 @@
       "ou": "§ 8",
       "citation": "« 13 h 05 » ; « 0 min », « 45 min », « 1 h 10 », « 2 h », puis « 1 j », « 1 j 2 h » à partir de 24 h",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:36"
+      }
     },
     {
       "n": 267,
@@ -2404,7 +3202,10 @@
       "ou": "§ 8",
       "citation": "espaces insécables dans les heures et avant « % », « : », « ? », « ! »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:36"
+      }
     },
     {
       "n": 268,
@@ -2413,7 +3214,10 @@
       "ou": "§ 9",
       "citation": "vert, jaune, rouge réservés aux états (bon, à surveiller, en panne), toujours avec un mot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 269,
@@ -2422,7 +3226,10 @@
       "ou": "§ 9",
       "citation": "Fond et activité en bleu et noir.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:5"
+      }
     },
     {
       "n": 270,
@@ -2431,7 +3238,10 @@
       "ou": "§ 9",
       "citation": "gris `#c6d3ea` partout",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 271,
@@ -2440,7 +3250,10 @@
       "ou": "§ 9",
       "citation": "un texte jaune ne va que sur case, panneau ou barre jaune",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 272,
@@ -2449,7 +3262,10 @@
       "ou": "§ 9",
       "citation": "pas de texte vert sur le bassin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 273,
@@ -2458,7 +3274,10 @@
       "ou": "§ 9",
       "citation": "opacité 1 : 3,84",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:329"
+      }
     },
     {
       "n": 274,
@@ -2467,7 +3286,10 @@
       "ou": "§ 9",
       "citation": "`#9db2d8` : 3,99 (8,02 sur case)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:56"
+      }
     },
     {
       "n": 275,
@@ -2476,7 +3298,10 @@
       "ou": "§ 9",
       "citation": "trait `#9db2d8` : 5,88 et 3,99",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:329"
+      }
     },
     {
       "n": 276,
@@ -2485,7 +3310,10 @@
       "ou": "§ 9",
       "citation": "y employer `#ffb3ac` (5,01)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 277,
@@ -2494,7 +3322,10 @@
       "ou": "§ 9",
       "citation": "bande de 6 px au bord gauche de la carte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/ajouts.css:16"
+      }
     },
     {
       "n": 278,
@@ -2503,7 +3334,10 @@
       "ou": "§ 9",
       "citation": "Focus : contour blanc 2 px, décalage 2 px",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:12"
+      }
     },
     {
       "n": 279,
@@ -2512,7 +3346,10 @@
       "ou": "§ 9",
       "citation": "Staatliches 400 (titres, totaux, heure) et Hanken Grotesk 400, 600, 700 (le reste, chiffres tabulaires)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:3"
+      }
     },
     {
       "n": 280,
@@ -2521,7 +3358,10 @@
       "ou": "§ 9",
       "citation": "en woff2 dans `templates/salle/polices/`, chacune avec sa licence OFL",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/polices/OFL-Staatliches.txt"
+      }
     },
     {
       "n": 281,
@@ -2530,7 +3370,10 @@
       "ou": "§ 9",
       "citation": "Aucun appel à Google Fonts.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:112"
+      }
     },
     {
       "n": 282,
@@ -2539,7 +3382,10 @@
       "ou": "§ 9",
       "citation": "Les déclarer dans la liste `FICHIERS` (`src/salle/salle-serveur.ts:31`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:168"
+      }
     },
     {
       "n": 283,
@@ -2548,7 +3394,10 @@
       "ou": "§ 9",
       "citation": "Les fichiers B612 et leur licence partent s'ils ne servent plus ailleurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/polices/OFL.txt"
+      }
     },
     {
       "n": 284,
@@ -2557,7 +3406,10 @@
       "ou": "§ 9",
       "citation": "Repli : `Impact, sans-serif` et `system-ui, sans-serif`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:3"
+      }
     },
     {
       "n": 285,
@@ -2566,7 +3418,10 @@
       "ou": "condition 2",
       "citation": "contains the above copyright notice and this license",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/polices/OFL-HankenGrotesk.txt"
+      }
     },
     {
       "n": 286,
@@ -2575,7 +3430,10 @@
       "ou": "§ 10",
       "citation": "Trois, aucun autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 287,
@@ -2584,7 +3442,10 @@
       "ou": "§ 10",
       "citation": "Une carte qui change de colonne y apparaît sans glisser.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:202"
+      }
     },
     {
       "n": 288,
@@ -2593,7 +3454,10 @@
       "ou": "§ 10",
       "citation": "L'eau ne coule que sur une rangée dont la carte est active.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/cartes.mjs:37"
+      }
     },
     {
       "n": 289,
@@ -2602,7 +3466,10 @@
       "ou": "§ 10",
       "citation": "La sortie du bassin ne coule que s'il y a au moins une carte active.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/eau.mjs:29"
+      }
     },
     {
       "n": 290,
@@ -2611,7 +3478,10 @@
       "ou": "§ 10",
       "citation": "La barre d'une carte active s'allonge à chaque minute, sans transition.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.js:69"
+      }
     },
     {
       "n": 291,
@@ -2620,7 +3490,10 @@
       "ou": "§ 10",
       "citation": "Tout s'arrête : par le bouton, par `prefers-reduced-motion: reduce`, par une coupure.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 292,
@@ -2629,7 +3502,10 @@
       "ou": "§ 10",
       "citation": "L'horloge continue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 293,
@@ -2638,7 +3514,10 @@
       "ou": "§ 10",
       "citation": "Page cachée : flux fermé, rouvert au retour.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:227"
+      }
     },
     {
       "n": 294,
@@ -2647,7 +3526,10 @@
       "ou": "§ 10",
       "citation": "Une mise à jour ne recrée pas les cartes inchangées : focus, survol et défilement gardés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:202"
+      }
     },
     {
       "n": 295,
@@ -2656,7 +3538,10 @@
       "ou": "§ 10",
       "citation": "`stroke-dashoffset` seulement pour l'eau",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:113"
+      }
     },
     {
       "n": 296,
@@ -2665,7 +3550,10 @@
       "ou": "§ 11",
       "citation": "Aucune valeur accessible à la souris seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:305"
+      }
     },
     {
       "n": 297,
@@ -2674,7 +3562,10 @@
       "ou": "§ 11",
       "citation": "Aucun `user-scalable=no`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:415"
+      }
     },
     {
       "n": 298,
@@ -2683,7 +3574,10 @@
       "ou": "§ 11",
       "citation": "aucun `100vh` : `100dvh`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:415"
+      }
     },
     {
       "n": 299,
@@ -2692,7 +3586,10 @@
       "ou": "§ 11",
       "citation": "marges `max(12px, env(safe-area-inset-*))`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/salle.css:7"
+      }
     },
     {
       "n": 300,
@@ -2701,7 +3598,10 @@
       "ou": "§ 11",
       "citation": "un `h1` masqué « Salle des machines », chaque titre de zone en `h2`, nom de machine en `h3`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/neuve/zones.mjs:110"
+      }
     },
     {
       "n": 301,
@@ -2710,7 +3610,10 @@
       "ou": "§ 12, critère 5",
       "citation": "`scrollHeight` ≤ `innerHeight`, `scrollWidth` ≤ `innerWidth`, aucune zone coupée hors des coupes voulues « … »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 302,
@@ -2719,7 +3622,10 @@
       "ou": "§ 12, critère 5",
       "citation": "De même avec 4 machines de 4 lots à 1920×900.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 303,
@@ -2728,7 +3634,10 @@
       "ou": "§ 12, critère 5",
       "citation": "À 2459×630 : 3 zones, défilement vertical seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:40"
+      }
     },
     {
       "n": 304,
@@ -2737,7 +3646,10 @@
       "ou": "§ 12, critère 6",
       "citation": "le bas du titre est au-dessus du haut du contenu, ou sa droite est à gauche du contenu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:72"
+      }
     },
     {
       "n": 305,
@@ -2746,7 +3658,10 @@
       "ou": "§ 12, critère 7",
       "citation": "`[etat]` et `[regarder]` visibles sans défiler, et à 1440 tout `[parcours]`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 306,
@@ -2755,7 +3670,10 @@
       "ou": "§ 12, critère 7",
       "citation": "aucun défilement horizontal, aucun texte superposé (boîtes mesurées par `Range`), lot, durée et note jamais coupés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 307,
@@ -2764,7 +3682,10 @@
       "ou": "§ 12, critère 7",
       "citation": "De même avec un texte du navigateur à 32 px, à 1440×900 et 390×844.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:83"
+      }
     },
     {
       "n": 308,
@@ -2773,7 +3694,10 @@
       "ou": "§ 12, critère 8",
       "citation": "Aucune taille calculée de texte < 13 px, à toutes les largeurs ci-dessus.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-tailles.test.ts:109"
+      }
     },
     {
       "n": 309,
@@ -2782,7 +3706,10 @@
       "ou": "§ 12, critère 9",
       "citation": "axe-core, `color-contrast` et `target-size` : 0 faute, détail ouvert compris.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts:398"
+      }
     },
     {
       "n": 310,
@@ -2791,7 +3718,10 @@
       "ou": "§ 12, critère 9",
       "citation": "Contraste remesuré par pixel pour le texte des cartes sur barre bleue, jaune, rouge et sur le bassin : ≥ 4,5.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-contraste.test.ts:45"
+      }
     },
     {
       "n": 311,
@@ -2800,7 +3730,10 @@
       "ou": "§ 12, critère 10",
       "citation": "Chaque état du § 8 a son cas et ses textes exacts.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-etats.test.ts:270"
+      }
     },
     {
       "n": 312,
@@ -2809,7 +3742,10 @@
       "ou": "§ 12, critère 11",
       "citation": "« À regarder » est ouvert au chargement, sans commande pour le replier ; la question est écrite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 313,
@@ -2818,7 +3754,10 @@
       "ou": "§ 12, critère 11",
       "citation": "avec 20 entrées, aucune n'est coupée au milieu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:47"
+      }
     },
     {
       "n": 314,
@@ -2827,7 +3766,10 @@
       "ou": "§ 12, critère 12",
       "citation": "« + n autres » exact, rouges et jaunes visibles d'abord, parcours pas plus haut que la hauteur permise du § 4.6",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:102"
+      }
     },
     {
       "n": 315,
@@ -2836,7 +3778,10 @@
       "ou": "§ 12, critère 12",
       "citation": "le détail montre tous les lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-limites.test.ts:117"
+      }
     },
     {
       "n": 316,
@@ -2845,7 +3790,10 @@
       "ou": "§ 12, critère 14",
       "citation": "Bouton, mouvement réduit, coupure : `document.getAnimations()` sans animation en cours.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 317,
@@ -2854,7 +3802,10 @@
       "ou": "§ 12, critère 14",
       "citation": "secondes absentes, l'heure avance encore à la minute",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:50"
+      }
     },
     {
       "n": 318,
@@ -2863,7 +3814,10 @@
       "ou": "§ 12, critère 15",
       "citation": "Serveur arrêté : « Coupé depuis » en 25 s au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 319,
@@ -2872,7 +3826,10 @@
       "ou": "§ 12, critère 15",
       "citation": "relancé : « En direct » sans recharger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:88"
+      }
     },
     {
       "n": 320,
@@ -2881,7 +3838,10 @@
       "ou": "§ 12, critère 17",
       "citation": "Aucune requête hors de 127.0.0.1",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:112"
+      }
     },
     {
       "n": 321,
@@ -2890,7 +3850,10 @@
       "ou": "§ 12, critère 17",
       "citation": "`document.fonts.check` vrai pour les deux polices",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-acceptation-direct.test.ts:112"
+      }
     },
     {
       "n": 322,
@@ -2899,7 +3862,10 @@
       "ou": "§ 12, critère 20",
       "citation": "Aucun nom propre à un dossier (machine, projet) dans le code, les tests ni la documentation.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts"
+      }
     },
     {
       "n": 323,
@@ -2908,7 +3874,10 @@
       "ou": "§ 12, critère 20",
       "citation": "La liste interdite est passée par le lead, jamais écrite dans le dépôt.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-neuve.test.ts"
+      }
     }
   ],
   "alertes": []

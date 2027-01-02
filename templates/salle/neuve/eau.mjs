@@ -30,7 +30,7 @@ function enColonnes(salle, boite, d, { ratee, active }) {
   h += `<path d="M${(th.l + th.r) / 2} ${haut}V${fin}" stroke="#f2f5f9" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="3 6"/>`;
   for (const c of tous(salle, '.riv>:is(.code,.tests):not(.vide)')) {
     const k = boite(c), coule = !!c.dataset.actif, canal = (k.t + k.b) / 2, texte = c.classList.contains('dit') && !c.classList.contains('renvoi');
-    h += `<path class="${coule ? 'coule' : ''}" d="M${texte ? finDuTexte(c, salle.getBoundingClientRect().left) : th.l - 12} ${canal}H${x0}" stroke="${coule ? '#7fb0f5' : '#9db2d8'}" stroke-width="2"${coule ? '' : ' stroke-opacity=".7"'}/>`;
+    h += `<path class="${coule ? 'coule' : ''}" d="M${texte ? finDuTexte(c, salle.getBoundingClientRect().left) : th.l - 12} ${canal}H${x0}" stroke="${coule ? '#7fb0f5' : '#9db2d8'}" stroke-width="2"/>`;
   }
   return { h, ferme: { x: gx - 19, y: y - 52 } };
 }

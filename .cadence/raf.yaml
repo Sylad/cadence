@@ -9197,7 +9197,7 @@ lots:
     finished: 2027-01-02
   - id: L1349
     title: "Salle v3, page neuve sous /neuve/ : parcours des lots en rivières, état et points à regarder (D-149)"
-    status: todo
+    status: done
     estimate: 1.5
     visible: true
     after: [ L1348 ]
@@ -9206,6 +9206,9 @@ lots:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
       - { date: 2027-01-01, text: "sans-spec : fiche v11 de la salle validée par Sylvain le 01-01 à 12 h 26, jointe en pièce (spec-v11.md, § 13), hors du gabarit fiche.yaml" }
       - { date: 2027-01-02, text: "cadence run --sans-spec, lancé sans spec prête : fiche v11 de la salle validée par Sylvain le 01-01 à 12 h 26, jointe en pièce (spec-v11.md, § 13), hors du gabarit fiche.yaml" }
+    review: { date: 2027-01-02, verdict: "conforme : revue auto 25ede15be071f0e8ca5e264b4e0a5dff4d0bfddf (.cadence/revues/cadence-L1349.md), reporté sur main 0afd1f0cb", commit: 0afd1f0cbafe639c5cb54e37174d9118884a6197, time: "13:35", instant: "2027-01-02T12:35:42.328Z" }
+    started: 2027-01-02
+    finished: 2027-01-02
   - id: L1350
     title: Salle v3, documentation et images du README refaites (D-149)
     status: todo

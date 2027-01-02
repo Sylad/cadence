@@ -9684,6 +9684,14 @@ lots:
     created: 2027-01-02
     notes:
       - { date: 2027-01-02, text: "Mesuré le 01-01 sur 8 lots de plus de 2 h : 56 % du temps de session passé en tests (qualite/pertes-2027-01-01.md du dossier developpeur). Critères : (1) l'état du lot écrit les minutes de tests jouées en session ; (2) au-delà du budget, le journal le dit et nomme la commande la plus longue ; (3) mesure refaite sur 8 lots après livraison, comparée aux 56 %." }
+  - id: L1406
+    title: "Salle des machines : appliquer la charte commune validée, bleus plus profonds et dégradés (D-176)"
+    status: todo
+    estimate: 1
+    after: [ L1383 ]
+    created: 2027-01-02
+    notes:
+      - { date: 2027-01-02, text: "Pas avant l'accord de Sylvain sur les maquettes de cluster-sante:L51 (06-01 au plus tôt). Fiche de charte en pièce ; contrôle sur la vraie page, jour et nuit." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

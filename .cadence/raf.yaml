@@ -9692,6 +9692,13 @@ lots:
     created: 2027-01-02
     notes:
       - { date: 2027-01-02, text: "Pas avant l'accord de Sylvain sur les maquettes de cluster-sante:L51 (06-01 au plus tôt). Fiche de charte en pièce ; contrôle sur la vraie page, jour et nuit." }
+  - id: L1407
+    title: "Run déporté : chaque commit de la session est recopié sur la machine du lead dès qu'il existe ; machine perdue = reprise depuis le dernier commit recopié, jamais de zéro"
+    status: todo
+    estimate: 1
+    created: 2027-01-02
+    notes:
+      - { date: 2027-01-02, text: "Vécu 02-01 14 h 46 : disque de dark-blue perdu, run L1383 (69 min, commits 7ce14bdb6a8 et 1d6f52eb9f9) relancé de zéro ; autre cas : 31-12 18 h 27-28, arrêt de dark-blue (UXW-7). Critères : 1) un commit d'un run déporté est présent sur la machine du lead en moins de 5 min ; 2) machine injoignable ou disque illisible : la relance part de ce commit ; 3) échec de copie dit dans l'état du run, sans arrêter le run ; 4) essai : machine coupée après le premier commit, rien de commité n'est perdu. Hors périmètre : travail non commité. Mesure : 0 commit de run perdu." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

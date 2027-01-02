@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `test/fournee-tirage-l1346.test.ts` et `v2/test/run-fournee-l1346.test.ts` lancent le `bin/` du dépôt. Sans `dist/`, écrit par `npm run prepare` et non par `npm run build`, ils sont rouges avec « plan illisible : Node.js v… ». (L1346, 2026-12-31)
 - `npx tsx -e` qui importe `src/cli.ts` échoue (await de premier niveau dans `scripts/ecriture.mjs`) ; pour sonder un hook, importer `src/hook/claude-hook.ts` directement. (L1280, 2026-12-31)
 - 8 des 15 agents personnels installés ici ont un en-tête refusé par le parseur YAML de Cadence. (L1327, 2026-12-31)
 - `git merge-tree --write-tree` exige une base d’objets accessible en écriture. Dans la copie de revue, son échec silencieux fait refuser le véritable revert de L851. (L1361, 2026-12-31)
@@ -42,3 +41,4 @@
 - fonds-ecran L10 porte son interdiction dans le titre seul. Vérifié sur son plan réel, le nouveau filtre le laisse passer. (L1337, 2027-01-01)
 - `sansFutur` peut rendre des événements différents pour une même clé de fichier lorsque l’horloge avance. (L1382, 2027-01-02)
 - Vitest exécute les huit contrôles du jeu figé au vert malgré les six erreurs TypeScript. (L1348, 2027-01-02)
+- `vueChargee()` change la colonne sans recalculer la règle de placement du lot. (L1348, 2027-01-02)

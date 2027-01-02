@@ -42,3 +42,4 @@
 - `sansFutur` peut rendre des événements différents pour une même clé de fichier lorsque l’horloge avance. (L1382, 2027-01-02)
 - Vitest exécute les huit contrôles du jeu figé au vert malgré les six erreurs TypeScript. (L1348, 2027-01-02)
 - `vueChargee()` change la colonne sans recalculer la règle de placement du lot. (L1348, 2027-01-02)
+- `Vue` (test/salle-acceptation.ts) réunit `VueSalle` et ses propres types : un champ du même nom ajouté à `VueSalle` avec un type différent casse `tsc`, sans conflit git. (L1382, 2027-01-02)

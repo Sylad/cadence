@@ -35,7 +35,7 @@
       ]
     }
   ],
-  "moyennes": {"code": 28, "tests": 17, "relecture": 9, "correction": 22},
+  "moyennes": {"code": {"minutes": 28, "mesures": 24}, "tests": {"minutes": 17, "mesures": 22}, "relecture": {"minutes": 9, "mesures": 18}, "correction": {"minutes": 22, "mesures": 10}},
   "performance": {
     "jours": [
       {"jour": "2026-02-16", "integres": 6, "premierCoup": {"n": 3, "sur": 6}, "duree": 140},

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { estMuette } from '../src/salle/salle-lots.js';
 import { compte } from '../src/salle/salle-textes.js';
 import type {
-  AFaire, ChiffresSalle, DonneesComplement, Evenement, MachineSalle, PlaceLot as LotServi, RiviereSalle, RunSalle, TotauxLots, VueSalle,
+  AFaire, ChiffresSalle, DonneesComplement, Evenement, MachineSalle, Moyennes, PlaceLot as LotServi, RiviereSalle, RunSalle, TotauxLots, VueSalle,
 } from '../src/salle/salle-types.js';
 import { navigateur, serveurDeVues } from './salle-navigateur.js';
 
@@ -17,11 +17,11 @@ const ADRESSE = '/neuve/';
 // ---------------------------------------------------------------- le jeu figé
 
 type Colonne = 'code' | 'tests' | 'relecture' | 'correction' | 'entree' | 'integres' | 'afaire';
-type Signe = 'muette' | 'bloque' | 'question' | 'attend' | 'ratee' | 'lent' | 'entrop' | 'horslot';
+type Signe = 'lu' | 'bloque' | 'question' | 'attente' | 'ratee' | 'lent' | 'entrop' | 'horslot';
 /** P1, § 6.2. Les valeurs de `colonne` et de `signe` ne sont pas dans la fiche : celles-ci sont une hypothèse de L1348, dite à son rapport. */
 export interface PlaceLot {
   cle: string; projet: string; lot: string; titre: string; titreCourt: string; colonne: Colonne; actif: boolean; machine?: string; depuis: string;
-  rang?: number; signe?: Signe; note?: string; lots?: string[]; refus?: number; defauts?: number; regle?: LotServi['regle'];
+  jusqua?: string; rang?: number; enTrop?: true; signe?: Signe; note?: string; lots?: string[]; refus?: number; defauts?: number; regle?: LotServi['regle'];
 }
 export interface Entree { niveau: 'rouge' | 'jaune'; sujet: string; projet?: string; texte: string; depuis?: string }
 interface Groupe { nom: string; lots: number; attente: number; code: number; tests: number; relecture: number; correction: number }
@@ -29,7 +29,7 @@ interface Travail { nom: string; detail: string; machine: string; debut: string;
 interface Cout { total: number; lots: number; sans: number }
 interface Calculs {
   passes: unknown[];
-  moyennes: Partial<Record<Colonne, number>>;
+  moyennes: Moyennes;
   performance: { jours: { jour: string; integres: number | null; premierCoup: { n: number; sur: number } | null; duree: number | null }[]; record: { n: number; jour: string } | null };
   temps: { fenetre: number; groupes: Groupe[] };
   livraisons: { n: number; hier: number; liste: { projet: string; heure: string; sha?: string }[] };
@@ -54,12 +54,15 @@ const jeu = <T>(nom: string) => JSON.parse(readFileSync(join(import.meta.dirname
 /** L'instant d'une heure de Paris du jour figé (17 mars 2026), `jours` après. */
 export const a = (heure: string, jours = 0) => new Date(Date.parse(`2026-03-17T${heure}:00.000+01:00`) + jours * 86_400_000).toISOString();
 
+const statutDe = (l: PlaceLot) => (l.signe === 'bloque' ? 'bloque' : l.signe === 'question' || l.signe === 'attente' ? 'attend' : 'vol');
+
 /** Le run d'un lot posé sur une machine : la page peut le lire pour la bulle ; il dit la même chose que le lot. */
 function runDe(l: PlaceLot): RunSalle {
-  const statut = l.signe === 'bloque' ? 'bloque' : l.signe === 'question' || l.signe === 'attend' ? 'attend' : 'vol';
+  const statut = statutDe(l), arret = l.jusqua ?? l.depuis;
   const etape = l.colonne === 'tests' ? 'Porte' : 'Session';
   return { id: `${l.projet}-${l.lot}`.replaceAll('/', '-'), projet: l.projet, lot: l.lot, demande: l.titre, machine: l.machine!, statut, raison: l.note ?? '', etape,
-    etapes: [{ nom: etape, etat: 'actif', debut: l.depuis }], debut: l.depuis, dernier: l.depuis, ...(statut === 'vol' ? {} : { posee: l.depuis }) };
+    etapes: [{ nom: etape, etat: 'actif', debut: l.depuis }], passages: [{ nom: etape, debut: l.depuis }], debut: l.depuis, dernier: arret,
+    ...(statut === 'vol' ? {} : { posee: arret }) };
 }
 
 /** Les chiffres du jour tels que `salle.seuils` les borne par défaut : 10 % du record dès 14 h, 40 % dès 5 lots jugés, 8 h. */
@@ -83,6 +86,15 @@ export function vue(retouche: (v: Vue) => void = () => {}): Vue {
   const v = { ...jeu<Vue>('parcours'), ...calculs, projets: [], bloqueApresMin: 20, sources: ['moteur'], chiffres: chiffresDe(jeu<Calculs>('calculs')) } as Vue;
   for (const m of v.machines) { m.lu = v.maintenant; m.runs = []; }
   retouche(v);
+  // salle-lots.ts : au-delà des places, `enTrop` ; la durée d’une carte s’arrête à `jusqua`, dernière lecture d’une machine muette ou figée, sinon
+  // l’attente ou le blocage de son run
+  for (const l of v.lots) {
+    if (l.signe === 'entrop') l.enTrop = true;
+    const m = v.machines.find((x) => x.nom === l.machine);
+    if (!m) continue;
+    if (m.figeDepuis || estMuette(m, new Date(v.maintenant))) l.jusqua = m.lu;
+    else if (statutDe(l) !== 'vol') l.jusqua ??= v.maintenant;
+  }
   for (const m of v.machines) m.runs = v.lots.filter((l) => l.machine === m.nom).map(runDe);
   return Object.assign(v, composer(v as unknown as VueSalle));
 }
@@ -132,7 +144,7 @@ export const lots = (n: number, machine: string, debut: number, plus: Partial<Pl
 /** La carte d'un lot du jeu, pour la retoucher. */
 export const lotDe = (v: Vue, lot: string) => v.lots.find((l) => l.lot === lot)!;
 export const machineDe = (v: Vue, nom: string) => v.machines.find((m) => m.nom === nom)!;
-export const evenement = (heure: string, type: string, lot: string, texte = '', machine = ''): Evenement => ({ heure: a(heure), type, lot, texte, machine, source: 'moteur' });
+export const evenement = (heure: string, type: string, lot: string, texte = '', machine = ''): Evenement => ({ heure: a(heure), type: type.toLowerCase(), lot, texte, machine, source: 'moteur' });
 
 /** Le jeu chargé des critères 7 et 8 : des cartes dans Tests et 12 lots sur une machine de 3 places. */
 export const vueChargee = () => vue((v) => {

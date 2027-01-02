@@ -1,11 +1,13 @@
 {
-  "note": "Jeu figé des tests d'acceptation de la salle v3 (L1348) : machines, projets et lots inventés, valeurs composées. Formes : src/salle/salle-types.ts, comme le jeu anonymisé test/fixtures/salle-11-12, et § 6.2 de la fiche v11 pour P1 (lots, totaux), P2 (phrase), P3 (regarder), P11 à P13 (file, travaux, moteur du complément), absents de src/ à l'écriture. Instants en UTC ; la page est ouverte à l'heure de Paris : 14:42:10Z = 15 h 42.",
+  "note": "Jeu figé des tests d'acceptation de la salle v3 (L1348) : machines, projets et lots inventés, valeurs composées. Formes : celles du serveur (src/salle/salle-types.ts ; sa vue figée : test/fixtures/salle-places/vue.json). Les totaux, les rivières et « À faire » se comptent des lots (composer, test/salle-acceptation.ts). Instants en UTC ; la page est ouverte à l'heure de Paris : 14:42:10Z = 15 h 42.",
   "maintenant": "2026-03-17T14:42:10.000Z",
   "machines": [
     {"nom": "nord", "libelle": "16 cœurs, 64 Go", "lire": "local", "creneaux": 3},
     {"nom": "sud", "libelle": "8 cœurs, 32 Go", "lire": "ssh", "creneaux": 2},
     {"nom": "est", "libelle": "", "lire": "ssh", "creneaux": 1}
   ],
+  "compteurs": {"lances": 13, "integresSeuls": 11, "revues": 12},
+  "prod": true,
   "lots": [
     {
       "cle": "alpha:N101",
@@ -72,7 +74,8 @@
       "colonne": "code",
       "regle": "1",
       "actif": false,
-      "depuis": "2026-03-17T13:52:00.000Z",
+      "depuis": "2026-03-17T13:30:00.000Z",
+      "jusqua": "2026-03-17T13:52:00.000Z",
       "machine": "sud",
       "rang": 1,
       "signe": "question",
@@ -101,7 +104,6 @@
       "regle": "6",
       "actif": true,
       "depuis": "2026-03-17T14:36:00.000Z",
-      "rang": 1,
       "note": "par boréal"
     },
     {
@@ -114,7 +116,6 @@
       "regle": "7a",
       "actif": false,
       "depuis": "2026-03-17T13:10:00.000Z",
-      "rang": 1,
       "signe": "ratee",
       "note": "ratée"
     },
@@ -128,7 +129,6 @@
       "regle": "7a",
       "actif": false,
       "depuis": "2026-03-17T14:18:00.000Z",
-      "rang": 2,
       "signe": "ratee",
       "note": "ratée"
     },
@@ -142,7 +142,6 @@
       "regle": "5",
       "actif": false,
       "depuis": "2026-03-17T14:31:00.000Z",
-      "rang": 1,
       "refus": 1,
       "defauts": 3
     },
@@ -155,8 +154,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T14:04:00.000Z",
-      "rang": 2
+      "depuis": "2026-03-17T14:04:00.000Z"
     },
     {
       "cle": "alpha:N209",
@@ -167,8 +165,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T13:41:00.000Z",
-      "rang": 3
+      "depuis": "2026-03-17T13:41:00.000Z"
     },
     {
       "cle": "gamma:N208",
@@ -179,8 +176,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T12:55:00.000Z",
-      "rang": 4
+      "depuis": "2026-03-17T12:55:00.000Z"
     },
     {
       "cle": "alpha:N207",
@@ -191,8 +187,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T12:12:00.000Z",
-      "rang": 5
+      "depuis": "2026-03-17T12:12:00.000Z"
     },
     {
       "cle": "beta:N206",
@@ -203,8 +198,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T11:20:00.000Z",
-      "rang": 6
+      "depuis": "2026-03-17T11:20:00.000Z"
     },
     {
       "cle": "alpha:N205",
@@ -215,8 +209,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T10:47:00.000Z",
-      "rang": 7
+      "depuis": "2026-03-17T10:47:00.000Z"
     },
     {
       "cle": "alpha:N204",
@@ -227,8 +220,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T09:58:00.000Z",
-      "rang": 8
+      "depuis": "2026-03-17T09:58:00.000Z"
     },
     {
       "cle": "gamma:N203",
@@ -239,8 +231,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T09:06:00.000Z",
-      "rang": 9
+      "depuis": "2026-03-17T09:06:00.000Z"
     },
     {
       "cle": "alpha:N202",
@@ -251,8 +242,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T08:33:00.000Z",
-      "rang": 10
+      "depuis": "2026-03-17T08:33:00.000Z"
     },
     {
       "cle": "beta:N201",
@@ -263,8 +253,7 @@
       "colonne": "integres",
       "regle": "5",
       "actif": false,
-      "depuis": "2026-03-17T08:02:00.000Z",
-      "rang": 11
+      "depuis": "2026-03-17T08:02:00.000Z"
     }
   ],
   "phrase": {"etat": "avance", "titre": "Ça avance", "detail": "5 se codent, 1 est relu, 1 pose une question"},
@@ -283,27 +272,30 @@
     {"niveau": "jaune", "sujet": "N101", "texte": "1 h 05 de code, 2 fois plus que la moyenne", "projet": "alpha", "depuis": "2026-03-17T13:37:00.000Z"}
   ],
   "evenements": [
-    {"heure": "2026-03-17T14:37:00.000Z", "type": "LANCÉ", "machine": "nord", "lot": "beta:N104/relais-nuit", "texte": "nord", "source": "moteur"},
-    {"heure": "2026-03-17T14:36:00.000Z", "type": "RELECTURE", "machine": "", "lot": "alpha:N108", "texte": "boréal, passe 1", "source": "moteur"},
-    {"heure": "2026-03-17T14:34:00.000Z", "type": "FINI", "machine": "nord", "lot": "alpha:N108", "texte": "rc=0", "source": "moteur"},
-    {"heure": "2026-03-17T14:31:00.000Z", "type": "INTÉGRÉ", "machine": "", "lot": "alpha:N211", "texte": "sur la principale", "source": "moteur"},
-    {"heure": "2026-03-17T14:30:00.000Z", "type": "LANCÉ", "machine": "nord", "lot": "alpha:N103", "texte": "nord", "source": "moteur"},
-    {"heure": "2026-03-17T14:21:00.000Z", "type": "LANCÉ", "machine": "sud", "lot": "gamma:N106", "texte": "sud", "source": "moteur"},
-    {"heure": "2026-03-17T14:18:00.000Z", "type": "INTÉGRÉ-ÉCHEC", "machine": "", "lot": "alpha:N110", "texte": "conflit au report", "source": "moteur"},
-    {"heure": "2026-03-17T14:09:00.000Z", "type": "LANCÉ", "machine": "nord", "lot": "beta:N102", "texte": "nord", "source": "moteur"},
-    {"heure": "2026-03-17T14:04:00.000Z", "type": "INTÉGRÉ", "machine": "", "lot": "beta:N210", "texte": "sur la principale", "source": "moteur"},
-    {"heure": "2026-03-17T13:58:00.000Z", "type": "LIVRÉ", "machine": "", "lot": "alpha", "texte": "en ligne au sha 1a2b3c4", "source": "moteur"},
+    {"heure": "2026-03-17T14:37:00.000Z", "type": "lancé", "machine": "nord", "lot": "beta:N104/relais-nuit", "texte": "nord", "source": "moteur", "phrase": {"texte": "N104/relais-nuit lancé sur nord"}},
+    {"heure": "2026-03-17T14:36:00.000Z", "type": "relecture", "machine": "", "lot": "alpha:N108", "texte": "boréal, passe 1", "source": "moteur", "phrase": {"texte": "N108 relu par boréal"}},
+    {"heure": "2026-03-17T14:34:00.000Z", "type": "fini", "machine": "nord", "lot": "alpha:N108", "texte": "rc=0", "source": "moteur", "phrase": {"texte": "N108 codé, attend un relecteur"}},
+    {"heure": "2026-03-17T14:31:00.000Z", "type": "intégré", "machine": "", "lot": "alpha:N211", "texte": "sur la principale", "source": "moteur", "phrase": {"texte": "N211 intégré", "niveau": "vert"}},
+    {"heure": "2026-03-17T14:30:00.000Z", "type": "lancé", "machine": "nord", "lot": "alpha:N103", "texte": "nord", "source": "moteur", "phrase": {"texte": "N103 lancé sur nord"}},
+    {"heure": "2026-03-17T14:21:00.000Z", "type": "lancé", "machine": "sud", "lot": "gamma:N106", "texte": "sud", "source": "moteur", "phrase": {"texte": "N106 lancé sur sud"}},
+    {"heure": "2026-03-17T14:18:00.000Z", "type": "intégré-échec", "machine": "", "lot": "alpha:N110", "texte": "conflit au report", "source": "moteur", "phrase": {"texte": "N110\u00a0: entrée ratée", "niveau": "jaune"}},
+    {"heure": "2026-03-17T14:17:00.000Z", "type": "revue", "machine": "", "lot": "alpha:N110", "texte": "conforme → .cadence/revues/N110.md", "source": "moteur", "phrase": {"texte": "N110 conforme"}},
+    {"heure": "2026-03-17T14:09:00.000Z", "type": "lancé", "machine": "nord", "lot": "beta:N102", "texte": "nord", "source": "moteur", "phrase": {"texte": "N102 lancé sur nord"}},
+    {"heure": "2026-03-17T14:04:00.000Z", "type": "intégré", "machine": "", "lot": "beta:N210", "texte": "sur la principale", "source": "moteur", "phrase": {"texte": "N210 intégré", "niveau": "vert"}},
+    {"heure": "2026-03-17T13:58:00.000Z", "type": "livré", "machine": "", "lot": "alpha", "texte": "en ligne au sha 1a2b3c4", "source": "moteur", "phrase": {"texte": "alpha mis en ligne", "niveau": "vert"}},
     {
       "heure": "2026-03-17T13:52:00.000Z",
-      "type": "QUESTION",
+      "type": "question",
       "machine": "sud",
       "lot": "alpha:N105",
       "texte": "(sud) : Faut-il garder l'ancien format de date dans l'export, ou le remplacer partout ?",
-      "source": "moteur"
+      "source": "moteur",
+      "phrase": {"texte": "N105 pose une question", "niveau": "jaune"}
     },
-    {"heure": "2026-03-17T13:41:00.000Z", "type": "INTÉGRÉ", "machine": "", "lot": "alpha:N209", "texte": "sur la principale", "source": "moteur"},
-    {"heure": "2026-03-17T13:37:00.000Z", "type": "LANCÉ", "machine": "nord", "lot": "alpha:N101", "texte": "nord", "source": "moteur"},
-    {"heure": "2026-03-17T13:10:00.000Z", "type": "INTÉGRÉ-ÉCHEC", "machine": "", "lot": "beta:N109", "texte": "conflit au report", "source": "moteur"}
+    {"heure": "2026-03-17T13:41:00.000Z", "type": "intégré", "machine": "", "lot": "alpha:N209", "texte": "sur la principale", "source": "moteur", "phrase": {"texte": "N209 intégré", "niveau": "vert"}},
+    {"heure": "2026-03-17T13:37:00.000Z", "type": "lancé", "machine": "nord", "lot": "alpha:N101", "texte": "nord", "source": "moteur", "phrase": {"texte": "N101 lancé sur nord"}},
+    {"heure": "2026-03-17T13:10:00.000Z", "type": "intégré-échec", "machine": "", "lot": "beta:N109", "texte": "conflit au report", "source": "moteur", "phrase": {"texte": "N109\u00a0: entrée ratée", "niveau": "jaune"}},
+    {"heure": "2026-03-17T13:09:00.000Z", "type": "revue", "machine": "", "lot": "beta:N109", "texte": "conforme → .cadence/revues/N109.md", "source": "moteur", "phrase": {"texte": "N109 conforme"}}
   ],
   "complement": {
     "lu": "2026-03-17T14:41:00.000Z",
@@ -359,8 +351,7 @@
           {"lot": "N340", "projet": "alpha", "titre": "Traduire le mode sombre"},
           {"lot": "N341", "projet": "beta", "titre": "Simplifier la feuille de style"},
           {"lot": "N342", "projet": "gamma", "titre": "Compléter l'index"}
-        ],
-        "lue": "2026-03-17T14:41:00.000Z"
+        ]
       },
       "travaux": [],
       "moteur": {"etat": "marche"}

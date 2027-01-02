@@ -4,8 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { VueSalle } from '../src/salle/salle-types.js';
-import { a, animations, composer, evenement, fermerTout, lotDe, lots, machineDe, manquants, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
+import { indexerLignes } from '../src/salle/salle-lignes.js';
+import { avecPhrases } from '../src/salle/salle-phrases.js';
+import type { Evenement, SigneLot, VueSalle } from '../src/salle/salle-types.js';
+import { a, animations, composer, evenement, fermerTout, lotDe, lots, machineDe, manquants, ouvrir, presents, surEcran, teinte, teinteDe, vingtARegarder, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
 
 afterEach(fermerTout);
 
@@ -69,14 +71,14 @@ const sansMachine = (v: Vue, nom: string) => v.lots.filter((l) => l.machine !== 
 const relecture = (lot: string, plus: Partial<PlaceLot>): PlaceLot => ({ cle: `beta:${lot}`, projet: 'beta', lot, titre: 'Les dates suivent la langue', titreCourt: 'Les dates suivent la langue', colonne: 'relecture', actif: false, depuis: a('15:12'), regle: '9a', ...plus });
 /** Rien n'a encore été lu : ni machine, ni journal, ni complément. */
 const premierChargement = () => vue((v) => {
-  v.lots = []; v.regarder = []; v.evenements = []; v.moyennes = {}; v.journee = [];
-  for (const m of v.machines) { Object.assign(m, { lu: null }); m.creneaux = undefined; }
+  v.lots = []; v.regarder = []; v.evenements = []; v.moyennes = null; v.journee = [];
+  for (const m of v.machines) { m.lu = undefined; m.enLecture = true; m.creneaux = undefined; }
   v.phrase = { etat: 'lecture', titre: 'Lecture en cours', detail: '3 machines' };
-  v.complement = { lu: '', donnees: {} };
+  Object.assign(v.complement, { lu: '', donnees: null });
   v.performance = { jours: [], record: null };
   v.temps = { fenetre: 1, groupes: [] };
   const c = v.chiffres;
-  Object.assign(c, { enLigne: null, livraisons: null, couts: {}, parJour: null });
+  Object.assign(c, { enLigne: null, livraisons: null, couts: {}, parJour: c.parJour.map(({ jour }) => ({ jour, n: null })) });
   Object.assign(c.integres, { n: null, record: null });
   Object.assign(c.premierCoup, { n: null, sur: null, pourcent: null });
   Object.assign(c.delai, { minutes: null, lots: null });
@@ -84,15 +86,15 @@ const premierChargement = () => vue((v) => {
 const rienEnCours = () => vue((v) => {
   v.lots = []; v.regarder = []; v.journee = v.machines.map((m) => ({ machine: m.nom, barres: [] }));
   for (const [n, m] of Object.entries(v.complement.donnees.machines!)) Object.assign(m, { prises: 0, ecartee: undefined, temperature: n === 'est' ? undefined : 60 });
-  v.complement.donnees.file = { n: 0, lots: [], lue: a('15:41') };
+  v.complement.donnees.file = { n: 0, lots: [] };
   v.phrase = { etat: 'arret', titre: 'À l’arrêt', detail: 'aucun lot en cours' };
 });
 /** sud ne répond plus depuis 12 h 58 : il garde N106, et le journal a fait passer N105 en Relecture. */
 const muette = () => vue((v) => {
   Object.assign(machineDe(v, 'sud'), { lu: a('12:58'), erreur: 'la connexion a expiré', erreurDepuis: a('12:58') });
   v.lots = v.lots.filter((l) => l.lot !== 'N105');
-  v.lots.push(relecture('N105', { cle: 'alpha:N105', projet: 'alpha', note: 'relu sans verdict', rang: 2 }));
-  Object.assign(lotDe(v, 'N106'), { signe: 'muette', note: 'lu à 12 h 58', actif: false, depuis: a('12:40') });
+  v.lots.push(relecture('N105', { cle: 'alpha:N105', projet: 'alpha', note: 'relu sans verdict' }));
+  Object.assign(lotDe(v, 'N106'), { signe: 'lu', note: 'lu à 12 h 58', actif: false, depuis: a('12:40') });
   v.regarder = [{ niveau: 'rouge', sujet: 'sud', texte: 'ne répond plus depuis 12 h 58, ses lots sont montrés tels qu’à cette heure', depuis: a('12:58') },
     ...v.regarder.filter((r) => r.sujet !== 'sud' && r.sujet !== 'N105')];
   v.phrase = { etat: 'coince', titre: 'Ça coince', detail: '1 machine muette, le reste avance' };
@@ -105,7 +107,7 @@ const moteurArrete = () => vue((v) => {
   v.phrase = { etat: 'arrete', titre: 'Moteur arrêté', detail: 'depuis 14 h 00, 2 se codent, 1 est relu' };
 });
 const correction = () => vue((v) => {
-  v.lots.push(relecture('N111', { colonne: 'correction', regle: '8a', actif: true, refus: 3, depuis: a('15:20'), rang: 1 }));
+  v.lots.push(relecture('N111', { colonne: 'correction', regle: '8a', actif: true, refus: 3, depuis: a('15:20') }));
 });
 /** Le complément échoue depuis sa lecture de `lu` : le serveur garde ses dernières valeurs et dit l'échec (§ 6.2, « Donnée périmée »). */
 const perimee = (lu: string) => vue((v) => {
@@ -152,8 +154,11 @@ const PHRASES: Cas[][] = [
   [['LEÇONS', 'alpha:N691', '2 leçons', '', null], ['SUITE', 'alpha:N692', 'porte', '', null], ['VOISINS', 'alpha:N693', 'N601', '', null],
     ['LANCÉ', 'alpha:N619', 'est', 'est', 'N619 lancé sur est']],
 ];
-/** Les événements d'un groupe, le plus récent d'abord, à une minute l'un de l'autre. */
-const journalDe = (cas: Cas[]) => cas.map(([type, lot, texte, machine], i) => evenement(`15:${40 - i}`, type, lot, texte, machine));
+/** Les événements d'un groupe, le plus récent d'abord, à une minute l'un de l'autre, avec la phrase que le serveur leur joint : une par fait, au plus ancien. */
+const journalDe = (cas: Cas[]) => cas.map(([type, lot, texte, machine, phrase, niveau], i): Evenement => {
+  const dite = phrase && !cas.slice(i + 1).some((c) => c[4] === phrase) ? { phrase: { texte: phrase, ...(niveau ? { niveau } : {}) } } : {};
+  return { ...evenement(`15:${40 - i}`, type, lot, texte, machine), ...dite };
+});
 /** Ce que `zone` dit mal de ces événements : phrase absente ou doublée, couleur fausse, type qui devait être omis. */
 async function phrasesFausses(p: Page, zone: string, cas: Cas[]) {
   const texte = (await p.texte(zone)).replace(/[\s\u00a0\u202f]+/g, ' '), fautes: string[] = [];
@@ -179,6 +184,52 @@ async function phrasesFausses(p: Page, zone: string, cas: Cas[]) {
 const RACINE = join(import.meta.dirname, '..');
 /** La vue que le vrai serveur compose de son propre jeu (test/salle-parcours.test.ts l'écrit). */
 const vraieVue = () => JSON.parse(readFileSync(join(RACINE, 'test', 'fixtures', 'salle-places', 'vue.json'), 'utf8')) as VueSalle;
+
+/** Les signes qu'une carte peut porter : le compilateur exige ici chacun de ceux du serveur, et aucun autre. */
+const SIGNES: Record<SigneLot, true> = { lu: true, bloque: true, question: true, attente: true, ratee: true, lent: true, entrop: true, horslot: true };
+const ARRETENT_LA_DUREE: readonly string[] = ['lu', 'bloque', 'question', 'attente'];
+/** Ce qui, dans une vue, n'a pas la forme que le serveur envoie ; vide sur sa propre vue. */
+function ecarts(v: VueSalle): string[] {
+  const fautes: string[] = [], dire = (vrai: unknown, faute: string) => { if (vrai) fautes.push(faute); };
+  for (const l of v.lots ?? []) {
+    dire(l.signe && !Object.hasOwn(SIGNES, l.signe), `${l.lot} : signe ${l.signe}`);
+    dire(!l.regle && l.signe !== 'horslot', `${l.lot} : sans regle`);
+    dire(!l.machine !== (l.rang === undefined), `${l.lot} : rang hors d’une rivière, ou rivière sans rang`);
+    dire(l.signe === 'entrop' && !l.enTrop, `${l.lot} : en trop sans enTrop`);
+    dire(l.machine && ARRETENT_LA_DUREE.includes(l.signe ?? '') && !l.jusqua, `${l.lot} : durée sans jusqua`);
+    dire(l.jusqua && l.jusqua < l.depuis, `${l.lot} : jusqua avant depuis`);
+  }
+  for (const [colonne, m] of Object.entries(v.moyennes ?? {})) dire(m !== null && typeof m.minutes !== 'number', `moyennes.${colonne} : pas { minutes, mesures }`);
+  for (const e of v.evenements) dire(e.type !== e.type.toLowerCase(), `type ${e.type} en majuscules`);
+  for (const m of v.machines) dire(m.lu !== undefined && typeof m.lu !== 'string', `${m.nom} : lu ${String(m.lu)}`);
+  dire(v.complement?.donnees?.file && 'lue' in v.complement.donnees.file, 'complement.file.lue : le serveur l’écrit dans afaire');
+  return [...new Set(fautes)];
+}
+
+it('L1348 : le jeu figé a les formes que le serveur envoie, dans chaque état', () => {
+  const vraie = vraieVue();
+  expect(ecarts(vraie), 'le contrôle lui-même, sur la vraie vue').toEqual([]);
+  const etats = { normal: vue(), charge: vueChargee(), vingt: vingtARegarder(), premierChargement: premierChargement(), rienEnCours: rienEnCours(),
+    muette: muette(), moteurArrete: moteurArrete(), correction: correction(), perimee: perimee('15:39'), sansSource: sansSource() };
+  const absents = Object.keys(vraie).filter((k) => !(k in vue())).map((k) => `champ du serveur absent du jeu : ${k}`);
+  expect([...absents, ...Object.entries(etats).flatMap(([nom, v]) => ecarts(v as unknown as VueSalle).map((f) => `${nom} : ${f}`))]).toEqual([]);
+  // salle-complement.ts : au-delà de 2 min d'échec, le serveur n'envoie plus les valeurs
+  expect([perimee('15:41').complement.donnees === null, perimee('15:39').complement.donnees]).toEqual([false, null]);
+});
+
+const NOMS = { connus: ['alpha', 'beta', 'gamma'], machines: ['nord', 'sud', 'est'] };
+/** Les phrases portées, à leur événement ; espaces insécables et apostrophes ramenées à une forme. */
+const phrasesDe = (evs: readonly Evenement[]) => evs.map((e) => (e.phrase
+  ? `${e.lot} : ${e.phrase.texte.replace(/[\u00a0\u202f]/g, ' ').replaceAll('’', '\'')} [${e.phrase.niveau ?? 'blanc'}]` : ''));
+
+it('L1348 : les phrases du jeu figé sont celles que le serveur compose des mêmes lignes', () => {
+  for (const evs of [vue().evenements, journalDe(PHRASES.flat())]) {
+    const lignes: Evenement[] = evs.map((e) => ({ ...e, phrase: undefined }));
+    const serveur = phrasesDe(avecPhrases(lignes, [], indexerLignes(lignes, NOMS), NOMS));
+    expect(serveur.filter(Boolean).length).toBeGreaterThan(10);
+    expect(phrasesDe(evs)).toEqual(serveur);
+  }
+});
 
 it('L1348 : la vue servie porte « À faire », les rivières et les totaux structurés du serveur', () => {
   const v = vue();
@@ -375,7 +426,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
 
   it('critère 10a, Machine jamais lue en erreur : rivière rouge sans carte, « lots inconnus », « ne répond pas » dans [regarder]', async () => {
     const p = await ouvrirSalle(vue((v) => {
-      Object.assign(machineDe(v, 'est'), { lu: null, erreur: 'hôte introuvable', erreurDepuis: a('15:30') });
+      Object.assign(machineDe(v, 'est'), { lu: undefined, erreur: 'hôte introuvable', erreurDepuis: a('15:30') });
       v.regarder.unshift({ niveau: 'rouge', sujet: 'est', texte: 'ne répond pas, ses lots sont inconnus', depuis: a('15:30') });
       v.phrase = { etat: 'coince', titre: 'Ça coince', detail: '1 machine muette, le reste avance' };
     }));
@@ -390,7 +441,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
   it('critère 10a, Machine figée : « figée depuis 15 h 20 » en jaune dans [machine], rivière bleue, places gardées, cartes [lot] immobiles', async () => {
     const p = await ouvrirSalle(vue((v) => {
       Object.assign(machineDe(v, 'sud'), { figeDepuis: a('15:20') });
-      for (const l of v.lots) if (l.machine === 'sud') Object.assign(l, { signe: 'muette', note: 'lu à 15 h 20', actif: false });
+      for (const l of v.lots) if (l.machine === 'sud') Object.assign(l, { signe: 'lu', note: 'lu à 15 h 20', actif: false });
       v.regarder = [{ niveau: 'jaune', sujet: 'sud', texte: 'n’envoie plus rien depuis 15 h 20', depuis: a('15:20') }, ...v.regarder.filter((r) => r.sujet !== 'sud')];
     }));
     const sud = (await riviere(p, 'sud'))!;
@@ -465,7 +516,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     });
     expect(coulent).toBe(2);
     // en file seulement : tireté, sans mouvement
-    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', regle: '8b', refus: 3, note: 'en file', rang: 1 })); }));
+    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', regle: '8b', refus: 3, note: 'en file' })); }));
     expect(await p.manque('parcours', ['0 en cours, 1 en file', '3 refus, en file'])).toEqual([]);
     expect((await carte(p, 'N111'))!.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
   }, 60_000);
@@ -478,10 +529,10 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     expect((await carte(p, 'N109'))!.cadres.filter((k) => k.endsWith('jaune'))).not.toEqual([]);
     expect(await p.manque('regarder', ['2 lots restés dehors', 'N109, N110 : conformes, 1 h 32 au plus'])).toEqual([]);
     // des entrées mêlées, puis toutes conformes : le barrage s'ouvre
-    const conforme = relecture('N112', { colonne: 'entree', regle: '7b', note: 'conforme', rang: 3 });
+    const conforme = relecture('N112', { colonne: 'entree', regle: '7b', note: 'conforme' });
     await p.pousser(vue((v) => { v.lots.push(conforme); }));
     expect(await p.manque('parcours', ['3 lots, dont 2 ratés', 'fermé'])).toEqual([]);
-    await p.pousser(vue((v) => { v.lots = [...v.lots.filter((l) => l.colonne !== 'entree'), conforme, { ...conforme, cle: 'beta:N113', lot: 'N113', rang: 4 }]; }));
+    await p.pousser(vue((v) => { v.lots = [...v.lots.filter((l) => l.colonne !== 'entree'), conforme, { ...conforme, cle: 'beta:N113', lot: 'N113' }]; }));
     expect(await p.manque('parcours', ['2 lots conformes'])).toEqual([]);
     expect(presents(await p.texte(z('parcours')), ['fermé'])).toEqual([]);
   }, 60_000);
@@ -522,7 +573,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     const p = await ouvrirSalle(vue((v) => {
       v.machines = [{ ...machineDe(v, 'nord'), nom: 'locale', libelle: '', creneaux: undefined }];
       v.lots = v.lots.filter((l) => l.machine === 'nord').map((l) => ({ ...l, machine: 'locale' }));
-      v.complement = { lu: '', donnees: {} };
+      Object.assign(v.complement, { lu: '', donnees: null });
       v.regarder = []; v.journee = [];
     }));
     expect(await p.lire(() => [...document.querySelectorAll('[data-testid="machine"] h3')].map((e) => e.textContent!.trim()))).toEqual(['locale']);
@@ -556,7 +607,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
       Object.assign(v.chiffres.delai, { minutes: null, lots: 0 });
       v.chiffres.livraisons = { n: 0, hier: 4, liste: [] };
       v.chiffres.enLigne = [];
-      v.evenements = [evenement('23:58', 'INTÉGRÉ', 'alpha:N211', 'sur la principale')];
+      v.evenements = [{ ...evenement('23:58', 'INTÉGRÉ', 'alpha:N211', 'sur la principale'), phrase: { texte: 'N211 intégré', niveau: 'vert' } }];
     }));
     expect(await p.manque('etat', ['0 h 01'])).toEqual([]);
     expect(await p.manque('connexion', ['En direct, 18 mars'])).toEqual([]);
@@ -568,7 +619,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
 /** `sources` vide (§ 8) : ni journal, ni chiffre ; il reste les runs des machines. */
 function sansSource(): Vue {
   return vue((v) => {
-    v.sources = []; v.evenements = []; v.regarder = []; v.moyennes = {};
+    v.sources = []; v.evenements = []; v.regarder = []; v.moyennes = null;
     v.lots = v.lots.filter((l) => l.machine);
     const vide = premierChargement();
     Object.assign(v, { performance: vide.performance, temps: vide.temps, chiffres: vide.chiffres });

@@ -32,7 +32,7 @@ async function parPixel(p: Page, zones: string[]) {
 /** Une carte longue sur chaque barre : N101 jaune (lent), N102 bleue (au-delà de la moyenne), N105 rouge (bloqué). */
 const barres = () => vue((v) => {
   Object.assign(lotDe(v, 'N102'), { depuis: a('14:48') });
-  Object.assign(lotDe(v, 'N105'), { signe: 'bloque', note: 'bloqué', depuis: a('14:12') });
+  Object.assign(lotDe(v, 'N105'), { signe: 'bloque', note: 'bloqué', depuis: a('14:12'), jusqua: a('15:42') });
 });
 
 // Joué partout, sans navigateur : un fichier dont tous les tests sont sautés ne fait pas son ménage et compte « non joué » (L1003).

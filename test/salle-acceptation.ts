@@ -4,7 +4,11 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import type { ChiffresSalle, DonneesComplement, Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
+import { estMuette } from '../src/salle/salle-lots.js';
+import { compte } from '../src/salle/salle-textes.js';
+import type {
+  AFaire, ChiffresSalle, DonneesComplement, Evenement, MachineSalle, PlaceLot as LotServi, RiviereSalle, RunSalle, TotauxLots, VueSalle,
+} from '../src/salle/salle-types.js';
 import { navigateur, serveurDeVues } from './salle-navigateur.js';
 
 /** L'adresse de la page éprouvée : L1349a la sert sous `/neuve/`, L1349b la passe à la racine (`/`). Le seul endroit à changer. */
@@ -17,7 +21,7 @@ type Signe = 'muette' | 'bloque' | 'question' | 'attend' | 'ratee' | 'lent' | 'e
 /** P1, § 6.2. Les valeurs de `colonne` et de `signe` ne sont pas dans la fiche : celles-ci sont une hypothèse de L1348, dite à son rapport. */
 export interface PlaceLot {
   cle: string; projet: string; lot: string; titre: string; titreCourt: string; colonne: Colonne; actif: boolean; machine?: string; depuis: string;
-  rang?: number; signe?: Signe; note?: string; lots?: string[]; refus?: number; defauts?: number;
+  rang?: number; signe?: Signe; note?: string; lots?: string[]; refus?: number; defauts?: number; regle?: LotServi['regle'];
 }
 export interface Entree { niveau: 'rouge' | 'jaune'; sujet: string; projet?: string; texte: string; depuis?: string }
 interface Groupe { nom: string; lots: number; attente: number; code: number; tests: number; relecture: number; correction: number }
@@ -36,7 +40,9 @@ interface Calculs {
 /** Une vue de la page neuve : celle d'aujourd'hui et les champs P1 à P18 du § 6.2. */
 export interface Vue extends Omit<VueSalle, 'complement' | 'chiffres'>, Omit<Calculs, 'passes' | 'livraisons' | 'couts' | 'histoires'> {
   lots: PlaceLot[];
-  totaux: Partial<Record<Colonne, number>>;
+  totaux: TotauxLots;
+  rivieres: RiviereSalle[];
+  afaire: AFaire;
   phrase: { etat: 'lecture' | 'arrete' | 'coince' | 'avance' | 'arret'; titre: string; detail: string };
   regarder: Entree[];
   complement: { lu: string; echec?: string; donnees: DonneesComplement & {
@@ -78,16 +84,50 @@ export function vue(retouche: (v: Vue) => void = () => {}): Vue {
   for (const m of v.machines) { m.lu = v.maintenant; m.runs = []; }
   retouche(v);
   for (const m of v.machines) m.runs = v.lots.filter((l) => l.machine === m.nom).map(runDe);
-  v.totaux = {};
-  for (const l of v.lots) v.totaux[l.colonne] = (v.totaux[l.colonne] ?? 0) + 1;
-  v.totaux.afaire = v.complement.donnees.file?.n;
-  return v;
+  return Object.assign(v, composer(v as unknown as VueSalle));
+}
+
+const somme = (lots: readonly LotServi[]) => lots.reduce((n, l) => n + (l.signe === 'horslot' ? 0 : l.lots?.length ?? 1), 0);
+
+/** La rivière d'une machine, de ses cartes et de ce que le complément en dit. */
+function riviereDe(m: MachineSalle, cartes: readonly LotServi[], c: DonneesComplement | null | undefined, t: Date): RiviereSalle {
+  const muette = estMuette(m, t), { places: dites, prises, temperature, ecartee } = c?.machines?.[m.nom] ?? {};
+  const places = muette ? null : dites ?? m.creneaux ?? null, lots = somme(cartes);
+  const vols = new Set(m.runs.filter((r) => r.statut === 'vol').map((r) => `${r.projet}:${r.lot ?? `#${r.id}`}`));
+  const tenues = cartes.filter((l) => vols.has(l.cle)).length + (c?.travaux ?? []).reduce((n, x) => n + (x.machine === m.nom ? x.places ?? 0 : 0), 0);
+  const prisesOuTenues = Math.max(tenues, prises ?? 0), libres = places && !muette && !m.figeDepuis && !m.enLecture ? Math.max(0, places - prisesOuTenues) : null;
+  const connue = places === null ? compte(lots, 'lot') : `${compte(lots, 'lot')}, ${places ? compte(places, 'place') : 'fermée'}`;
+  return { machine: m.nom, lots, places, tenues, libres, texte: !lots && (muette || !m.lu) ? 'lots inconnus' : connue, depasse: !!places && prisesOuTenues > places,
+    ...(muette ? { muette: m.erreurDepuis! } : m.figeDepuis ? { figee: m.figeDepuis } : {}), ...(prises === undefined ? {} : { prises }),
+    ...(temperature === undefined ? {} : { temperature }), ...(ecartee ? { ecartee } : {}) };
+}
+
+/**
+ * Ce que le serveur compte des lots posés : totaux, rivières et « À faire » (src/salle/salle-lots.ts, qui ne les exporte pas). Refait ici pour que le
+ * jeu suive chaque retouche ; salle-acceptation-etats.test.ts le compare à la vue du vrai serveur.
+ */
+export function composer({ maintenant, machines, lots = [], complement }: Pick<VueSalle, 'maintenant' | 'machines' | 'lots' | 'complement'>) {
+  const c = complement?.donnees, t = new Date(maintenant);
+  const rivieres = machines.map((m) => riviereDe(m, lots.filter((l) => l.machine === m.nom), c, t));
+  const de = (colonne: Colonne, regle?: LotServi['regle']) => somme(lots.filter((l) => l.colonne === colonne && (!regle || l.regle === regle)));
+  const connues = rivieres.flatMap((r) => (r.places === null ? [] : [r.places])), places = connues.length ? connues.reduce((n, p) => n + p, 0) : null;
+  const surMachines = rivieres.reduce((n, r) => n + r.lots, 0), enFile = de('correction', '8b');
+  const totaux: TotauxLots = { code: de('code'), tests: de('tests'), relecture: de('relecture'),
+    correction: { n: de('correction'), enCours: de('correction') - enFile, enFile }, entree: { n: de('entree'), ratees: de('entree', '7a') }, integres: de('integres'),
+    machines: { lots: surMachines, places, texte: compte(surMachines, 'lot') + (places === null ? '' : `, ${compte(places, 'place')}`) } };
+  // « À faire » : la file sans les lots déjà dessinés
+  const dessines = new Set(lots.flatMap((l) => (l.lots ? l.lots.map((x) => `${l.projet}:${x}`) : [l.cle])));
+  const file = (c?.file?.lots ?? []).map((l) => ({ cle: `${l.projet}:${l.lot}`, projet: l.projet!, lot: l.lot!, titre: l.titre! }));
+  const restants = file.filter((l) => !dessines.has(l.cle));
+  const n = c?.file?.n === undefined ? null : Math.max(0, c.file.n - (file.length - restants.length));
+  const afaire: AFaire = { n, lots: restants, entiere: !!c?.file, ...(c && complement?.lu ? { lue: complement.lu } : {}) };
+  return { totaux, rivieres, afaire };
 }
 
 /** `n` lots inventés sur une machine, du plus long au plus court, à la suite de ce qu'elle a. */
 export const lots = (n: number, machine: string, debut: number, plus: Partial<PlaceLot> = {}): PlaceLot[] => Array.from({ length: n }, (_, i) => {
   const lot = `N${debut + i}`, projet = ['alpha', 'beta', 'gamma'][i % 3]!, titre = `Le chapitre ${i + 1} garde ses notes et ses renvois`;
-  return { cle: `${projet}:${lot}`, projet, lot, titre, titreCourt: titre, colonne: 'code', actif: true, machine, depuis: a(`15:${String(10 + i).padStart(2, '0')}`), rang: i + 1, ...plus };
+  return { cle: `${projet}:${lot}`, projet, lot, titre, titreCourt: titre, regle: '1', colonne: 'code', actif: true, machine, depuis: a(`15:${String(10 + i).padStart(2, '0')}`), rang: i + 1, ...plus };
 });
 /** La carte d'un lot du jeu, pour la retoucher. */
 export const lotDe = (v: Vue, lot: string) => v.lots.find((l) => l.lot === lot)!;

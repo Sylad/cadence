@@ -10,7 +10,7 @@ afterEach(fermerTout);
 const mouvante = (maintenant = a('15:42')) => vue((v) => {
   v.maintenant = maintenant;
   for (const m of v.machines) m.lu = maintenant;
-  v.lots.push({ ...lotDe(v, 'N108'), cle: 'beta:N111', projet: 'beta', lot: 'N111', colonne: 'correction', refus: 3, note: undefined });
+  v.lots.push({ ...lotDe(v, 'N108'), cle: 'beta:N111', projet: 'beta', lot: 'N111', colonne: 'correction', regle: '8a', refus: 3, note: undefined });
 });
 /** 15 h 42 min 56 s : la minute change 4 s plus tard. */
 const PRESQUE_43 = new Date(Date.parse(a('15:42')) + 56_000).toISOString();

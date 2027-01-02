@@ -1,8 +1,11 @@
 // L1348 : critère 10 de la fiche v11 (§ 12) : chaque état du § 8, un cas et ses textes exacts. Jeu figé : test/fixtures/salle-acceptation/ (formes de
 // src/salle/salle-types.ts et du § 6.2, noms inventés). Le serveur calcule la phrase, « À regarder » et la place des lots : chaque état les pose comme
 // les §§ 3, 4.1 et 4.2 les écrivent, et le test lit ce que la page en montre.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { a, animations, evenement, fermerTout, lotDe, lots, machineDe, manquants, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
+import type { VueSalle } from '../src/salle/salle-types.js';
+import { a, animations, composer, evenement, fermerTout, lotDe, lots, machineDe, manquants, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
 
 afterEach(fermerTout);
 
@@ -63,7 +66,7 @@ const mouvements = (p: Page, nom: string) => p.lire((sel: string, n: string) => 
   }).length;
 }, z('machine'), nom);
 const sansMachine = (v: Vue, nom: string) => v.lots.filter((l) => l.machine !== nom);
-const relecture = (lot: string, plus: Partial<PlaceLot>): PlaceLot => ({ cle: `beta:${lot}`, projet: 'beta', lot, titre: 'Les dates suivent la langue', titreCourt: 'Les dates suivent la langue', colonne: 'relecture', actif: false, depuis: a('15:12'), ...plus });
+const relecture = (lot: string, plus: Partial<PlaceLot>): PlaceLot => ({ cle: `beta:${lot}`, projet: 'beta', lot, titre: 'Les dates suivent la langue', titreCourt: 'Les dates suivent la langue', colonne: 'relecture', actif: false, depuis: a('15:12'), regle: '9a', ...plus });
 /** Rien n'a encore été lu : ni machine, ni journal, ni complément. */
 const premierChargement = () => vue((v) => {
   v.lots = []; v.regarder = []; v.evenements = []; v.moyennes = {}; v.journee = [];
@@ -102,11 +105,13 @@ const moteurArrete = () => vue((v) => {
   v.phrase = { etat: 'arrete', titre: 'Moteur arrêté', detail: 'depuis 14 h 00, 2 se codent, 1 est relu' };
 });
 const correction = () => vue((v) => {
-  v.lots.push(relecture('N111', { colonne: 'correction', actif: true, refus: 3, depuis: a('15:20'), rang: 1 }));
+  v.lots.push(relecture('N111', { colonne: 'correction', regle: '8a', actif: true, refus: 3, depuis: a('15:20'), rang: 1 }));
 });
 /** Le complément échoue depuis sa lecture de `lu` : le serveur garde ses dernières valeurs et dit l'échec (§ 6.2, « Donnée périmée »). */
 const perimee = (lu: string) => vue((v) => {
   Object.assign(v.complement, { lu: a(lu), echec: 'délai dépassé' });
+  // salle-complement.ts : au-delà de 2 min d’échec, le serveur n’envoie plus les valeurs
+  if (Date.parse(v.maintenant) - Date.parse(a(lu)) > 120_000) Object.assign(v.complement, { donnees: null });
   for (const m of v.machines) m.creneaux = undefined; // sinon la page retomberait sur `creneaux` (§ 6.2)
   v.regarder = [...v.regarder.slice(0, 1), { niveau: 'jaune', sujet: 'Relevé des places', texte: 'ne répond plus : délai dépassé' }];
 });
@@ -170,6 +175,20 @@ async function phrasesFausses(p: Page, zone: string, cas: Cas[]) {
   }
   return fautes;
 }
+
+const RACINE = join(import.meta.dirname, '..');
+/** La vue que le vrai serveur compose de son propre jeu (test/salle-parcours.test.ts l'écrit). */
+const vraieVue = () => JSON.parse(readFileSync(join(RACINE, 'test', 'fixtures', 'salle-places', 'vue.json'), 'utf8')) as VueSalle;
+
+it('L1348 : la vue servie porte « À faire », les rivières et les totaux structurés du serveur', () => {
+  const v = vue();
+  expect([v.afaire?.n, v.rivieres?.length, v.totaux.entree?.n, v.totaux.entree?.ratees, v.totaux.tests]).toEqual([42, 3, 2, 2, 0]);
+});
+
+it('L1348 : totaux, rivières et « À faire » du jeu se comptent comme le serveur les compte, sur sa propre vue', () => {
+  const vraie = vraieVue();
+  expect(composer(vraie)).toEqual({ totaux: vraie.totaux, rivieres: vraie.rivieres, afaire: vraie.afaire });
+});
 
 // Joué partout, sans navigateur : un fichier dont tous les tests sont sautés ne fait pas son ménage et compte « non joué » (L1003).
 it('jeu figé du critère 10 : des noms inventés, chaque lot à une seule place', () => {
@@ -242,9 +261,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     expect(await p.manque('regarder', ['Relevé des places', 'ne répond plus : délai dépassé'])).toEqual([]);
     expect(await teinteDe(p, z('regarder'), 'Relevé des places')).toBe('jaune');
 
-    const v = perimee('15:39'); // plus de 2 min
-    delete v.totaux.afaire;
-    await p.pousser(v);
+    await p.pousser(perimee('15:39')); // plus de 2 min
     const nord = (await riviere(p, 'nord'))!.texte;
     expect(presents(nord, ['4 lots', 'température inconnue'])).toEqual(['4 lots', 'température inconnue']);
     expect(presents(`${nord} ${(await riviere(p, 'sud'))!.texte} ${await p.texte(z('parcours'))}`, ['3 places', '2 places', '6 places', '71 °C', '88 °C', 'trop chaude', 'à 15 h 39'])).toEqual([]);
@@ -448,7 +465,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     });
     expect(coulent).toBe(2);
     // en file seulement : tireté, sans mouvement
-    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', refus: 3, note: 'en file', rang: 1 })); }));
+    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', regle: '8b', refus: 3, note: 'en file', rang: 1 })); }));
     expect(await p.manque('parcours', ['0 en cours, 1 en file', '3 refus, en file'])).toEqual([]);
     expect((await carte(p, 'N111'))!.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
   }, 60_000);
@@ -461,7 +478,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     expect((await carte(p, 'N109'))!.cadres.filter((k) => k.endsWith('jaune'))).not.toEqual([]);
     expect(await p.manque('regarder', ['2 lots restés dehors', 'N109, N110 : conformes, 1 h 32 au plus'])).toEqual([]);
     // des entrées mêlées, puis toutes conformes : le barrage s'ouvre
-    const conforme = relecture('N112', { colonne: 'entree', note: 'conforme', rang: 3 });
+    const conforme = relecture('N112', { colonne: 'entree', regle: '7b', note: 'conforme', rang: 3 });
     await p.pousser(vue((v) => { v.lots.push(conforme); }));
     expect(await p.manque('parcours', ['3 lots, dont 2 ratés', 'fermé'])).toEqual([]);
     await p.pousser(vue((v) => { v.lots = [...v.lots.filter((l) => l.colonne !== 'entree'), conforme, { ...conforme, cle: 'beta:N113', lot: 'N113', rang: 4 }]; }));

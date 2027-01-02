@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { estMuette } from '../src/salle/salle-lots.js';
 import { compte } from '../src/salle/salle-textes.js';
 import type {
-  AFaire, ChiffresSalle, DonneesComplement, Evenement, MachineSalle, Moyennes, PlaceLot as LotServi, RiviereSalle, RunSalle, TotauxLots, VueSalle,
+  AFaire, ChiffresSalle, DonneesComplement, Evenement, JourneeMachine, MachineSalle, Moyennes, PerformanceSalle, PlaceLot as LotServi, RiviereSalle,
+  RunSalle, TempsSalle, TotauxLots, VueSalle,
 } from '../src/salle/salle-types.js';
 import { navigateur, serveurDeVues } from './salle-navigateur.js';
 
@@ -24,21 +25,21 @@ export interface PlaceLot {
   jusqua?: string; rang?: number; enTrop?: true; signe?: Signe; note?: string; lots?: string[]; refus?: number; defauts?: number; regle?: LotServi['regle'];
 }
 export interface Entree { niveau: 'rouge' | 'jaune'; sujet: string; projet?: string; texte: string; depuis?: string }
-interface Groupe { nom: string; lots: number; attente: number; code: number; tests: number; relecture: number; correction: number }
 interface Travail { nom: string; detail: string; machine: string; debut: string; colonne: Colonne; places: number }
 interface Cout { total: number; lots: number; sans: number }
 interface Calculs {
   passes: unknown[];
   moyennes: Moyennes;
-  performance: { jours: { jour: string; integres: number | null; premierCoup: { n: number; sur: number } | null; duree: number | null }[]; record: { n: number; jour: string } | null };
-  temps: { fenetre: number; groupes: Groupe[] };
+  performance: PerformanceSalle;
+  temps: TempsSalle;
   livraisons: { n: number; hier: number; liste: { projet: string; heure: string; sha?: string }[] };
   couts: Partial<Record<Colonne, Cout>>;
-  journee: { machine: string; barres: { libelle: string; debut: string; fin: string | null; genre: 'cours' | 'fini' | 'horslot' | 'inconnu' }[] }[];
+  journee: JourneeMachine[];
   histoires: Record<string, unknown>;
 }
 /** Une vue de la page neuve : celle d'aujourd'hui et les champs P1 à P18 du § 6.2. */
-export interface Vue extends Omit<VueSalle, 'complement' | 'chiffres'>, Omit<Calculs, 'passes' | 'moyennes' | 'livraisons' | 'couts' | 'histoires'> {
+export interface Vue extends Omit<VueSalle, 'complement' | 'chiffres' | 'performance' | 'temps' | 'journee'>,
+  Omit<Calculs, 'passes' | 'moyennes' | 'livraisons' | 'couts' | 'histoires'> {
   lots: PlaceLot[];
   totaux: TotauxLots;
   rivieres: RiviereSalle[];

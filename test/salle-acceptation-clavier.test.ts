@@ -91,7 +91,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 16, au cla
     await p.frappe('Enter');
     expect(await detailOuvert(p)).toBe(true);
     expect((await ici(p))?.detail, 'le focus est dans le détail').toBe(true);
-    const file = vue().complement.donnees.file!.lots;
+    const file = vue().afaire.lots;
     expect(await lignesDe(p, file.map((l) => l.lot))).toEqual({ absents: [], hauteurs: 42 });
     expect(await p.manque('detail', ['42 lots, file lue à 15 h 41', 'Fermer', ...file.map((l) => l.titre)])).toEqual([]);
     await p.frappe('Escape');

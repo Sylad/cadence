@@ -1,8 +1,9 @@
 // L1348 : critère 10 de la fiche v11 (§ 12) : chaque état du § 8, un cas et ses textes exacts. Jeu figé : test/fixtures/salle-acceptation/ (formes de
 // src/salle/salle-types.ts et du § 6.2, noms inventés). Le serveur calcule la phrase, « À regarder » et la place des lots : chaque état les pose comme
 // les §§ 3, 4.1 et 4.2 les écrivent, et le test lit ce que la page en montre.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import { indexerLignes } from '../src/salle/salle-lignes.js';
 import { avecPhrases } from '../src/salle/salle-phrases.js';
@@ -185,6 +186,17 @@ const RACINE = join(import.meta.dirname, '..');
 /** La vue que le vrai serveur compose de son propre jeu (test/salle-parcours.test.ts l'écrit). */
 const vraieVue = () => JSON.parse(readFileSync(join(RACINE, 'test', 'fixtures', 'salle-places', 'vue.json'), 'utf8')) as VueSalle;
 
+// Le contrôle des types de la porte (`tsc --noEmit`) couvre test/, que vitest joue sans rien typer.
+it('L1348 : les fichiers d’acceptation passent le contrôle des types du projet (tsconfig.json)', () => {
+  const lu = ts.readConfigFile(join(RACINE, 'tsconfig.json'), (f) => ts.sys.readFile(f)).config as unknown;
+  const config = ts.parseJsonConfigFileContent(lu, ts.sys, RACINE);
+  const programme = ts.createProgram(config.fileNames.filter((f) => f.includes('test/salle-acceptation')), { ...config.options, noEmit: true });
+  // une dépendance déclarée que cette copie n'a pas installée (TS2307) tient à l'installation, pas au code : npm ci la pose
+  const pasInstallee = (d: ts.Diagnostic) => d.code === 2307 && !existsSync(join(RACINE, 'node_modules', 'axe-core'))
+    && ts.flattenDiagnosticMessageText(d.messageText, ' ').includes('\'axe-core\'');
+  expect(ts.getPreEmitDiagnostics(programme).filter((d) => !pasInstallee(d)).map((d) => `${relative(RACINE, d.file?.fileName ?? '')} TS${d.code}`)).toEqual([]);
+}, 60_000);
+
 /** Les signes qu'une carte peut porter : le compilateur exige ici chacun de ceux du serveur, et aucun autre. */
 const SIGNES: Record<SigneLot, true> = { lu: true, bloque: true, question: true, attente: true, ratee: true, lent: true, entrop: true, horslot: true };
 const ARRETENT_LA_DUREE: readonly string[] = ['lu', 'bloque', 'question', 'attente'];
@@ -212,7 +224,7 @@ it('L1348 : le jeu figé a les formes que le serveur envoie, dans chaque état',
   const etats = { normal: vue(), charge: vueChargee(), vingt: vingtARegarder(), premierChargement: premierChargement(), rienEnCours: rienEnCours(),
     muette: muette(), moteurArrete: moteurArrete(), correction: correction(), perimee: perimee('15:39'), sansSource: sansSource() };
   const absents = Object.keys(vraie).filter((k) => !(k in vue())).map((k) => `champ du serveur absent du jeu : ${k}`);
-  expect([...absents, ...Object.entries(etats).flatMap(([nom, v]) => ecarts(v as unknown as VueSalle).map((f) => `${nom} : ${f}`))]).toEqual([]);
+  expect([...absents, ...Object.entries(etats).flatMap(([nom, v]) => ecarts(v).map((f) => `${nom} : ${f}`))]).toEqual([]);
   // salle-complement.ts : au-delà de 2 min d'échec, le serveur n'envoie plus les valeurs
   expect([perimee('15:41').complement.donnees === null, perimee('15:39').complement.donnees]).toEqual([false, null]);
 });

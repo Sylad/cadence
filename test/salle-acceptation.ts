@@ -38,7 +38,7 @@ interface Calculs {
   histoires: Record<string, unknown>;
 }
 /** Une vue de la page neuve : celle d'aujourd'hui et les champs P1 à P18 du § 6.2. */
-export interface Vue extends Omit<VueSalle, 'complement' | 'chiffres'>, Omit<Calculs, 'passes' | 'livraisons' | 'couts' | 'histoires'> {
+export interface Vue extends Omit<VueSalle, 'complement' | 'chiffres'>, Omit<Calculs, 'passes' | 'moyennes' | 'livraisons' | 'couts' | 'histoires'> {
   lots: PlaceLot[];
   totaux: TotauxLots;
   rivieres: RiviereSalle[];
@@ -96,7 +96,7 @@ export function vue(retouche: (v: Vue) => void = () => {}): Vue {
     else if (statutDe(l) !== 'vol') l.jusqua ??= v.maintenant;
   }
   for (const m of v.machines) m.runs = v.lots.filter((l) => l.machine === m.nom).map(runDe);
-  return Object.assign(v, composer(v as unknown as VueSalle));
+  return Object.assign(v, composer(v));
 }
 
 const somme = (lots: readonly LotServi[]) => lots.reduce((n, l) => n + (l.signe === 'horslot' ? 0 : l.lots?.length ?? 1), 0);

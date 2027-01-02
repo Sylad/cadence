@@ -2,25 +2,25 @@
 # sources : empreinte du document et de ses sources relus ; un changement de source l'annule. sha : le commit relu.
 
 docs/cycle-run-dark.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: 1c1949207acfadb75d43956ea10bc790973fe0bd378023d7c07eaaa312f91fc9
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec avant le lancement (L1327) et la doc d'analyse reliée à la reprise (L1389) n'ajoutent pas d'étape ; références, session, porte et fast-forward sans push restent justes."
+  sha: 0001cd65590d6ca95fd6a94f270446519471b740
+  sources: 9f09032dae41ed7ee571d2dc6726b8108699c8e8a0c9281fe1bdaf89a5a6db1c
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1377 (installation de la porte dans la copie du run, un 127 n'ouvre plus de correction) et L1121 (garde hors ordre) : mêmes étapes, suite entière une fois, une porte rouge revient une fois à la même session, fast-forward sans push."
 docs/cycle-run-light.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: 1c1949207acfadb75d43956ea10bc790973fe0bd378023d7c07eaaa312f91fc9
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec avant le lancement (L1327) et la doc d'analyse reliée à la reprise (L1389) n'ajoutent pas d'étape ; références, session, porte et fast-forward sans push restent justes."
+  sha: 0001cd65590d6ca95fd6a94f270446519471b740
+  sources: 9f09032dae41ed7ee571d2dc6726b8108699c8e8a0c9281fe1bdaf89a5a6db1c
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1377 (installation de la porte dans la copie du run, un 127 n'ouvre plus de correction) et L1121 (garde hors ordre) : mêmes étapes, suite entière une fois, une porte rouge revient une fois à la même session, fast-forward sans push."
 docs/fonctionnement-lot-dark.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: 575efe3674eccbc8e1cef95684d4b4354c63a535cc50f02ded47229a206d3c37
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : raison obligatoire à raf drop (L1385), refus de livraison notés et documents à relire (L1363, L1364) ne changent ni les états d'un lot ni les modes du hook."
+  sha: 0001cd65590d6ca95fd6a94f270446519471b740
+  sources: cbf5e56aadadd55ca8114d173dd0a571d6e1b633a43bcb32b64568e749793f1f
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1390 (--visible réclame --public quand un autre lot visible a un titre public) : une condition de saisie, ni état ni verdict ni mode de hook nouveau."
 docs/fonctionnement-lot-light.svg:
-  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
-  sources: 575efe3674eccbc8e1cef95684d4b4354c63a535cc50f02ded47229a206d3c37
-  date: 2027-01-01
-  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : raison obligatoire à raf drop (L1385), refus de livraison notés et documents à relire (L1363, L1364) ne changent ni les états d'un lot ni les modes du hook."
+  sha: 0001cd65590d6ca95fd6a94f270446519471b740
+  sources: cbf5e56aadadd55ca8114d173dd0a571d6e1b633a43bcb32b64568e749793f1f
+  date: 2027-01-02
+  reason: "Textes du schéma relus le 02-01 contre L1390 (--visible réclame --public quand un autre lot visible a un titre public) : une condition de saisie, ni état ni verdict ni mode de hook nouveau."
 docs/fonctionnement-service-dark.svg:
   sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
   sources: 44b30c08dad45ec5ce02fcc42ee9bef8a0941036c0d0085d339bc7cabeb73a52
@@ -61,3 +61,8 @@ docs/salle-des-machines.png:
   sources: 426396f8c763a8f125b09fa17ce2790f1f1dbb5b1f7243d26ed79b1d112344ea
   date: 2027-01-01
   reason: "Image regardée : depuis v3.6.0, salle-local.ts ne fait qu'exporter verrouVivant, rien ne change à l'écran."
+README.md:
+  sha: 0001cd65590d6ca95fd6a94f270446519471b740
+  sources: f70f2d001b0ed6b1be47f9599dac040c42eb6d7917e421a213d03275c7181d3d
+  date: 2027-01-02
+  reason: "Relu le 02-01 phrase par phrase contre les changements depuis v3.6.0 : raf add --note, --public réclamé à un lot visible (L1390), défaut hors fiche en sous-lot (L1133), garde de spec d'un lot visible (L1327) ; les commandes montrées (raf init, raf add --estimate, raf start, raf now, raf done, cadence run, cadence salle) restent valables et aucune phrase ne les contredit."

@@ -1,0 +1,1691 @@
+{
+  "lot": "L1382",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1382.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1382 : CONFLIT SEULEMENT : la passe, revue conforme (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1382.md, hors du dépôt, lecture permise), ne se reporte plus sur main (conflit : autres conflits : test/salle-acceptation.ts). Son code est joint en patch tmp/patchs/cadence-L1382.patch : l'appliquer (git am --3way), résoudre le conflit en gardant les deux intentions, ne rien changer d'autre, jouer les tests des fichiers en conflit, commiter. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Commits : message en plusieurs -m, sans heredoc ni ligne qui commence par le nom d un outil interdit (kubectl, helm, ssh, gh, raf, cadence) ; un commit refusé se réécrit ainsi, sans question au lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (c) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Après un rebase avec conflit, rejouer la commande `porte.build` de cadence.yaml (tsc puis scripts/qualite.mjs --contre main) avant de rendre ; (h) Comparer deux copies d'un même run dans chaque état (question, répondu, répondu puis tué, clos) et vérifier que la plus avancée reste affichée ; (i) Additionner les coûts bruts de plusieurs runs réels et comparer leur somme arrondie une seule fois au total affiché ; (j) Typer le jeu figé d'un écran avec le type de sortie du serveur importé de `src/`, sans le recopier, et le comparer à la vue réelle figée. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Se limiter à la résolution du conflit : le lot est un report de passe déjà revue conforme.",
+      "source": "demande",
+      "ou": "",
+      "citation": "CONFLIT SEULEMENT",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Appliquer le patch tmp/patchs/cadence-L1382.patch avec git am --3way.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer (git am --3way)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Résoudre le conflit (test/salle-acceptation.ts) en gardant les deux intentions.",
+      "source": "demande",
+      "ou": "",
+      "citation": "résoudre le conflit en gardant les deux intentions",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Ne rien changer d'autre que la résolution du conflit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ne rien changer d'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Jouer les tests des fichiers en conflit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer les tests des fichiers en conflit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Commiter le résultat.",
+      "source": "demande",
+      "ou": "",
+      "citation": "commiter.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Satisfaire les critères numérotés de la fiche : ce sont ceux de l'acceptation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Traiter les voisins de la fiche, ou les laisser en donnant la raison.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Appliquer la recommandation de chaque question de la fiche comme décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Écrire les messages de commit en plusieurs -m.",
+      "source": "demande",
+      "ou": "",
+      "citation": "message en plusieurs -m",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Ne pas utiliser de heredoc pour les messages de commit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans heredoc",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Aucune ligne d'un message de commit ne commence par le nom d'un outil interdit (kubectl, helm, ssh, gh, raf, cadence).",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni ligne qui commence par le nom d un outil interdit (kubectl, helm, ssh, gh, raf, cadence)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Réécrire un commit refusé selon ces règles, sans poser de question au lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un commit refusé se réécrit ainsi, sans question au lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "La source réelle des données est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Sur une capture de preuve d'un écran, la donnée de ce qui est montré doit se voir, jamais une légende seule.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Si la sonde ne sert pas la donnée à montrer, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Ne déduire aucun état d'un texte libre par motif : lire un champ fixe, sinon dire inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "S'il manque une décision du lead, ne pas la contourner.",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Dans ce cas, finir le message du dernier commit par une ligne « DÉCISION-LEAD : » avec la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Une preuve de durée utilise une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Une preuve de durée prend 15 min au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Écrire la charge de la machine à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Ne pas rejouer un test déjà vert dont le code n'a pas changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Ne pas jouer la suite entière du projet dans la session, ni par la relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Pendant le lot, jouer seulement les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Ne jouer une suite entière que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Si la demande est de mesurer la porte ou la suite : trois passages et 25 min au plus, jamais remis à un autre lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "trois passages et 25 min au plus, jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Contrôler une par une sur le diff les leçons des derniers refus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Essayer le code sur la vraie entrée, pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Avant de modifier une fonction, chercher par grep ses appelants, ses doublons et les chemins voisins.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Traiter tous les sites concernés dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Corriger toute phrase de documentation devenue fausse avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Quand une valeur est lue avant d'agir, tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Un message d'échec n'accuse pas une cause voisine et ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Pour tout appariement de textes, jouer deux reformulations et des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Après un rebase avec conflit, rejouer la commande porte.build de cadence.yaml (tsc puis scripts/qualite.mjs --contre main) avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Après un rebase avec conflit, rejouer la commande `porte.build` de cadence.yaml",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Comparer deux copies d'un même run dans chaque état (question, répondu, répondu puis tué, clos).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Comparer deux copies d'un même run dans chaque état (question, répondu, répondu puis tué, clos)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Vérifier que la copie la plus avancée du run reste affichée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "vérifier que la plus avancée reste affichée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Additionner les coûts bruts de plusieurs runs réels et comparer leur somme, arrondie une seule fois, au total affiché.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Additionner les coûts bruts de plusieurs runs réels et comparer leur somme arrondie une seule fois au total affiché",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Typer le jeu figé d'un écran avec le type de sortie du serveur importé de src/, sans le recopier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Typer le jeu figé d'un écran avec le type de sortie du serveur importé de `src/`, sans le recopier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Comparer le jeu figé à la vue réelle figée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "le comparer à la vue réelle figée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Une fois les tests verts et avant de rendre, lancer un sous-agent neuf (outil Agent, general-purpose) pour une relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Donner au relecteur la demande du lot et le diff à lire lui-même, sans résumé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Le relecteur contrôle les points de la demande et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Le relecteur rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Corriger tout défaut montré dans ce que ce run a écrit, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Chaque correction a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "En correction de revue, laisser les défauts mineurs anciens.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Ne faire qu'une seule relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Écrire dans le dernier commit la ligne « RELECTURE : » avec le nombre de défauts trouvés et corrigés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Livrer la suite du serveur de la salle v3 : moyennes, performance sur 30 jours, temps par étape, coûts et histoire d'un lot.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "Salle v3, serveur, suite : moyennes, performance sur 30 jours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Se limiter à la ligne L1347b du § 13, aux paragraphes et aux critères qu'elle cite.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "la ligne L1347b du § 13, et rien d'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Aucun nom de projet, de machine ou de lot tiré des dessins dans le code, les tests, les images ou la doc.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "aucun nom de projet, de machine ou de lot tiré de ces dessins dans le code, les tests, les images ou la doc",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Employer des noms inventés (alpha, beta) dans le jeu figé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "noms inventés (alpha, beta) dans le jeu figé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Si la fiche et le dessin sont en désaccord, suivre la fiche.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "la fiche gagne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Dire au rapport tout désaccord entre la fiche et le dessin.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "le dire au rapport",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Ne rien redessiner de la maquette v11.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.md",
+      "ou": "",
+      "citation": "ne rien redessiner",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Rendre les données P6 à P10, P15, P16 et P18.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "P6 à P10, P15, P16, P18",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Mettre à jour la règle templates/salle/** de bounds dans cadence.yaml si le lot ajoute ou supprime un test/salle-*.test.ts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "met à jour la règle `templates/salle/**` de `bounds` dans `cadence.yaml`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Écrire le paragraphe du lot dans docs/salle.md.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "écrit son paragraphe de `docs/salle.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Ce paragraphe de docs/salle.md est en anglais.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "en anglais, comme ce fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Ce qui n'est écrit nulle part dans la fiche se comporte comme dans docs/salle.md.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "Qui tranche",
+      "citation": "Ce qui n'est écrit nulle part ici se comporte comme dans `docs/salle.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Aucun total tiré des dessins ne va dans le code, les tests ou la documentation du produit.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "Qui tranche",
+      "citation": "aucun total ne va dans le code, les tests ou la documentation du produit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Deux runs du même lot (clé projet:lot) font un seul lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Deux runs du même lot font un seul lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Un run sans lot a pour clé projet:#<id du run>.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "clé `projet:#<id du run>`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "Le run du lot est le dernier lancé, toutes machines confondues ; un run qui porte relance ne compte pas.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "un run qui porte `relance` ne compte pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "L'étape Code regroupe Lancé, Maquette, Session, Tests et toute étape inconnue.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Code = `Lancé`, `Maquette`, `Session`, `Tests` et toute étape inconnue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "L'étape Tests regroupe Porte et Intégré.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Tests = `Porte` et `Intégré`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "L'étape Relecture regroupe Revue et QA.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Relecture = `Revue` et `QA`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "Les tests ciblés joués pendant le code comptent comme du Code.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Les tests ciblés joués pendant le code sont du Code",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "Une étape refaite fait deux passages.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "une étape refaite fait deux passages",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Le type d'une ligne de source est lu avec ou sans -AUTO.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "type lu avec ou sans `-AUTO`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "À la même minute, l'ordre d'écriture des lignes départage.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "À la même minute, l'ordre d'écriture départage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "Une REVUE sans verdict n'efface pas le dernier verdict.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "une `REVUE` sans verdict ne l'efface pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "Un lot est refusé si son dernier verdict est non conforme, ou si une ligne de correction ou CODEX-PROUVÉ est postérieure à ce verdict ou écrite sans verdict.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "est postérieure à ce verdict, ou écrite sans qu'il y en ait",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "Le jour est le jour local de la machine qui sert la page.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "jour local de la machine qui sert la page",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "L'INTÉGRÉ d'une fournée vaut 1 + N lots intégrés.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "Son `INTÉGRÉ` vaut 1 + N lots intégrés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "Premier coup, durée et moyennes comptent une fournée une fois.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "premier coup, durée et moyennes la comptent une fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "Une valeur null ne devient jamais 0.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6",
+      "citation": "Une valeur `null` ne devient jamais 0.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "Au-delà de son âge maximal, une valeur n'est plus montrée comme actuelle.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6",
+      "citation": "au-delà, la valeur n'est plus montrée comme actuelle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "Les données sont calculées au serveur ; la page ne recalcule que les durées qui avancent et le nombre de rangées.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "la page ne recalcule que les durées qui avancent et le nombre de rangées",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "Ajouter les nouveaux types dans src/salle/salle-types.ts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "Types à ajouter dans `src/salle/salle-types.ts`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Quand une source ne se lit plus, la dernière valeur reste, avec l'entrée rouge ou jaune du 4.2, sauf mention.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "la dernière valeur reste, avec l'entrée rouge ou jaune du 4.2, sauf mention",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "P6 : produire passes, liste d'objets { projet, lot, lots?, debut, fin, cout, passages }.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "{ projet, lot, lots?, debut, fin, cout, passages }[]",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "P6 : passes contient les runs finis ou clos des 14 derniers jours.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "runs finis ou clos des 14 derniers jours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "P6 : passes est rendu par --etat et par la lecture locale.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "rendus par `--etat` et la lecture locale",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "P6 : passes n'est pas dans /vue.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "hors de `/vue`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "P6 : un état inchangé n'est pas relu.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "un état inchangé n'est pas relu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "P6 absent : temps de Tests et coûts de cette machine sont inconnus.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "temps de Tests et coûts de cette machine : inconnus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "P6 absent : les runs de cette machine sont hors des moyennes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P6",
+      "citation": "ses runs hors des moyennes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "P7 : produire moyennes, en minutes par étape, selon le § 7.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P7",
+      "citation": "min par étape, § 7",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "P7 : les moyennes sont recalculées à chaque ligne ou run nouveau.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P7",
+      "citation": "à chaque ligne ou run nouveau",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "P7 manquante : pas de barre, pas de « en moyenne », jamais lent.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P7",
+      "citation": "pas de barre, pas de « en moyenne », jamais lent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "P8 : produire performance.jours, 30 entrées avec jour, integres, premierCoup ({ n, sur } ou null) et duree (min ou null).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P8",
+      "citation": "30 × `{ jour, integres, premierCoup: { n, sur }",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "P8 : produire record, calculé sur les 29 jours d'avant.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P8",
+      "citation": "`record` sur les 29 jours d'avant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "P8 manquante : trait du jour non mesuré ; record absent : pas d'aiguille.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P8",
+      "citation": "trait du jour non mesuré ; record absent : pas d'aiguille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "P9 : produire temps par groupe : { nom, lots, attente, code, tests, relecture, correction } en minutes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P9",
+      "citation": "`{ nom, lots, attente, code, tests, relecture, correction }` en minutes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "P9 : temps porte aussi fenetre.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P9",
+      "citation": "et `fenetre`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "P9 manquante : « Pas encore assez de lots pour le dire ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P9",
+      "citation": "« Pas encore assez de lots pour le dire »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "Les groupes de temps sont le projet dont la somme des durées est la plus grande, puis « Autres ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 4.12",
+      "citation": "le **projet dont la somme des durées est la plus grande**, puis « Autres »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "P10 : produire chiffres.livraisons : { n, hier, liste: { projet, heure, sha }[] }.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P10",
+      "citation": "`{ n, hier, liste: { projet, heure, sha }[] }`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "P10 : une livraison par ligne LIVRÉ, et non une par projet.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P10",
+      "citation": "une par ligne `LIVRÉ`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "P10 : un sha absent de la ligne est omis.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P10",
+      "citation": "`sha` absent de la ligne : omis",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "P10 manquante : « – », « non mesuré ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P10",
+      "citation": "« – », « non mesuré »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "P15 : servir la route GET /histoire?lot=<clé>.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "`GET /histoire?lot=<clé>`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "P15 : la réponse porte cle, projet, lot, titre, question?, reprendre?, lots?, passages et total.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "{ cle, projet, lot, titre, question?, reprendre?, lots?, passages:",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "P15 : chaque passage porte etape, debut, fin?, cout?, resultat?, defauts?.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "{ etape, debut, fin?, cout?, resultat?, defauts? }[]",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "P15 : le total porte duree, cout? et auMoins.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "total: { duree, cout?, auMoins }",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "P15 : la réponse a le type HistoireLot de salle-types.ts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "type `HistoireLot` de `salle-types.ts`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "P15 : question contient la question entière.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "`question` = la question entière",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "P15 : l'histoire est relue quand ce lot change.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "relue quand ce lot change",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "P15 : lot inconnu : « Rien de lu sur ce lot ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "inconnu : « Rien de lu sur ce lot »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "P15 : en panne : « Histoire illisible : <raison> ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P15",
+      "citation": "en panne : « Histoire illisible : <raison> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "P16 : produire journee[], par machine, avec des barres { libelle, debut, fin ou null, genre }.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P16",
+      "citation": "{ machine, barres: [{ libelle, debut, fin",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "P16 : journee est recalculée à chaque vue.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P16",
+      "citation": "à chaque vue | « Aucun lot aujourd'hui »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "P16 : une machine muette garde ses barres connues.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P16",
+      "citation": "machine muette : ses barres connues",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "P18 : produire chiffres.couts du jour, par étape, { total, lots, sans } en $, sur les runs finis aujourd'hui.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P18",
+      "citation": "par étape : `{ total, lots, sans }` en $, sur les runs finis aujourd'hui",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "P18 : sans compte les runs sans coût, d'où « au moins ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P18",
+      "citation": "`sans` = runs sans coût, d'où « au moins »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "P18 : le coût d'un run est posé sur Code, ou sur Correction s'il est de la règle 2.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P18",
+      "citation": "Un run est posé sur Code, ou sur Correction s'il est de la règle 2",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 128,
+      "texte": "P18 : le coût d'un run comprend ses tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P18",
+      "citation": "il comprend ses tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 129,
+      "texte": "P18 : le coût de Relecture n'a pas de source et n'est pas inventé (« inconnu »).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2, P18",
+      "citation": "Relecture : sans source",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 130,
+      "texte": "Chercher les appelants de /hud et --etat avant de retirer un champ du serveur, et le dire au rapport.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "chercher les appelants de `/hud` et `--etat`, le dire au rapport",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 131,
+      "texte": "Garder commits30, jour, compteurs, prod et parProjet jusqu'à L1349b, car l'ancienne page les lit.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "ils partent avec elle, en L1349b",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 132,
+      "texte": "Conserver attenteRelecture.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "`attenteRelecture` reste",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 133,
+      "texte": "La lecture des sources couvre 30 jours.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Profondeur",
+      "citation": "**Profondeur** : 30 jours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 134,
+      "texte": "Lire les 8 derniers Mio de chaque source.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Profondeur",
+      "citation": "8 derniers Mio de chaque source",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 135,
+      "texte": "Lire ces sources une fois au départ, puis seulement les lignes nouvelles.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Profondeur",
+      "citation": "lus une fois au départ puis seulement les lignes nouvelles",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 136,
+      "texte": "Écarter le premier jour incomplet.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Profondeur",
+      "citation": "Premier jour incomplet écarté.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 137,
+      "texte": "Les intégrés d'un jour sont les lots dont le premier INTÉGRÉ est de ce jour.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Intégrés",
+      "citation": "lots dont le premier `INTÉGRÉ` est de ce jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 138,
+      "texte": "Le même calcul des intégrés sert au total, à hier, au record et au graphique.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Intégrés",
+      "citation": "Le même calcul sert au total, à hier, au record et au graphique.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 139,
+      "texte": "Le record exclut aujourd'hui.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Intégrés",
+      "citation": "Le record exclut aujourd'hui",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 140,
+      "texte": "Du premier coup : parmi les lots dont la première REVUE avec verdict est de ce jour, part des conformes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Du premier coup",
+      "citation": "parmi les lots dont la **première** `REVUE` avec verdict est de ce jour, part des conformes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 141,
+      "texte": "Du premier coup vaut null pour un jour sans lot jugé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Du premier coup",
+      "citation": "jour sans lot jugé : `null`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 142,
+      "texte": "Le champ rouge du premier coup suit la nouvelle définition.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Du premier coup",
+      "citation": "`rouge` suit la nouvelle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 143,
+      "texte": "La durée d'un lot va du premier LANCÉ au premier INTÉGRÉ.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Durée d'un lot",
+      "citation": "premier `LANCÉ` → premier `INTÉGRÉ`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 144,
+      "texte": "La durée du jour est la médiane des lots intégrés ce jour-là.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Durée d'un lot",
+      "citation": "médiane des lots intégrés ce jour-là",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 145,
+      "texte": "Passage de Code : du LANCÉ à la fin du run, moins ses Tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "Code : du `LANCÉ` à la fin du run, moins ses Tests.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 146,
+      "texte": "Passage de Relecture : de RELECTURE à REVUE.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "Relecture : `RELECTURE` → `REVUE`.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 147,
+      "texte": "Passage de Correction : run de la règle 2, ou CORRECTION-SUR-PLACE de la règle 8a jusqu'à CORRIGÉ-SUR-PLACE.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "Correction : run de la règle 2, ou `CORRECTION-SUR-PLACE` de la règle 8a → `CORRIGÉ-SUR-PLACE`.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 148,
+      "texte": "Attente : tout le reste entre premier LANCÉ et premier INTÉGRÉ.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "Attente : tout le reste entre premier `LANCÉ` et premier `INTÉGRÉ`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 149,
+      "texte": "Le temps entre QUESTION et RÉPONDU compte en Attente.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "le temps entre `QUESTION` et `RÉPONDU`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 150,
+      "texte": "Fin d'un run non lu : première ligne FINI, A_REVOIR, INTÉGRÉ, QUESTION, RELANCE, VIDE, ARRÊT ou ARRÊTÉ du lot après ce LANCÉ et avant le suivant.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Bornes d'un passage",
+      "citation": "Fin d'un run non lu : première ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 151,
+      "texte": "La moyenne d'une étape est la moyenne arithmétique des mesures des 14 derniers jours.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "moyenne arithmétique des mesures des 14 derniers jours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 152,
+      "texte": "La fenêtre des moyennes est de 14 × 24 h glissantes, sur la fin du passage.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "14 × 24 h glissantes, sur la fin du passage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 153,
+      "texte": "Compter une mesure par run et par étape.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "une mesure par run et par étape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 154,
+      "texte": "La mesure de Tests est la somme des étapes de Tests du run ; sans aucune, pas de mesure de Tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "Tests = somme des étapes de Tests du run ; aucune : pas de mesure de Tests.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 155,
+      "texte": "La mesure de Code est la durée du run moins la somme de ses Tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "Code = durée du run moins cette somme.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 156,
+      "texte": "Cas à vérifier : code 20, porte 10, code 6, porte 8 donne Code 26, Tests 18.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "code 20, porte 10, code 6, porte 8 → Code 26, Tests 18",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 157,
+      "texte": "Les étapes Revue et QA internes à un run restent dans sa mesure de Code.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "Les étapes `Revue` et `QA` internes à un run restent dans sa mesure de Code",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 158,
+      "texte": "La moyenne de Relecture ne vient que de RELECTURE → REVUE.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "la moyenne de Relecture ne vient que de `RELECTURE` → `REVUE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 159,
+      "texte": "Pour un run de la règle 2, la mesure de Code va à Correction et celle de Tests reste à Tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "la mesure de Code va à Correction, celle de Tests reste à Tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 160,
+      "texte": "Relecture et correction sur place (dans Correction) comptent une mesure par passage.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "Relecture, et correction sur place (dans Correction) : une mesure par passage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 161,
+      "texte": "Ne compter que les runs et passages commencés et finis le même jour.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "comptent les runs et passages commencés et finis le même jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 162,
+      "texte": "Exclure des moyennes un run fini par RELANCE, VIDE, ARRÊT, ARRÊTÉ ou un FINI raté.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "run fini par `RELANCE`, `VIDE`, `ARRÊT`, `ARRÊTÉ` ou un `FINI` raté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 163,
+      "texte": "Exclure des moyennes un run qui a posé une question.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "run qui a posé une question",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 164,
+      "texte": "Exclure des moyennes un run dont l'état n'est pas lu.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "run dont l'état n'est pas lu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 165,
+      "texte": "Une moyenne avec moins de 5 mesures vaut null.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "moins de 5 mesures : `null`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 166,
+      "texte": "La durée écrite sur une carte reste celle du passage en cours.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Moyenne d'une étape",
+      "citation": "La durée écrite sur une carte reste celle du **passage en cours**.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 167,
+      "texte": "Où passe le temps : moyenne par lot et par étape, sur les lots lancés et intégrés aujourd'hui.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Où passe le temps",
+      "citation": "moyenne par lot et par étape, lots lancés **et** intégrés aujourd'hui",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 168,
+      "texte": "Avec moins de 5 lots, prendre les mêmes sur 14 jours, chaque lot lancé et intégré le même jour.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Où passe le temps",
+      "citation": "moins de 5 : les mêmes sur 14 jours, chaque lot lancé et intégré le même jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 169,
+      "texte": "Les cinq moyennes s'additionnent exactement au total affiché.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Où passe le temps",
+      "citation": "Les cinq moyennes s'additionnent exactement au total affiché",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 170,
+      "texte": "Arrondir les cinq moyennes, puis reporter l'écart sur la plus grande.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Où passe le temps",
+      "citation": "arrondir, puis reporter l'écart sur la plus grande",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 171,
+      "texte": "Lent : carte active de Code, Tests, Relecture ou Correction dont la durée du passage en cours atteint 2 × la moyenne exacte de l'étape, avant arrondi.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Lent",
+      "citation": "≥ 2 × la moyenne exacte de l'étape (avant arrondi)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 172,
+      "texte": "Lent exige au moins 10 mesures.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Lent",
+      "citation": "avec ≥ 10 mesures",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 173,
+      "texte": "Lent exige au moins 15 min.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7, Lent",
+      "citation": "≥ 15 min",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 174,
+      "texte": "Ignorer partout une ligne ou un jour impossible : 29 février d'une année non bissextile, ligne à plus de 5 min dans le futur.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7",
+      "citation": "29 février d'une année non bissextile, ligne à plus de 5 min dans le futur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 175,
+      "texte": "Ne pas prendre releve-etats.py comme source de valeurs de test.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 7",
+      "citation": "il sert d'exemple de calcul, pas de source de valeurs de test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 176,
+      "texte": "Critère 3 : tester avec un journal de 30 jours et des passes de 14 jours.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "Journal de 30 jours et `passes` de 14 jours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 177,
+      "texte": "Critère 3 : les valeurs attendues sont calculées à la main et écrites à côté.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "valeurs attendues calculées à la main et écrites à côté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 178,
+      "texte": "Critère 3 : tester les moyennes avec un run à deux portes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "un run à deux portes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 179,
+      "texte": "Critère 3 : tester les moyennes avec un run de la règle 2.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "un run de la règle 2",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 180,
+      "texte": "Critère 3 : tester qu'un run à question et un FINI raté sont exclus des moyennes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "un run à question et un `FINI` raté exclus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 181,
+      "texte": "Critère 3 : tester le signe lent.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "lent, temps par étape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 182,
+      "texte": "Critère 3 : tester le temps par étape, dont la somme égale le total.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "temps par étape (somme = total)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 183,
+      "texte": "Critère 3 : tester le premier coup, avec un jour sans lot jugé à null.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "premier coup (jour sans lot jugé = `null`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 184,
+      "texte": "Critère 3 : tester la durée, le record, les livraisons, les refus et les défauts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "durée, record, livraisons, refus, défauts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 185,
+      "texte": "Critère 3 : tester les coûts, avec « au moins » quand un run est sans coût.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 3",
+      "citation": "coûts (« au moins » avec un run sans coût)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 186,
+      "texte": "Critère 18 : le serveur et ses enfants consomment au plus 2 % d'un cœur en moyenne sur 40 s, après 60 s de marche.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 18",
+      "citation": "Serveur et ses enfants ≤ 2 % d'un cœur en moyenne sur 40 s après 60 s de marche",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 187,
+      "texte": "Critère 18 : la mesure se fait avec 3 machines, 5 runs, une source de 8 Mio et un client.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1382.pieces/spec-v11.md",
+      "ou": "§ 12, critère 18",
+      "citation": "3 machines, 5 runs, une source de 8 Mio, un client",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

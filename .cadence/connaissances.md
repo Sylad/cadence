@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `readRunStates` date la fin d’un run non clos par la dernière modification du fichier d’état, même si celui-ci contient déjà `fin`. (L1304, 2026-12-31)
 - `test/fournee-tirage-l1346.test.ts` et `v2/test/run-fournee-l1346.test.ts` lancent le `bin/` du dépôt. Sans `dist/`, écrit par `npm run prepare` et non par `npm run build`, ils sont rouges avec « plan illisible : Node.js v… ». (L1346, 2026-12-31)
 - `npx tsx -e` qui importe `src/cli.ts` échoue (await de premier niveau dans `scripts/ecriture.mjs`) ; pour sonder un hook, importer `src/hook/claude-hook.ts` directement. (L1280, 2026-12-31)
 - 8 des 15 agents personnels installés ici ont un en-tête refusé par le parseur YAML de Cadence. (L1327, 2026-12-31)
@@ -42,3 +41,4 @@
 - `cadence salle --etat` exporte seulement les événements des dernières 24 h, même quand les runs arrêtés restent visibles 72 h. (L1347, 2027-01-01)
 - fonds-ecran L10 porte son interdiction dans le titre seul. Vérifié sur son plan réel, le nouveau filtre le laisse passer. (L1337, 2027-01-01)
 - `sansFutur` peut rendre des événements différents pour une même clé de fichier lorsque l’horloge avance. (L1382, 2027-01-02)
+- Vitest exécute les huit contrôles du jeu figé au vert malgré les six erreurs TypeScript. (L1348, 2027-01-02)

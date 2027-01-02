@@ -9659,6 +9659,21 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "I89 : quatre refus de la 3.7.0 le 01-01, le dernier après 43 min de CI" }
+  - id: L1404
+    title: "cadence lead tour prend 31 s pour un plafond de 20 s : 16 appels à gh l'un après l'autre (13,8 s) et 2 649 appels à git"
+    status: todo
+    estimate: 1
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "mesuré le 01-01 à 22 h 55 sur la version qui contient L1337 : 31,4 s, 30,3 s, 32,1 s ; --court 1,1 s. Tickets lus projet par projet (gh issue list) : les lire en même temps, avec une limite de temps. git : 1 161 « rev-parse --git-common-dir » et 514 « rev-parse --show-toplevel » pour quelques dépôts : une seule fois par dépôt et par commande. Critères : (1) tour complet sous 10 s sur les mêmes dépôts ; (2) sortie identique ; (3) un test compte les appels à git et à gh et rougit au-delà d'un plafond par dépôt." }
+  - id: L1405
+    title: Budget et mesure des minutes de tests jouées pendant le codage d'un lot
+    status: todo
+    estimate: 1
+    after: [ L1299 ]
+    created: 2027-01-02
+    notes:
+      - { date: 2027-01-02, text: "Mesuré le 01-01 sur 8 lots de plus de 2 h : 56 % du temps de session passé en tests (qualite/pertes-2027-01-01.md du dossier developpeur). Critères : (1) l'état du lot écrit les minutes de tests jouées en session ; (2) au-delà du budget, le journal le dit et nomme la commande la plus longue ; (3) mesure refaite sur 8 lots après livraison, comparée aux 56 %." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

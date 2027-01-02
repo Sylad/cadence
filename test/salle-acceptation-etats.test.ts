@@ -108,7 +108,7 @@ const moteurArrete = () => vue((v) => {
   v.phrase = { etat: 'arrete', titre: 'Moteur arrêté', detail: 'depuis 14 h 00, 2 se codent, 1 est relu' };
 });
 const correction = () => vue((v) => {
-  v.lots.push(relecture('N111', { colonne: 'correction', regle: '8a', actif: true, refus: 3, depuis: a('15:20') }));
+  v.lots.push(relecture('N111', { colonne: 'correction', regle: '8a', actif: true, refus: 3, note: '3 refus', depuis: a('15:20') }));
 });
 /** Le complément échoue depuis sa lecture de `lu` : le serveur garde ses dernières valeurs et dit l'échec (§ 6.2, « Donnée périmée »). */
 const perimee = (lu: string) => vue((v) => {
@@ -528,7 +528,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     });
     expect(coulent).toBe(2);
     // en file seulement : tireté, sans mouvement
-    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', regle: '8b', refus: 3, note: 'en file' })); }));
+    await p.pousser(vue((v) => { v.lots.push(relecture('N111', { colonne: 'correction', regle: '8b', refus: 3, note: '3 refus, en file' })); }));
     expect(await p.manque('parcours', ['0 en cours, 1 en file', '3 refus, en file'])).toEqual([]);
     expect((await carte(p, 'N111'))!.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
   }, 60_000);

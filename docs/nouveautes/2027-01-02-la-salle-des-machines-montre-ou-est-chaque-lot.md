@@ -1,7 +1,7 @@
 ---
 title: "La salle des machines montre où est chaque lot, du reste à faire à l'entrée"
-date: 2027-01-01
-created: 2027-01-01T18:44+01:00
+date: 2027-01-02
+created: 2027-01-02T11:46+01:00
 lots: [L1349]
 captures:
   - { file: captures/l1349-salle-neuve.png, alt: "La page neuve de la salle sur un jeu de démonstration, à 18 h 00 : « Ça coince, 1 machine muette, le reste avance », 6 entrées à regarder, 13 lots à faire. Trois rivières, une par machine (nord, sud, est en rouge, muette depuis 12 h 58), portent les lots en Code et en Tests ; elles se jettent dans Relecture, Correction et Entrée, où B35 est raté et le barrage fermé." }

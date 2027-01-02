@@ -1581,6 +1581,8 @@
 - `templates/salle/neuve/` : `salle.css` est le CSS de la fiche repris tel quel, tout ajout va dans `ajouts.css`. `zones.mjs`, `cartes.mjs`, `rangees.mjs`, `textes.mjs`, `detail.mjs` sont purs (testés dans Node, `test/salle-neuve.test.ts`) ; `eau.mjs`, `bulle.mjs`, `flux.mjs`, `accorder.mjs`, `salle.js` touchent le navigateur.
 - Un fichier ajouté à la page s'inscrit dans `PAGE_NEUVE` (`src/salle/salle-serveur.ts`), sinon 404 ; le test lit le dossier et le vérifie.
 - `accorder` met le HTML à jour sur place ; un élément qui doit survivre à une mise à jour porte `data-cle` ou `id`. Ce que `couperLeTexte` cache est refait à chaque rendu.
+- `test/salle-neuve.test.ts` est vert quel que soit le moment où la page s'affiche (première vue retardée de 0 à 1 400 ms, fichiers servis en retard). Un test qui avance l'horloge de la page coupe d'abord le serveur (`couper`) : la `vie` envoyée toutes les 5 s lèverait la coupure. `axe-core` y est chargé par le seul test qui s'en sert : absent d'un `node_modules` en retard (copie de revue), il ne fait échouer que lui.
+- Le jeu d'acceptation écrit `note` comme le serveur : « 3 refus », « 3 refus, en file » (`refusDits`, `src/salle/salle-lots.ts`) ; la page montre la note, elle ne la compose pas depuis `refus`.
 - Restent à faire (L1349b) : zones du bas, de droite et « plus ». D'ici là leur place est vide à partir de 1920 px ; `ajouts.css` garde « Journal complet » affiché, règle à retirer avec la zone « plus ».
 ## cadence salle : tests d'acceptation navigateur de la page v3 (L1348)
 

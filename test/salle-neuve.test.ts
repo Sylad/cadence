@@ -4,7 +4,6 @@
 process.env.TZ = 'Europe/Paris';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigSalle } from '../src/salle/salle-config.js';
 import { serveurSalle } from '../src/salle/salle-serveur.js';
@@ -195,7 +194,7 @@ async function ouverte(largeur: number, hauteur: number, premiere: VueSalle = li
   const aller = async () => { await n.aller(`${s.url}neuve/`); await attendre('document.fonts.status === "loaded" && window.salleEtat?.().vues >= 1'); };
   await aller();
   const pousser = async (v: VueSalle) => { const avant = await n.eval<number>('window.salleEtat().vues'); s.pousser(v); await attendre(`window.salleEtat().vues > ${avant}`); };
-  return { n, pousser, attendre, aller };
+  return { n, pousser, attendre, aller, couper: s.couper };
 }
 const CARTE = (cle: string) => `document.querySelector('#salle .lot[data-cle="${cle}"]')`;
 
@@ -328,9 +327,9 @@ describe('revue du 01-01', () => {
   }, 60_000);
 
   it('page coupée : les durées du détail ne bougent pas plus que celles des cartes', async () => {
-    const { n, attendre } = await ouverte(1920, 900);
+    const { n, attendre, couper } = await ouverte(1920, 900);
+    couper(); // le serveur tombe vraiment : un flux resté ouvert enverrait sa « vie » (toutes les 5 s) et lèverait la coupure, selon le moment
     await n.eval(`document.querySelector('[data-testid="journal-ouvrir"]').dataset.ouvre = 'cartes:machine:nord'; document.querySelector('[data-testid="journal-ouvrir"]').click(); window.vrai = Date.now; Date.now = () => vrai() + 25000; 0`);
-    await n.eval(`window.EventSource = class { close() {} addEventListener() {} }; 0`);
     await attendre(`document.querySelector('[data-testid="connexion"]').textContent.startsWith('Coupé')`);
     await n.eval(`window.minute = document.querySelector('.heure').textContent; Date.now = () => vrai() + 600000; 0`);
     await attendre(`document.querySelector('.heure').textContent.slice(0, 7) !== minute.slice(0, 7)`);
@@ -392,6 +391,7 @@ describe('revue du 01-01', () => {
 
 it('utilisable à 320, 390, 600, 840, 1280 et 844×390 : rien ne dépasse, axe-core sans faute, page puis détail ouvert', async () => {
   const { n } = await ouverte(320, 800), fautes: unknown[] = [];
+  const { default: axe } = await import('axe-core'); // ici et pas en tête : absent de node_modules, il ne fait échouer que ce test
   await n.eval(`${axe.source};0`);
   const regles = ['color-contrast', 'meta-viewport', 'button-name', 'aria-dialog-name', 'target-size', 'aria-valid-attr-value', 'aria-allowed-attr', 'duplicate-id-aria', 'list', 'listitem', 'definition-list', 'heading-order', 'scrollable-region-focusable'];
   const controler = `axe.run(document, { runOnly: { type: 'rule', values: ${JSON.stringify(regles)} } }).then((r) => r.violations.flatMap((v) => v.nodes.map((x) => v.id + ' ' + x.target.join(' '))).concat(document.documentElement.scrollWidth > innerWidth ? ['déborde'] : []))`;

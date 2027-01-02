@@ -2,7 +2,7 @@
 // calculée à la main, le calcul écrit à côté. Les lignes ont la forme de test/fixtures/salle-11-12/moteur.log (joué entier plus bas), les runs celle de
 // test/fixtures/salle-11-12/etats.json ; projets, lots et machines inventés.
 process.env.TZ = 'Europe/Paris';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { coutsDe, histoireDe, journeeDe, moyennesDe, runsDuJour, tempsDe } from '../src/salle/salle-calculs.js';
 import { calculsDeLaSalle } from '../src/salle/salle-chiffres.js';
@@ -186,6 +186,13 @@ describe('critère 3 : les coûts du jour', () => {
     expect(c).toEqual({ code: { total: 3.35, lots: 3, sans: 2 }, correction: { total: 0.4, lots: 1, sans: 0 } });
   });
   it('aucun run fini : aucune étape, pas un zéro', () => { expect(monde([]).couts()).toEqual({}); });
+  it('les coûts bruts de six vrais runs (test/fixtures/run-etats-l795) : leur somme est arrondie une fois, pas à chaque run', () => {
+    const d = new URL('./fixtures/run-etats-l795/', import.meta.url), bruts = readdirSync(d).filter((f) => f.startsWith('alpha-')).map((f) => (JSON.parse(readFileSync(new URL(f, d), 'utf8')) as { cout_usd?: number }).cout_usd)
+      .filter((c) => c !== undefined);
+    const passes = bruts.map((cout, i) => passe(`L${i}`, '2026-12-30', `S1${i}:00`, `1${i}:30`, { cout }));
+    // 4,5147872 + 9,2307196 + 1,9325524 + 1,398171 + 2,6680098 + 1,5522262 = 21,2964662 ; arrondi à chaque run : 21,29
+    expect(monde([], passes).couts()).toEqual({ code: { total: 21.3, lots: 6, sans: 0 } });
+  });
 });
 
 describe('P15 : l’histoire d’un lot', () => {
@@ -328,6 +335,28 @@ describe('des états mal datés ou à départager', () => {
     const runs = runsDesLots({ journal, machines: [], horsLecture: () => false, projet: (r) => r.projet,
       passes: new Map([['portable', [passe('L1', '2026-12-30', 'S09:01', '09:30', { id: 'loin' })]], ['tour', [passe('L1', '2026-12-30', 'S09:05', '09:40', { id: 'ici' })]]]) });
     expect(runs.duLot('alpha:L1').map((r) => [r.etat?.id, r.lignes.length])).toEqual([['ici', 1], ['loin', 0]]);
+  });
+  describe('deux copies d’un même run sur deux machines (cas vécu de L1297) : la plus avancée reste', () => {
+    const copie = (etat: string, fin: string, cout: number) => passe('L1', '2026-12-30', 'S09:00 P09:30', fin, { id: 'r1', etat, cout });
+    const lu = (machines: MachineSalle[], passes: [string, PasseRun[]][]) => {
+      const journal = indexerLignes([], { connus: CONNUS, machines: MACHINES }), r = runsDesLots({ journal, machines, passes: new Map(passes), horsLecture: () => false, projet: (x) => x.projet }).duLot('alpha:L1');
+      return r.map((x) => [x.etat!.cout, x.etat!.vivant, x.etat!.fin === undefined ? null : h(iso(new Date(x.etat!.fin).toISOString()))]);
+    };
+    const avancee = copie('integre', '11:00', 5), vue = (plus: Partial<RunSalle>) => [machine([vol('L1', '09:00', { id: 'r1', cout: 2, ...plus })])];
+    it('close sur sa question ici, intégrée là : l’intégrée, dans les deux ordres', () => {
+      const deux: [string, PasseRun[]][] = [['tour', [copie('attente', '09:40', 2)]], ['portable', [avancee]]];
+      expect([lu([], deux), lu([], [...deux].reverse())]).toEqual([[[5, false, '11:00']], [[5, false, '11:00']]]);
+    });
+    it.each<[string, Partial<RunSalle>]>([['en question', { statut: 'attend', posee: iso('09:40') }], ['répondue puis tuée, encore dite en vol', { dernier: iso('10:00') }]])('%s dans la vue, intégrée là : l’intégrée', (_, plus) => {
+      expect(lu(vue(plus), [['portable', [avancee]]])).toEqual([[5, false, '11:00']]);
+    });
+    it('répondue ici et en vol, close là sur la question : celle en vol, sans fin', () => {
+      expect(lu(vue({ dernier: iso('17:59') }), [['portable', [copie('attente', '09:40', 1)]]])).toEqual([[2, true, null]]);
+    });
+    it('bloquée ici, sa passe lue sur les deux machines : elle garde sa place, et sa fin', () => {
+      const p = copie('porte-rouge', '10:00', 2);
+      expect(lu(vue({ statut: 'bloque', posee: iso('09:50') }), [['portable', [p]], ['tour', [p]]])).toEqual([[2, true, '10:00']]);
+    });
   });
   it('une source illisible : un jour à 0 intégré n’est pas mesuré ; sinon, c’est un vrai 0', () => {
     const evs = lireJournal('2026-12-30 09:00 LANCÉ tour alpha:L1\n', { maintenant: T, source: 'moteur' });

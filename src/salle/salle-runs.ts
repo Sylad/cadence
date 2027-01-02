@@ -63,17 +63,33 @@ interface EntreesRuns {
   projet: (r: { projet: string; lot?: string }) => string;
 }
 
-/** Tous les runs lus, chacun une fois : un run encore dans la vue passe avant sa copie passée, sauf pour la fin et les étapes que celle-ci a notées. */
 /** Une heure impossible ne date aucun run : il est ignoré, comme une ligne. */
 const estDate = (r: RunLu): boolean => !Number.isNaN(r.debut) && !Number.isNaN(r.fin ?? 0) && !Number.isNaN(r.arret ?? 0);
 
+const cleDuRun = (r: RunLu): string => identite(r.id, r.projet, r.debut);
+
+/** Les runs passés, chacun une fois : de deux copies lues sur deux machines, la dernière finie ; et la fin que chaque machine a notée. */
+function passesLus(o: EntreesRuns): { lus: Map<string, RunLu>; fins: Map<string, number> } {
+  const lus = new Map<string, RunLu>(), fins = new Map<string, number>();
+  for (const r of [...o.passes].flatMap(([machine, passes]) => passes.map((p) => luEnPasse({ ...p, projet: o.projet(p) }, machine)))) {
+    const cle = cleDuRun(r), avant = lus.get(cle);
+    fins.set(`${r.machine} ${cle}`, r.fin!);
+    if (!avant || avant.fin! < r.fin!) lus.set(cle, r);
+  }
+  return { lus, fins };
+}
+
+/**
+ * Tous les runs lus, chacun une fois. Un run encore dans la vue passe avant sa copie passée, dont il prend la fin quand sa machine l'a notée ; une copie
+ * qu'une autre machine dit finie après son dernier pas est la plus avancée (L1297) : elle reste.
+ */
 function runsLus(o: EntreesRuns): RunLu[] {
-  const lus = new Map<string, RunLu>(), cleDuRun = (r: RunLu) => identite(r.id, r.projet, r.debut);
-  for (const r of [...o.passes].flatMap(([machine, passes]) => passes.map((p) => luEnPasse({ ...p, projet: o.projet(p) }, machine)))) if (!lus.has(cleDuRun(r))) lus.set(cleDuRun(r), r);
-  for (const r of o.machines.flatMap((m) => m.runs.map((x) => luDansLaVue(x, m, o.horsLecture(m))))) {
-    const passe = lus.get(cleDuRun(r));
+  const { lus, fins } = passesLus(o);
+  for (const m of o.machines) for (const x of m.runs) {
+    const r = luDansLaVue(x, m, o.horsLecture(m)), cle = cleDuRun(r), passe = lus.get(cle), fin = fins.get(`${m.nom} ${cle}`);
+    const avance = Math.max(fin ?? -Infinity, r.arret ?? Date.parse(x.dernier));
     // fini selon son état mais encore bloqué dans la vue (il attend le lead) : il garde sa place, et sa fin
-    if (!passe || r.vivant) lus.set(cleDuRun(r), passe ? { ...r, fin: passe.fin } : r);
+    if (!passe || (r.vivant && passe.fin! <= avance)) lus.set(cle, fin === undefined ? r : { ...r, fin });
   }
   return [...lus.values()].filter(estDate).sort((a, b) => a.debut - b.debut || a.id.localeCompare(b.id));
 }

@@ -27,8 +27,6 @@ export interface EntreesChiffres {
 /** Un run qui porte plusieurs lots, par leurs clés « projet:lot », et l'instant de son lancement. */
 export interface Fournee { porteur: string; portes: readonly string[]; debut: number }
 
-/** Une ligne datée : son instant et son jour local, calculés une fois. */
-
 const JOURS = 14;
 /** L1382 (P8) : les jours du graphique ; le record est le meilleur de ceux d'avant aujourd'hui. */
 const JOURS_PERFORMANCE = 30;
@@ -138,7 +136,7 @@ function recordDe(jours: Map<Day, Set<string>>, aujourdhui: Day): { n: number; j
   return record;
 }
 
-/** Ce que les lots d'un jour ont donné : ceux dont la première REVUE avec verdict est de ce jour, et la durée de ceux dont le premier INTÉGRÉ l'est. */
+/** Les lots dont la première REVUE avec verdict est d'un jour (`sur`), et ceux qu'elle dit conformes (`n`). */
 interface Jugement { n: number; sur: number }
 
 /**

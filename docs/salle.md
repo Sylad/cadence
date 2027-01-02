@@ -361,7 +361,8 @@ end. The view does not carry them. A state file that has not changed is not read
 of tests and the cost of its runs are unknown. A run whose state does not say when it ended is not in them.
 
 **A run and its lines.** A `LANCÉ` line and a run of the same lot are one when they are 10 min apart at most, those of the same machine first. Without a
-state, the run ends at its first `FINI`, `A_REVOIR`, `INTÉGRÉ`, `QUESTION`, `RELANCE`, `VIDE`, `ARRÊT` or `ARRÊTÉ` line.
+state, the run ends at its first `FINI`, `A_REVOIR`, `INTÉGRÉ`, `QUESTION`, `RELANCE`, `VIDE`, `ARRÊT` or `ARRÊTÉ` line. Of two copies of one run read on two
+machines, the more advanced one counts.
 
 **Steps.** Tests: the steps `Porte` and `Intégré` of a run. Code: the rest of the run. Correction: that rest when the lot was refused at launch, and
 `CORRECTION-SUR-PLACE` to `CORRIGÉ-SUR-PLACE`. Review: `RELECTURE` to `REVUE`. Waiting: everything else, and the time from `QUESTION` to `RÉPONDU`.

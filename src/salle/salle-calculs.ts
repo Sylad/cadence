@@ -235,8 +235,9 @@ export function coutsDe(duJour: readonly RunDuLot[], maintenant: Date): CoutsSal
     if (cout === undefined) { c.sans++; continue; }
     const projet = r.cle.slice(0, r.cle.indexOf(':'));
     for (const lot of r.etat!.lots?.map((l) => `${projet}:${l}`) ?? [r.cle]) lots[etape].add(lot);
-    Object.assign(c, { total: cents(c.total + cout), lots: lots[etape].size });
+    Object.assign(c, { total: c.total + cout, lots: lots[etape].size });
   }
+  for (const c of Object.values(couts)) c.total = cents(c.total); // une fois, à la fin : arrondi à chaque run, l'écart grossit avec leur nombre
   return couts;
 }
 
